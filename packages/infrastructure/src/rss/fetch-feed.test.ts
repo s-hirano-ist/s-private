@@ -241,6 +241,25 @@ test("uses the final UTF-8 response for a CNET RDF feed after a Latin-1 redirect
 		entries: [{ identity: url, url, title }],
 	});
 });
+test("refreshes a CNET RDF feed with a bare ampersand in an article title", async () => {
+	const feedUrl = "http://feeds.japan.cnet.com/rss/cnet/all.rdf";
+	const articleUrl = "https://japan.cnet.com/article/1/";
+	respond(
+		200,
+		{ "content-type": "application/xml; charset=UTF-8" },
+		`<rdf:RDF xmlns="http://purl.org/rss/1.0/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><channel><title>CNET Japan</title></channel><item rdf:about="${articleUrl}"><title>「Office Home & Business 2024」</title><link>${articleUrl}</link></item></rdf:RDF>`,
+	);
+	expect(await fetchFeed({ ...lease, url: feedUrl })).toMatchObject({
+		notModified: false,
+		entries: [
+			{
+				identity: articleUrl,
+				url: articleUrl,
+				title: "「Office Home & Business 2024」",
+			},
+		],
+	});
+});
 test.each([
 	[Buffer.from([0xff]), "application/xml", "invalid_text"],
 	[

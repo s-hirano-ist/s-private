@@ -1,6 +1,6 @@
 import { isPublicAddress } from "@s-hirano-ist/s-infrastructure/rss/fetch-feed";
 import { parseRssImport } from "@s-hirano-ist/s-infrastructure/rss/import";
-import { parseFeed } from "@s-hirano-ist/s-infrastructure/rss/parser";
+import { parseFeed, parseXml } from "@s-hirano-ist/s-infrastructure/rss/parser";
 import { describe, expect, test } from "vitest";
 
 const numericTitle =
@@ -36,6 +36,36 @@ test("does not recursively decode escaped references or expand literal CDATA", (
 		"&#x6CD5;",
 		"&#x6CD5;",
 	]);
+});
+
+test("repairs only bare ampersands in feed text", () => {
+	const parsed = parseFeed(
+		`<?feed note=' & '?>
+<feed><title>A & B &amp; C &#38; D</title><!-- & -->
+<entry><title><![CDATA[A & B]]></title><link href="/one?a=1&amp;b=2"/></entry></feed>`,
+		"https://example.com/feed",
+	);
+	expect(parsed.title).toBe("A & B & C & D");
+	expect(parsed.entries[0]).toMatchObject({
+		title: "A & B",
+		url: "https://example.com/one?a=1&b=2",
+	});
+});
+
+test.each([
+	'<feed><title>A & B</title><entry><link href="/one > A & B"/></entry></feed>',
+	"<rss><channel><title>A & B</title></rss>",
+	"<!DOCTYPE rss><rss><channel><title>A & B</title></channel></rss>",
+])("rejects malformed feed XML despite repairable text", (xml) => {
+	expect(() => parseFeed(xml, "https://example.com/feed")).toThrow(
+		"Invalid XML",
+	);
+});
+
+test("keeps OPML input subject to strict XML validation", () => {
+	expect(() =>
+		parseXml("<opml><head><title>A & B</title></head></opml>"),
+	).toThrow("Invalid XML");
 });
 
 test("rejects non-web links after numeric references in text and attributes are expanded", () => {

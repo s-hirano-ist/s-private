@@ -58,11 +58,22 @@ export function isoDate(value: unknown): string | null {
 	const date = new Date(typeof value === "number" ? value * 1000 : text(value));
 	return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
+
+function escapeBareFeedAmpersands(xml: string): string {
+	// Consume markup whole, including quoted attributes. Leave the rest of the
+	// document to strict validation if we encounter unrecognized markup.
+	const markupOrBareAmpersand =
+		/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<(?![!?])(?:[^<>"']|"[^"]*"|'[^']*')*>|<[\s\S]*|(?<=[\t\n\r ])&(?=[\t\n\r ])/gu;
+	return xml.replaceAll(markupOrBareAmpersand, (token) =>
+		token === "&" ? "&amp;" : token,
+	);
+}
+
 export function parseFeed(
 	xml: string,
 	base: string,
 ): { entries: ParsedEntry[]; title: string } {
-	const root = record(parseXml(xml));
+	const root = record(parseXml(escapeBareFeedAmpersands(xml)));
 	const rdf = rss1Channel(root);
 	const channel = rdf ?? record(record(root.rss).channel);
 	const atom = record(root.feed);
