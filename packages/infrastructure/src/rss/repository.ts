@@ -13,12 +13,34 @@ import { needsTitleRepair } from "@s-hirano-ist/s-infrastructure/rss/title-repai
 import { createHash, randomUUID } from "node:crypto";
 const hash = (identity: string) =>
 	createHash("sha256").update(identity).digest();
+
+function advanceRevision(tx: Pick<DatabaseClient, "rssState">, userId: string) {
+	return tx.rssState.upsert({
+		where: { userId },
+		create: { userId, revision: 1 },
+		update: { revision: { increment: 1 } },
+	});
+}
+
 export function createRssRepository(
 	db: DatabaseClient,
 	onRetryComplete?: (result: TransactionRetryResult) => void,
 ): RssRepository {
 	const retry = <T>(work: () => Promise<T>) =>
 		withTransactionRetry(work, { onComplete: onRetryComplete });
+	const mutate = (
+		userId: string,
+		write: (
+			tx: Pick<DatabaseClient, "rssFeed" | "rssUnread" | "rssSaved">,
+		) => Promise<{ count: number }>,
+	) =>
+		retry(() =>
+			db.$transaction(async (tx) => {
+				const { count } = await write(tx);
+				if (count > 0) await advanceRevision(tx, userId);
+				return count;
+			}),
+		);
 	return {
 		async page(userId, offset, feedId, requestedView, snapshotRevision) {
 			const view = requestedView ?? "all";
@@ -153,8 +175,8 @@ export function createRssRepository(
 			});
 		},
 		async subscribe(userId: string, input: FeedInput) {
-			const { count } = await retry(() =>
-				db.rssFeed.createMany({
+			const count = await mutate(userId, (tx) =>
+				tx.rssFeed.createMany({
 					data: [{ ...input, userId, id: randomUUID() }],
 					skipDuplicates: true,
 				}),
@@ -162,11 +184,13 @@ export function createRssRepository(
 			return count > 0;
 		},
 		async unsubscribe(userId, id) {
-			await retry(() => db.rssFeed.deleteMany({ where: { userId, id } }));
+			await mutate(userId, (tx) =>
+				tx.rssFeed.deleteMany({ where: { userId, id } }),
+			);
 		},
 		async read(userId, input) {
-			await retry(() =>
-				db.rssUnread.deleteMany({
+			await mutate(userId, (tx) =>
+				tx.rssUnread.deleteMany({
 					where: {
 						userId,
 						...(input.ids ? { id: { in: input.ids } } : {}),
@@ -197,6 +221,7 @@ export function createRssRepository(
 						],
 						skipDuplicates: true,
 					});
+					if (count > 0) await advanceRevision(tx, userId);
 					const row = await tx.rssSaved.findFirstOrThrow({
 						where: { userId, url: input.url },
 					});
@@ -226,13 +251,14 @@ export function createRssRepository(
 				id: randomUUID(),
 				savedAt: new Date(),
 			}));
-			const { count } = await retry(() =>
-				db.rssSaved.createMany({ data, skipDuplicates: true }),
+			return mutate(userId, (tx) =>
+				tx.rssSaved.createMany({ data, skipDuplicates: true }),
 			);
-			return count;
 		},
 		async unsave(userId, id) {
-			await retry(() => db.rssSaved.deleteMany({ where: { userId, id } }));
+			await mutate(userId, (tx) =>
+				tx.rssSaved.deleteMany({ where: { userId, id } }),
+			);
 		},
 		async claim(userId, id, force) {
 			const now = new Date();
@@ -305,14 +331,17 @@ export function createRssRepository(
 						},
 					});
 					if (!locked.count) return false;
-					const metadataChanged =
-						Boolean(lease.error) ||
-						(!result.notModified &&
-							Boolean(result.title) &&
-							result.title !== lease.title);
-					if (result.notModified) return metadataChanged;
+					if (result.notModified) return Boolean(lease.error);
+					const titleChanged =
+						Boolean(result.title) && result.title !== lease.title;
+					let repaired = 0;
 					if (result.repairMetadata) {
-						await fillMissingImages(tx, userId, lease.id, result.entries);
+						repaired += await fillMissingImages(
+							tx,
+							userId,
+							lease.id,
+							result.entries,
+						);
 
 						// Repair existing damaged titles only; never recreate read rows or overwrite custom titles.
 						const titles = new Map(
@@ -338,7 +367,7 @@ export function createRssRepository(
 							const title = titles.get(row.url);
 							if (title === undefined || !needsTitleRepair(row.title, title))
 								continue;
-							await tx.rssUnread.updateMany({
+							const { count } = await tx.rssUnread.updateMany({
 								where: {
 									id: row.id,
 									userId,
@@ -347,15 +376,17 @@ export function createRssRepository(
 								},
 								data: { title },
 							});
+							repaired += count;
 						}
 						for (const row of saved) {
 							const title = titles.get(row.url);
 							if (title === undefined || !needsTitleRepair(row.title, title))
 								continue;
-							await tx.rssSaved.updateMany({
+							const { count } = await tx.rssSaved.updateMany({
 								where: { id: row.id, userId, title: row.title },
 								data: { title },
 							});
+							repaired += count;
 						}
 					}
 					const unique = new Map(
@@ -364,32 +395,37 @@ export function createRssRepository(
 							entry,
 						]),
 					);
-					if (unique.size === 0)
-						return metadataChanged || Boolean(result.repairMetadata);
-					const known = await tx.rssSeen.findMany({
-						where: {
-							feedId: lease.id,
-							hash: {
-								in: [...unique.keys()].map((key) => Buffer.from(key, "hex")),
-							},
-						},
-						select: { hash: true },
-					});
+					const known =
+						unique.size > 0
+							? await tx.rssSeen.findMany({
+									where: {
+										feedId: lease.id,
+										hash: {
+											in: [...unique.keys()].map((key) =>
+												Buffer.from(key, "hex"),
+											),
+										},
+									},
+									select: { hash: true },
+								})
+							: [];
 					for (const row of known)
 						unique.delete(Buffer.from(row.hash).toString("hex"));
-					if (unique.size === 0)
-						return metadataChanged || Boolean(result.repairMetadata);
+					if (unique.size === 0) {
+						if (titleChanged || repaired > 0) await advanceRevision(tx, userId);
+						return (
+							titleChanged ||
+							Boolean(lease.error) ||
+							Boolean(result.repairMetadata)
+						);
+					}
 					await tx.rssSeen.createMany({
 						data: [...unique.keys()].map((key) => ({
 							feedId: lease.id,
 							hash: Buffer.from(key, "hex"),
 						})),
 					});
-					const state = await tx.rssState.upsert({
-						where: { userId },
-						create: { userId, revision: 1 },
-						update: { revision: { increment: 1 } },
-					});
+					const state = await advanceRevision(tx, userId);
 					await tx.rssUnread.createMany({
 						data: [...unique.values()].map((entry) => ({
 							url: entry.url,
@@ -451,20 +487,24 @@ async function fillMissingImages(
 			select: { id: true, url: true },
 		}),
 	]);
+	let repaired = 0;
 	for (const row of unreadImages) {
 		const imageUrl = images.get(row.url);
 		if (!imageUrl) continue;
-		await tx.rssUnread.updateMany({
+		const { count } = await tx.rssUnread.updateMany({
 			where: { id: row.id, userId, feedId: feedId, imageUrl: null },
 			data: { imageUrl },
 		});
+		repaired += count;
 	}
 	for (const row of savedImages) {
 		const imageUrl = images.get(row.url);
 		if (!imageUrl) continue;
-		await tx.rssSaved.updateMany({
+		const { count } = await tx.rssSaved.updateMany({
 			where: { id: row.id, userId, imageUrl: null },
 			data: { imageUrl },
 		});
+		repaired += count;
 	}
+	return repaired;
 }

@@ -441,24 +441,24 @@ within the same owner/cache lifetime; it cannot refill a deleted cache or cross
 sign-out/sign-in boundaries.
 
 Unread downloads pin the existing backend `snapshotRevision`, validate returned
-offsets and detect deletion-related page shifts. Each synchronization performs one DB metadata download, independently of external feed polling. Concurrent refresh gestures join
-one pass. JSON encoding/decoding and SwiftData commits run off the main actor;
+offsets and detect deletion-related page shifts. With a complete cache, iOS checks
+the revision through the DB's feed-only view and fetches article pages when the
+revision changes. Concurrent refresh gestures join one pass. JSON encoding/decoding and SwiftData commits run off the main actor;
 cache generations are fenced against cancelled writes. Filtering/source lookups
 update with data/filter changes, independently of polling progress. RSS thumbnails
 use four cancellable loaders, a 5 MiB response limit, display-sized ImageIO decoding
 and a 20 MiB memory cache; they are not persisted to disk.
 
 Automatic DB checks are throttled to five minutes while the reader is active.
-Pull-to-refresh and the toolbar refresh read database metadata only; neither polls
-external RSS hosts. The shared Vercel Schedule fetches feeds and commits new articles
+Pull-to-refresh reads DB metadata. The shared Vercel Schedule fetches feeds and commits new articles
 independently of Web and iOS screens. Subscription creation and OPML imports wait
 for the next server pass to download their first articles. Production requires
 the backend `rss-refresh` Schedule, `BACKEND_CRON_ENABLED=true` and `CRON_SECRET`
 to be configured as described in [the RSS operations guide](../../docs/rss-reader.md#定期取得の設定と監視).
 
-Pull-to-refresh ends after the selected unread/saved list's first DB page returns.
-The remaining offline copy continues in a reader-owned task, with a static sync
-status instead of an indefinitely spinning refresh control. Failures, cancellation
+The standard pull-to-refresh spinner ends when the revision is unchanged or the
+selected unread/saved list's first DB page returns. The reader copies any remaining
+pages in the background while the list stays visible. Failures, cancellation
 and session invalidation release waiting refresh controls. The existing complete
 cache remains until every page succeeds. Full-list filtering and initial acceptance
 IDs are built off the main actor; obsolete projections cannot overwrite newer

@@ -9,13 +9,19 @@ import ZIPFoundation
 @MainActor
 private final class RssTestClient: RssClient {
     var feeds: [RssFeed] = [.init(id: "feed", url: "https://example.com/feed", title: "Feed", lastFetchedAt: .now)]
-    var unread: [RssEntry] = []
+    var unread: [RssEntry] = [] {
+        didSet { if unread != oldValue { revision += 1 } }
+    }
     var saved: [RssEntry] = [] {
-        didSet { stars = Dictionary(saved.map { ($0.url, $0.id) }, uniquingKeysWith: { first, _ in first }) }
+        didSet {
+            if saved != oldValue { revision += 1 }
+            stars = Dictionary(saved.map { ($0.url, $0.id) }, uniquingKeysWith: { first, _ in first })
+        }
     }
     private var stars: [String: String] = [:]
     var pageDelay: Duration?
     var requests: [(RssList, Int)] = []
+    var feedStatusRequests = 0
     var reads: [[String]] = []
     var refreshes = 0
     var activeRefreshes = 0
@@ -38,6 +44,10 @@ private final class RssTestClient: RssClient {
     var failedReadIDs: Set<String> = []
     var importCount = 0
     var failImportAt: Int?
+    func rssFeedStatus() async throws -> (feeds: [RssFeed], snapshotRevision: Int) {
+        feedStatusRequests += 1
+        return (feeds, revision)
+    }
     func rssPage(_ list: RssList, offset: Int, snapshotRevision: Int?) async throws -> RssPage {
         requests.append((list, offset))
         requestedRevisions.append(snapshotRevision)
@@ -56,10 +66,12 @@ private final class RssTestClient: RssClient {
     func rssFeeds() async throws -> [RssFeed] { feeds }
     func rssSubscribe(url: String, title: String, folder: String) async throws {
         feeds.append(.init(id: UUID().uuidString, url: url, title: title, folder: folder, lastFetchedAt: .now))
+        revision += 1
     }
     func rssUnsubscribe(id: String) async throws {
         feeds.removeAll { $0.id == id }
         unread.removeAll { $0.feedID == id }
+        revision += 1
     }
     func rssRead(ids: [String]) async throws {
         reads.append(ids)
@@ -309,9 +321,15 @@ struct RssTests {
         client.feeds = (0..<12).map { .init(id: "feed-\($0)", url: "https://example.com/\($0)", title: "Feed") }
         let rss = model(client, container: try container())
         await rss.synchronize()
-        await rss.synchronize(manual: true)
+        let snapshot = rss.snapshot
+        let dataRevision = rss.dataRevision
+        await rss.refresh(.saved)
+        await rss.synchronize()
         #expect(client.refreshes == 0)
-        #expect(client.requests.count == 8)
+        #expect(client.feedStatusRequests == 1)
+        #expect(client.requests.count == 4)
+        #expect(rss.snapshot == snapshot)
+        #expect(rss.dataRevision == dataRevision)
         #expect(rss.isComplete)
         #expect(rss.errorMessage == nil)
     }
@@ -480,6 +498,7 @@ extension RssTests {
         client.unread = (0..<51).map { entry($0) }
         let rss = model(client, container: try container())
         await rss.synchronize()
+        client.revision += 1
         var release: CheckedContinuation<Void, Never>?
         client.beforePage = {
             guard client.requests.last?.1 == 50 else { return }
@@ -566,6 +585,7 @@ extension RssTests {
         client.unread = [entry(0), entry(1)]
         let rss = model(client, container: container)
         await rss.synchronize()
+        client.revision += 1
         var release: CheckedContinuation<Void, Never>?
         client.beforePage = {
             client.beforePage = nil
@@ -590,6 +610,7 @@ extension RssTests {
         client.unread = [entry(0), entry(1)]
         let rss = model(client, container: try container())
         await rss.synchronize()
+        client.revision += 1
         var release: CheckedContinuation<Void, Never>?
         client.beforePage = {
             client.beforePage = nil
@@ -642,6 +663,7 @@ extension RssTests {
         let rss = model(client, container: try container())
         await rss.synchronize()
         let old = rss.snapshot
+        client.revision += 1
         client.failOffset = 0
         await rss.refresh(.unread)
         #expect(!rss.isLoading)
@@ -847,22 +869,24 @@ extension RssTests {
         #expect(Set(rss.snapshot.unread.map(\.id)).isDisjoint(with: Set(sorted.prefix(100))))
     }
 
-    @Test("Snapshot boundaries exclude arrivals during a multi-page download")
+    @Test("Snapshot boundaries pin pagination and retry when new arrivals change the revision")
     func revisionPinnedDownload() async throws {
         let client = RssTestClient()
         client.unread = (0..<101).map { entry($0) }
+        let firstRevision = client.revision
         client.beforePage = {
             guard client.requests.count == 3 else { return }
             client.unread.insert(self.entry(999), at: 0)
-            client.revision = 1
-            client.entryRevisions["unread-999"] = 1
+            client.entryRevisions["unread-999"] = client.revision
         }
         let rss = model(client, container: try container())
         await rss.synchronize()
         #expect(rss.isComplete)
-        #expect(rss.snapshot.unread.count == 101)
-        #expect(!rss.snapshot.unread.contains { $0.id == "unread-999" })
-        #expect(zip(client.requests, client.requestedRevisions).filter { $0.0.0 == .unread && $0.0.1 > 0 }.allSatisfy { $0.1 == 0 })
+        #expect(rss.snapshot.unread.count == 102)
+        #expect(rss.snapshot.unread.first?.id == "unread-999")
+        let pageRevisions = zip(client.requests, client.requestedRevisions)
+            .filter { $0.0.0 == .unread && $0.0.1 > 0 }.map { $0.1 }
+        #expect(pageRevisions == [firstRevision, firstRevision, client.revision, client.revision])
     }
 
     @Test("Cache deletion fences an uncooperative metadata response and remains empty after relaunch")
@@ -872,6 +896,7 @@ extension RssTests {
         client.unread = [entry(0)]
         let rss = model(client, container: container)
         await rss.synchronize()
+        client.revision += 1
         var release: CheckedContinuation<Void, Never>?
         client.beforePage = {
             client.beforePage = nil

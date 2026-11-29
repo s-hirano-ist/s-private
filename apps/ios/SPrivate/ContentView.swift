@@ -8,7 +8,6 @@ struct ContentView: View {
     @EnvironmentObject private var sync: SyncCoordinator
     @EnvironmentObject private var localIntelligence: LocalIntelligenceCoordinator
     @EnvironmentObject private var navigation: AppNavigationModel
-    @Environment(RssReaderModel.self) private var rss
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @State private var showingRssSettings = false
 
@@ -26,12 +25,6 @@ struct ContentView: View {
                     }
                 }
                 .tabBarMinimizeBehavior(voiceOverEnabled ? .never : .onScrollDown)
-                .tabViewBottomAccessory(isEnabled: navigation.selectedTab == .rss && !showingRssSettings && rss.isOnline && rss.isLoading) {
-                    RssSyncStatusLabel()
-                        .font(.caption)
-                        .foregroundStyle(AppColors.mutedForeground)
-                        .padding(.horizontal, AppLayout.inset)
-                }
             } else {
                 SignInView(status: authentication.status) {
                     Task { await authentication.logIn() }

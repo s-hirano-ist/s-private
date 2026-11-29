@@ -651,6 +651,31 @@ describe.skipIf(!connectionString)("RSS snapshot boundaries", () => {
 			await reset();
 		}
 	});
+	test("feed-only checks report the same revision until the reader data changes", async () => {
+		await reset();
+		try {
+			const revision = async () =>
+				(await rss.page(userId, 0, undefined, "feeds")).snapshotRevision;
+			await run(() => rss.subscribe(userId, source));
+			const start = await revision();
+			const [feed] = (await rss.page(userId, 0, undefined, "feeds")).feeds;
+			await ingest(feed.id, "revision", 1);
+			const unread = (await rss.page(userId, 0, undefined, "unread")).unread[0];
+			expect(await revision()).toBe(start + 1);
+			await ingest(feed.id, "revision", 1);
+			expect(await revision()).toBe(start + 1);
+			await run(() => rss.save(userId, unread));
+			expect(await revision()).toBe(start + 2);
+			await run(() => rss.save(userId, unread));
+			expect(await revision()).toBe(start + 2);
+			await run(() => rss.read(userId, { ids: [unread.id] }));
+			expect(await revision()).toBe(start + 3);
+			await run(() => rss.read(userId, { ids: [unread.id] }));
+			expect(await revision()).toBe(start + 3);
+		} finally {
+			await reset();
+		}
+	});
 	test("independent concurrent feeds receive unique generations and future boundaries are clamped", async () => {
 		await reset();
 		try {
@@ -661,7 +686,10 @@ describe.skipIf(!connectionString)("RSS snapshot boundaries", () => {
 					url: "https://example.com/parallel",
 				}),
 			);
-			const [first, second] = (await rss.page(userId, 0)).feeds;
+			const subscriptions = await rss.page(userId, 0);
+			const [first, second] = subscriptions.feeds;
+			const firstRevision = subscriptions.snapshotRevision + 1;
+			const secondRevision = firstRevision + 1;
 			await Promise.all([
 				ingest(first.id, "parallel-first", 1),
 				ingest(second.id, "parallel-second", 1),
@@ -670,12 +698,17 @@ describe.skipIf(!connectionString)("RSS snapshot boundaries", () => {
 				where: { userId },
 				orderBy: { revision: "asc" },
 			});
-			expect(rows.map((row) => row.revision)).toEqual([1, 2]);
+			expect(rows.map((row) => row.revision)).toEqual([
+				firstRevision,
+				secondRevision,
+			]);
 			expect(await rss.page(userId, 0, undefined, "unread", 999)).toMatchObject(
-				{ snapshotRevision: 2, unreadCount: 2, newerCount: 0 },
+				{ snapshotRevision: secondRevision, unreadCount: 2, newerCount: 0 },
 			);
-			expect(await rss.page(userId, 0, undefined, "unread", 1)).toMatchObject({
-				snapshotRevision: 1,
+			expect(
+				await rss.page(userId, 0, undefined, "unread", firstRevision),
+			).toMatchObject({
+				snapshotRevision: firstRevision,
 				unreadCount: 1,
 				newerCount: 1,
 			});

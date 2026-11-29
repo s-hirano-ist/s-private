@@ -144,8 +144,10 @@ final class RssReaderModel {
 
     // Pull-to-refresh waits for the first DB page of the selected list, not the offline copy.
     func refresh(_ list: RssList) async {
+        let current = session
         await restoreCache()
-        guard startSynchronization(manual: true) != nil, !firstPages.contains(list) else { return }
+        guard session === current, !Task.isCancelled,
+            startSynchronization(manual: true) != nil, !firstPages.contains(list) else { return }
         let id = UUID()
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
@@ -219,6 +221,17 @@ final class RssReaderModel {
     private func loadAll(_ current: RssSession, version: UUID) async throws {
         let fence = RssSession()
         metadataFence = fence
+        if isComplete, let cachedRevision = snapshot.snapshotRevision {
+            let status = try await client.rssFeedStatus()
+            try checkRead(current, version)
+            if status.snapshotRevision == cachedRevision {
+                // Timestamps and fetch errors can change independently of the article lists.
+                if snapshot.feeds != status.feeds { snapshot.feeds = status.feeds }
+                receivedFirstPage(.unread)
+                receivedFirstPage(.saved)
+                return
+            }
+        }
         for attempt in 0..<2 {
             do {
                 let firstUnread = try await client.rssPage(.unread, offset: 0, snapshotRevision: nil)
@@ -234,13 +247,15 @@ final class RssReaderModel {
                 let firstSaved = try await client.rssPage(.saved, offset: 0, snapshotRevision: nil)
                 try checkRead(current, version)
                 try validateFirstPage(firstSaved)
+                guard firstSaved.snapshotRevision == firstUnread.snapshotRevision else { throw RssError.changingPages }
                 firstPageCounts[.saved] = firstSaved.count
                 receivedFirstPage(.saved)
                 if !isComplete { snapshot.saved = firstSaved.entries; changed() }
                 let unread = try await download(.unread, first: firstUnread, session: current, version: version)
                 let saved = try await download(.saved, first: firstSaved, session: current, version: version)
                 try checkRead(current, version)
-                let complete = RssSnapshot(feeds: unread.feeds, unread: unread.entries, saved: saved.entries, fetchedAt: .now)
+                let complete = RssSnapshot(feeds: saved.feeds, unread: unread.entries, saved: saved.entries,
+                                           fetchedAt: .now, snapshotRevision: firstUnread.snapshotRevision)
                 try await cache.save(complete, scope: scope, session: fence)
                 try checkRead(current, version)
                 snapshot = complete
@@ -266,7 +281,7 @@ final class RssReaderModel {
             let page = try await client.rssPage(list, offset: offset, snapshotRevision: list == .unread ? first.snapshotRevision : nil)
             try checkRead(current, version)
             guard page.offset == offset, page.count == first.count, !page.entries.isEmpty, page.entries.count <= 50,
-                list != .unread || page.snapshotRevision == first.snapshotRevision else { throw RssError.changingPages }
+                page.snapshotRevision == first.snapshotRevision else { throw RssError.changingPages }
             for entry in page.entries {
                 guard ids.insert(entry.id).inserted else { throw RssError.changingPages }
                 entries.append(entry)
@@ -278,10 +293,10 @@ final class RssReaderModel {
                 lastPublication = .now
             }
         }
-        let verification = try await client.rssPage(list, offset: 0, snapshotRevision: list == .unread ? first.snapshotRevision : nil)
+        let verification = try await client.rssPage(list, offset: 0, snapshotRevision: nil)
         try checkRead(current, version)
         guard entries.count == first.count, verification.offset == 0, verification.count == first.count,
-            verification.entries == first.entries else { throw RssError.changingPages }
+            verification.snapshotRevision == first.snapshotRevision, verification.entries == first.entries else { throw RssError.changingPages }
         return .init(feeds: verification.feeds, entries: entries, count: entries.count, snapshotRevision: first.snapshotRevision)
     }
 

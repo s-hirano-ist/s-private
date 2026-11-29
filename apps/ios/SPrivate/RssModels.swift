@@ -95,6 +95,7 @@ struct RssSnapshot: Codable, Equatable, Sendable {
     var unread: [RssEntry] = []
     var saved: [RssEntry] = []
     var fetchedAt: Date?
+    var snapshotRevision: Int?
 }
 
 @Model

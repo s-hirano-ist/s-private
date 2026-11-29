@@ -3,6 +3,7 @@ import SPrivateAPI
 
 @MainActor
 protocol RssClient: Sendable {
+    func rssFeedStatus() async throws -> (feeds: [RssFeed], snapshotRevision: Int)
     func rssPage(_ list: RssList, offset: Int, snapshotRevision: Int?) async throws -> RssPage
     func rssSubscribe(url: String, title: String, folder: String) async throws
     func rssUnsubscribe(id: String) async throws
@@ -16,6 +17,12 @@ extension MobileClient {
     private func performRss<T>(_ operation: @MainActor (Client) async throws -> T) async throws -> T {
         let owner = authentication.ownerKey
         return try await perform(whileValid: { self.authentication.ownerKey == owner }, operation)
+    }
+    func rssFeedStatus() async throws -> (feeds: [RssFeed], snapshotRevision: Int) {
+        try await performRss { client in
+            let page = try await client.getRssPage(.init(query: .init(view: .feeds))).ok.body.json
+            return (page.feeds.map(RssFeed.init), page.snapshotRevision)
+        }
     }
     func rssPage(_ list: RssList, offset: Int, snapshotRevision: Int?) async throws -> RssPage {
         try await performRss { client in

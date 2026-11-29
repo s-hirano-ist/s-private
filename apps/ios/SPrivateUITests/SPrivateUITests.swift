@@ -122,7 +122,7 @@ final class SPrivateUITests: XCTestCase {
         XCTAssertEqual(tabBar.buttons.count, 5)
         let rssSearch = app.buttons["rss-search-toggle"]
         XCTAssertTrue(rssSearch.waitForExistence(timeout: 5))
-        let rssHeaderFrames = [app.buttons["rss-refresh"], app.buttons["settings-link"], rssSearch].map(\.frame)
+        let rssHeaderFrames = [app.buttons["settings-link"], rssSearch].map(\.frame)
         func attachHeaderScreenshot(_ tab: String) {
             let attachment = XCTAttachment(screenshot: app.screenshot())
             attachment.name = "\(tab) header"
@@ -154,7 +154,7 @@ final class SPrivateUITests: XCTestCase {
             XCTAssertLessThan(app.buttons["status-filter"].frame.midX, createButton.frame.midX)
             XCTAssertLessThan(createButton.frame.midX, settingsLink.frame.midX)
             XCTAssertLessThan(settingsLink.frame.midX, searchButton.frame.midX)
-            for (button, rssFrame) in zip([createButton, settingsLink, searchButton], rssHeaderFrames) {
+            for (button, rssFrame) in zip([settingsLink, searchButton], rssHeaderFrames) {
                 XCTAssertEqual(button.frame.midX, rssFrame.midX, accuracy: 2, domain.id)
                 XCTAssertEqual(button.frame.midY, rssFrame.midY, accuracy: 2, domain.id)
                 XCTAssertEqual(button.frame.size.width, rssFrame.size.width, accuracy: 1, domain.id)
