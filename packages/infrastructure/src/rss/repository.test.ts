@@ -11,7 +11,7 @@ function fixture() {
 		findMany: vi.fn().mockResolvedValue([]),
 		count: vi.fn().mockResolvedValue(0),
 		createMany: vi.fn().mockResolvedValue({ count: 1 }),
-		deleteMany: vi.fn(),
+		deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
 		updateMany: vi.fn().mockResolvedValue({ count: 1 }),
 		findFirstOrThrow: vi.fn(),
 	});
@@ -54,7 +54,7 @@ const result: FeedResult = {
 		},
 	],
 };
-test("bulk saving uses one duplicate-safe insert and no per-entry transactions or reads", async () => {
+test("bulk saving uses one duplicate-safe insert and advances the revision in the same transaction", async () => {
 	const { db, rss } = fixture();
 	const entries: {
 		imageUrl?: string;
@@ -88,7 +88,12 @@ test("bulk saving uses one duplicate-safe insert and no per-entry transactions o
 		data: expected,
 		skipDuplicates: true,
 	});
-	expect(db.$transaction).not.toHaveBeenCalled();
+	expect(db.$transaction).toHaveBeenCalledTimes(1);
+	expect(db.rssState.upsert).toHaveBeenCalledExactlyOnceWith({
+		where: { userId: "owner" },
+		create: { userId: "owner", revision: 1 },
+		update: { revision: { increment: 1 } },
+	});
 	expect(db.rssSaved.findFirstOrThrow).not.toHaveBeenCalled();
 	expect(await rss.saveMany("owner", [])).toBe(0);
 	expect(db.rssSaved.createMany).toHaveBeenCalledTimes(1);
@@ -170,6 +175,7 @@ test("read deletes only the selected ids or the bounded feed snapshot", async ()
 			revision: { lte: snapshotRevision },
 		},
 	});
+	expect(db.rssState.upsert).toHaveBeenCalledTimes(2);
 });
 test("subscriptions and saved metadata deduplicate, and removals retain owner predicates", async () => {
 	const { db, rss } = fixture();
@@ -286,6 +292,7 @@ test("stale leases, 304, empty feeds and already-seen items cannot create unread
 	]);
 	await rss.complete("owner", lease, { ...result, title: "" });
 	expect(db.rssUnread.createMany).not.toHaveBeenCalled();
+	expect(db.rssState.upsert).toHaveBeenCalledTimes(1);
 	expect(db.rssSeen.createMany).not.toHaveBeenCalled();
 	await rss.fail("owner", lease);
 	expect(db.rssFeed.updateMany).toHaveBeenLastCalledWith({
@@ -332,6 +339,7 @@ test("manual repair corrects damaged existing titles without resurrecting read e
 		data: { title: "One" },
 	});
 	expect(db.rssUnread.createMany).not.toHaveBeenCalled();
+	expect(db.rssState.upsert).toHaveBeenCalledTimes(1);
 });
 
 test("view-specific reads omit hidden lists and empty unread pages omit star lookup", async () => {
@@ -393,6 +401,7 @@ test("completion reports whether article or visible metadata changed", async () 
 	expect(
 		await rss.complete("owner", lease, { ...result, title: lease.title }),
 	).toBe(false);
+	expect(db.rssState.upsert).not.toHaveBeenCalled();
 	expect(
 		await rss.complete("owner", lease, { ...result, title: "Renamed" }),
 	).toBe(true);
@@ -417,6 +426,7 @@ test("saving an already saved URL returns the original row without overwriting i
 	expect(db.rssSaved.findFirstOrThrow).toHaveBeenCalledWith({
 		where: { userId: "owner", url: result.entries[0].url },
 	});
+	expect(db.rssState.upsert).not.toHaveBeenCalled();
 });
 
 test("a recovered page transaction records retry telemetry and returns the successful result", async () => {

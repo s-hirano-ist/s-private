@@ -49,6 +49,7 @@
             return value
         }
         var data = snapshot
+        private var revision = 0
         private let delayed: Bool
         var failsMetadata = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-error")
         let controlledPages: Bool
@@ -80,16 +81,25 @@
                 }
             }
         }
+        func rssFeedStatus() async throws -> (feeds: [RssFeed], snapshotRevision: Int) {
+            if failsMetadata { throw URLError(.timedOut) }
+            return (data.feeds, revision)
+        }
+
         func rssPage(_ list: RssList, offset: Int, snapshotRevision: Int?) async throws -> RssPage {
             if failsMetadata { throw URLError(.timedOut) }
             if holdsRemainingPages && offset > 0 { try await waitForPageRelease() }
             else if delayed { try await Task.sleep(for: .milliseconds(150)) }
             let entries = list == .unread ? data.unread : data.saved
-            return .init(feeds: data.feeds, entries: Array(entries.dropFirst(offset).prefix(50)), count: entries.count, offset: offset)
+            return .init(feeds: data.feeds, entries: Array(entries.dropFirst(offset).prefix(50)),
+                         count: entries.count, offset: offset, snapshotRevision: snapshotRevision ?? revision)
         }
         // UI tests arm this after initial sync, then release it after asserting the
         // real reader's intermediate state. No timeout can hide that state.
-        func holdRemainingPages() { holdsRemainingPages = true }
+        func holdRemainingPages() {
+            revision += 1
+            holdsRemainingPages = true
+        }
 
         func releaseRemainingPages() {
             holdsRemainingPages = false
@@ -119,16 +129,19 @@
         func rssSubscribe(url: String, title: String, folder: String) async throws {
             try await waitForMutation()
             data.feeds.append(.init(id: UUID().uuidString, url: url, title: title, folder: folder, lastFetchedAt: .now))
+            revision += 1
         }
         func rssUnsubscribe(id: String) async throws {
             try await waitForMutation()
             data.feeds.removeAll { $0.id == id }
             data.unread.removeAll { $0.feedID == id }
+            revision += 1
         }
         func rssRead(ids: [String]) async throws {
             try await waitForMutation()
             if delayed { try await Task.sleep(for: .milliseconds(300)) }
             data.unread.removeAll { ids.contains($0.id) }
+            revision += 1
         }
         func rssSave(_ entry: RssEntry) async throws -> RssEntry {
             try await waitForMutation()
@@ -142,12 +155,14 @@
             for index in data.unread.indices where data.unread[index].url == entry.url {
                 data.unread[index].savedID = id
             }
+            revision += 1
             return data.saved[0]
         }
         func rssUnsave(id: String) async throws {
             try await waitForMutation()
             data.saved.removeAll { $0.id == id }
             for index in data.unread.indices where data.unread[index].savedID == id { data.unread[index].savedID = nil }
+            revision += 1
         }
         func rssImport(_ batch: RssImportBatch) async throws -> Components.Schemas.RssImportResult {
             .init(added: 0, duplicates: 0, invalid: 0)

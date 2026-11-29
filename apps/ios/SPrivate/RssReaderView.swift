@@ -89,12 +89,6 @@ struct RssReaderView: View {
                     if list == .unread && newCount > 0 {
                         showNewButton.appContentRow()
                     }
-                    if entries.isEmpty && rss.isLoading {
-                        ForEach(0..<6) { _ in
-                            LoadingContent { SkeletonText() }
-                                .appContentRow()
-                        }
-                    }
                     if showsEmptyState && (list == .saved || newCount == 0) {
                         readerEmptyState
                             .accessibilityIdentifier("rss-empty")
@@ -135,7 +129,7 @@ struct RssReaderView: View {
                     toolbarWidth = max(0, width - 2 * AppLayout.inset)
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    RssStatusView(showsSyncStatus: false)
+                    RssStatusView()
                 }
                 .scrollContentBackground(.hidden)
                 .background(AppColors.background)
@@ -249,7 +243,7 @@ struct RssReaderView: View {
     }
 
     private var showsEmptyState: Bool {
-        presentationIsCurrent && entries.isEmpty && !rss.isLoading && rss.errorMessage == nil
+        presentationIsCurrent && entries.isEmpty && (rss.totalCount(for: list) != nil || !rss.isOnline) && rss.errorMessage == nil
     }
 
     private var readerToolbar: some View {
@@ -261,7 +255,7 @@ struct RssReaderView: View {
                         .glassEffect(.regular.interactive(), in: .capsule)
                         .transition(.opacity)
                     Spacer(minLength: AppLayout.tiny)
-                    readerActions
+                    settingsButton
                         .glassEffect(.regular.interactive(), in: .capsule)
                         .glassEffectUnion(id: "rss-toolbar-actions", namespace: headerGlass)
                         .transition(.opacity)
@@ -319,15 +313,8 @@ struct RssReaderView: View {
         .foregroundStyle(AppColors.primary)
     }
 
-    private var readerActions: some View {
+    private var settingsButton: some View {
         HStack(spacing: 0) {
-            Button { Task { await rss.synchronize(manual: true) } } label: {
-                Label("更新", systemImage: "arrow.clockwise").appTapTarget()
-            }
-            .accessibilityLabel(rss.isLoading ? String(localized: "更新") + ", " + String(localized: "処理中") : String(localized: "更新"))
-            .disabled(!rss.isOnline || rss.isLoading)
-            .accessibilityIdentifier("rss-refresh")
-
             Button { showingSettings = true } label: {
                 Label("設定", systemImage: "gearshape").appTapTarget()
             }
@@ -563,24 +550,14 @@ private struct RssEntryRow: View {
 
 }
 
-struct RssSyncStatusLabel: View {
-    var body: some View {
-        Text(String(localized: "記事情報を同期中"))
-            .accessibilityIdentifier("rss-loading")
-    }
-}
-
 struct RssStatusView: View {
-    var showsSyncStatus = true
     @Environment(RssReaderModel.self) private var rss
     var body: some View {
-        if !rss.isOnline || (showsSyncStatus && rss.isLoading) || rss.errorMessage != nil {
+        if !rss.isOnline || rss.errorMessage != nil {
             VStack(alignment: .leading, spacing: AppLayout.small) {
                 if !rss.isOnline {
                     Label(String(localized: "オフラインです。保存した記事情報を表示しています"), systemImage: "wifi.slash")
                         .accessibilityIdentifier("rss-offline")
-                } else if showsSyncStatus && rss.isLoading {
-                    RssSyncStatusLabel()
                 }
                 if let error = rss.errorMessage {
                     Text(error).foregroundStyle(AppColors.destructive).accessibilityIdentifier("rss-error")

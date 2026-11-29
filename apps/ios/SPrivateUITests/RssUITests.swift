@@ -132,9 +132,8 @@ final class RssUITests: XCTestCase {
         let searchToggle = app.navigationBars.buttons["rss-search-toggle"]
         XCTAssertTrue(searchToggle.waitForExistence(timeout: 5))
         let settings = app.buttons["settings-link"]
-        let refresh = app.buttons["rss-refresh"]
         let closedSearchFrame = searchToggle.frame
-        XCTAssertLessThan(refresh.frame.midX, settings.frame.midX)
+        XCTAssertFalse(app.buttons["rss-refresh"].exists)
         XCTAssertLessThan(settings.frame.midX, closedSearchFrame.midX)
         XCTAssertEqual(settings.frame.midY, closedSearchFrame.midY, accuracy: 2)
         XCTAssertFalse(filter.exists)
@@ -288,7 +287,7 @@ final class RssUITests: XCTestCase {
         XCTAssertTrue(app.buttons["rss-entry-fixture-unread"].exists)
         XCTAssertFalse(app.buttons["rss-save-fixture-unread"].isEnabled)
         XCTAssertFalse(app.buttons["rss-read-all"].isEnabled)
-        XCTAssertFalse(app.buttons["rss-refresh"].isEnabled)
+        XCTAssertFalse(app.buttons["rss-refresh"].exists)
         app.buttons["rss-status-filter"].tap()
         XCTAssertTrue(app.buttons["rss-entry-fixture-saved"].exists)
         attach(app, name: "rss-offline")
@@ -361,74 +360,17 @@ final class RssUITests: XCTestCase {
     }
 
     @MainActor
-    func testSyncStatusFollowsTheTabBarWhileRemainingPagesLoad() {
-        let app = launch(delayed: true, controlledPages: true)
-        holdRemainingPages(app)
-        let refresh = app.buttons["rss-refresh"]
-        let idleFrame = refresh.frame
-        refresh.tap()
-        waitForHeldPage(app)
-        XCTAssertFalse(refresh.isEnabled)
-        XCTAssertTrue(refresh.label.contains("処理中"))
-        XCTAssertEqual(refresh.frame.width, idleFrame.width, accuracy: 1)
-        XCTAssertEqual(refresh.frame.minX, idleFrame.minX, accuracy: 1)
-
-        let status = app.staticTexts["rss-loading"].firstMatch
-        let rssTab = app.tabBars.buttons["RSS"].firstMatch
-        let imagesTab = app.tabBars.buttons["画像"].firstMatch
-        let reader = app.collectionViews["rss-reader"].firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: 5))
-        XCTAssertTrue(imagesTab.exists)
-        let expandedY = status.frame.midY
-        XCTAssertLessThan(status.frame.maxY, rssTab.frame.minY)
-        attach(app, name: "rss-sync-status-expanded")
-
-        reader.swipeUp(velocity: .slow)
-        XCTAssertTrue(imagesTab.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(status.isHittable)
-        XCTAssertGreaterThan(status.frame.midY, expandedY)
-        XCTAssertTrue((rssTab.frame.minY...rssTab.frame.maxY).contains(status.frame.midY))
-        attach(app, name: "rss-sync-status-compact")
-
-        rssTab.tap()
-        XCTAssertTrue(imagesTab.waitForExistence(timeout: 5))
-        XCTAssertLessThan(status.frame.maxY, rssTab.frame.minY)
-
-        imagesTab.tap()
-        XCTAssertTrue(status.waitForNonExistence(timeout: 5))
-        rssTab.tap()
-        XCTAssertTrue(status.waitForExistence(timeout: 5))
-
-        let settings = app.buttons["settings-link"]
-        if !settings.exists { reader.swipeDown(velocity: .fast) }
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        settings.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["settings-view"].waitForExistence(timeout: 5))
-        XCTAssertTrue(status.waitForNonExistence(timeout: 5))
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(status.waitForExistence(timeout: 5))
-
-        releaseRemainingPages(app)
-        XCTAssertTrue(status.waitForNonExistence(timeout: 5))
-    }
-
-    @MainActor
     func testSavingDifferentArticlesDuringRefreshSurvivesTabNavigation() {
         let app = launch(delayed: true, controlledPages: true)
         holdRemainingPages(app)
-        let refresh = app.buttons["rss-refresh"]
-        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: refresh)
-        waitForExpectations(timeout: 10)
-        refresh.tap()
+        pullToRefresh(app)
         waitForHeldPage(app)
-        XCTAssertTrue(app.descendants(matching: .any)["rss-loading"].exists)
         XCTAssertTrue(app.buttons["rss-save-fixture-unread"].isEnabled)
         app.buttons["rss-save-fixture-unread"].tap()
         app.buttons["rss-save-fixture-second"].tap()
         app.tabBars.buttons.element(boundBy: 3).tap()
         app.tabBars.buttons["RSS"].tap()
         app.buttons["rss-status-filter"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["rss-loading"].exists)
         // Both inputs were accepted during sync. Let the pending metadata
         // reconciliation finish before checking the serialized writes' result.
         releaseRemainingPages(app)
@@ -461,24 +403,11 @@ final class RssUITests: XCTestCase {
     @MainActor
     func testPullToRefreshStopsSpinningWhileRemainingDatabasePagesSync() {
         let app = launch(delayed: true, controlledPages: true)
-        let refresh = app.buttons["rss-refresh"]
-        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: refresh)
-        waitForExpectations(timeout: 20)
-        let reader = app.collectionViews["rss-reader"]
-        XCTAssertTrue(reader.waitForExistence(timeout: 5))
-        // Accepting new arrivals can restore an interior scroll position. Return
-        // to the top before arming the page gate, then pull from an article row.
-        // The top 15% contains Pickers, which can consume the old drag gesture.
-        reader.swipeDown(velocity: .fast)
         holdRemainingPages(app)
-        let article = app.buttons["rss-entry-fixture-unread"]
-        XCTAssertTrue(article.isHittable)
-        article.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
-            .press(forDuration: 0.1, thenDragTo: reader.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.95)))
+        pullToRefresh(app)
         waitForHeldPage(app)
-        XCTAssertTrue(app.descendants(matching: .any)["rss-loading"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["rss-loading"].exists)
         XCTAssertTrue(app.activityIndicators.firstMatch.waitForNonExistence(timeout: 3))
-        XCTAssertFalse(refresh.isEnabled) // The complete offline copy is still downloading.
         XCTAssertTrue(app.buttons["rss-entry-fixture-unread"].exists)
         XCTAssertTrue(app.buttons["rss-save-fixture-unread"].isEnabled)
         app.tabBars.buttons.element(boundBy: 3).tap()
@@ -489,10 +418,19 @@ final class RssUITests: XCTestCase {
     }
 
     @MainActor
+    private func pullToRefresh(_ app: XCUIApplication) {
+        let reader = app.collectionViews["rss-reader"]
+        XCTAssertTrue(reader.waitForExistence(timeout: 5))
+        // Drag from a row so the pickers at the top do not intercept the gesture.
+        reader.swipeDown(velocity: .fast)
+        let article = app.buttons["rss-entry-fixture-unread"]
+        XCTAssertTrue(article.isHittable)
+        article.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: reader.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.95)))
+    }
+
+    @MainActor
     private func holdRemainingPages(_ app: XCUIApplication) {
-        let refresh = app.buttons["rss-refresh"]
-        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: refresh)
-        waitForExpectations(timeout: 10)
         let hold = app.buttons["fixture-rss-hold-pages"]
         XCTAssertTrue(hold.waitForExistence(timeout: 5))
         hold.tap()
@@ -509,7 +447,7 @@ final class RssUITests: XCTestCase {
     @MainActor
     private func releaseRemainingPages(_ app: XCUIApplication) {
         app.buttons["fixture-rss-release-pages"].tap()
-        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: app.buttons["rss-refresh"])
+        expectation(for: NSPredicate(format: "enabled == false"), evaluatedWith: app.buttons["fixture-rss-release-pages"])
         waitForExpectations(timeout: 10)
     }
 
