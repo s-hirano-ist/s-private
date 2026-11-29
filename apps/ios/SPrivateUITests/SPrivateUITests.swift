@@ -120,6 +120,17 @@ final class SPrivateUITests: XCTestCase {
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
         XCTAssertEqual(tabBar.buttons.count, 5)
+        let rssSearch = app.buttons["rss-search-toggle"]
+        XCTAssertTrue(rssSearch.waitForExistence(timeout: 5))
+        let rssHeaderFrames = [app.buttons["rss-refresh"], app.buttons["settings-link"], rssSearch].map(\.frame)
+        func attachHeaderScreenshot(_ tab: String) {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "\(tab) header"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        attachHeaderScreenshot("RSS")
+
         let domains = [
             (id: "articles", japanese: "記事", english: "Articles"),
             (id: "notes", japanese: "ノート", english: "Notes"),
@@ -140,12 +151,18 @@ final class SPrivateUITests: XCTestCase {
             XCTAssertTrue(createButton.exists)
             XCTAssertTrue(searchButton.exists)
             XCTAssertTrue(settingsLink.exists)
-            XCTAssertLessThan(createButton.frame.midX, searchButton.frame.midX)
-            if domain.id == "articles" {
-                XCTAssertLessThan(settingsLink.frame.midX, searchButton.frame.midX)
-            } else {
-                XCTAssertLessThan(searchButton.frame.midX, settingsLink.frame.midX)
+            XCTAssertLessThan(app.buttons["status-filter"].frame.midX, createButton.frame.midX)
+            XCTAssertLessThan(createButton.frame.midX, settingsLink.frame.midX)
+            XCTAssertLessThan(settingsLink.frame.midX, searchButton.frame.midX)
+            for (button, rssFrame) in zip([createButton, settingsLink, searchButton], rssHeaderFrames) {
+                XCTAssertEqual(button.frame.midX, rssFrame.midX, accuracy: 2, domain.id)
+                XCTAssertEqual(button.frame.midY, rssFrame.midY, accuracy: 2, domain.id)
+                XCTAssertEqual(button.frame.size.width, rssFrame.size.width, accuracy: 1, domain.id)
+                XCTAssertEqual(button.frame.size.height, rssFrame.size.height, accuracy: 1, domain.id)
+                XCTAssertGreaterThanOrEqual(button.frame.width, 44, domain.id)
+                XCTAssertGreaterThanOrEqual(button.frame.height, 44, domain.id)
             }
+            attachHeaderScreenshot(domain.english)
             searchButton.tap()
             if domain.id == "articles" {
                 let search = app.textFields["article-search-field"]
