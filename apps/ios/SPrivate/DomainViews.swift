@@ -8,6 +8,13 @@ struct DomainListView: View {
         let revision: Int
     }
 
+    private struct ArticleSearchConditions: Hashable {
+        let keyword: String
+        let categoryID: String?
+
+        var isActive: Bool { !keyword.isEmpty || categoryID != nil }
+    }
+
     let domain: MobileDomain
     var reduceMotionOverride: Bool?
     var galleryLoadMedia: (@MainActor (String) async throws -> Data)?
@@ -24,6 +31,9 @@ struct DomainListView: View {
     @State private var totalCount: Int?
     @State private var categories: [MobileCategory] = []
     @State private var categoryID: String?
+    @State private var articleQuery = ""
+    @State private var showingArticleSearch = false
+    @State private var toolbarWidth: CGFloat = 0
     @State private var openingArticleFailed = false
     @State private var errorMessage: String?
     @State private var gallery: ImageGallerySelection?
@@ -38,6 +48,13 @@ struct DomainListView: View {
     private var isGrid: Bool { domain == .images || domain == .books }
     private var isInitialLoading: Bool {
         records.isEmpty && errorMessage == nil && sync.isSynchronizing && !isPullRefreshing
+    }
+
+    private var articleSearchConditions: ArticleSearchConditions {
+        ArticleSearchConditions(
+            keyword: articleQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+            categoryID: categoryID
+        )
     }
 
     var body: some View {
@@ -91,7 +108,7 @@ struct DomainListView: View {
                     .overlay { emptyOrLoadingOverlay }
                 } else {
                     listContent
-                        .id(categoryID)
+                        .id(articleSearchConditions)
                         .overlay { emptyOrLoadingOverlay }
                 }
             }
@@ -118,32 +135,19 @@ struct DomainListView: View {
                 )
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    ContentStatusToggle(
-                        title: status.localizedTitle,
-                        nextTitle: status == .exported ? String(localized: "未公開に切り替え") : String(localized: "公開済みに切り替え"),
-                        symbol: status == .exported ? "eye" : "eye.slash",
-                        count: totalCount
-                    ) { toggleStatus() }
-                    .accessibilityIdentifier("status-filter")
-                    .disabled(flipID != nil)
-                }
                 if domain == .articles {
                     ToolbarItem(placement: .principal) {
-                        articleCategoryFilter
+                        articleToolbar
                     }
-                }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button(String(localized: "登録"), systemImage: "plus") { showingCreate = true }
-                        .accessibilityIdentifier("create-button")
-                    Button(String(localized: "検索"), systemImage: "magnifyingglass") { showingSearch = true }
-                        .accessibilityIdentifier("search-button")
-                    NavigationLink {
-                        SettingsView()
-                    } label: {
-                        Label(String(localized: "設定"), systemImage: "gearshape")
+                    .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .topBarLeading) { statusToggle }
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        createButton
+                        Button(String(localized: "検索"), systemImage: "magnifyingglass") { showingSearch = true }
+                            .accessibilityIdentifier("search-button")
+                        settingsLink
                     }
-                    .accessibilityIdentifier("settings-link")
                 }
             }
             .fullScreenCover(item: $gallery, onDismiss: { loadLocal() }) { selection in
@@ -169,6 +173,12 @@ struct DomainListView: View {
             }
             .onChange(of: sync.dataRevision) { _, _ in loadLocal() }
             .onChange(of: sync.syncError) { _, _ in loadLocal() }
+            .onChange(of: articleSearchConditions) { _, _ in
+                loadLocal(limit: Self.pageSize)
+            }
+            .onChange(of: navigation.selectedTab) { _, tab in
+                if tab != .domain(.articles) { showingArticleSearch = false }
+            }
             .onChange(of: navigation.searchRequest) { _, request in
                 handleSearchRequest(request)
             }
@@ -189,9 +199,14 @@ struct DomainListView: View {
 
     private func handleSearchRequest(_ request: SearchNavigationRequest?) {
         guard let request, request.domain == domain else { return }
-        initialSearchQuery = request.query
-        searchPresentationID = request.id
-        showingSearch = true
+        if domain == .articles {
+            articleQuery = request.query
+            showingArticleSearch = true
+        } else {
+            initialSearchQuery = request.query
+            searchPresentationID = request.id
+            showingSearch = true
+        }
         navigation.consumeSearchRequest(id: request.id)
     }
 
@@ -211,10 +226,15 @@ struct DomainListView: View {
         guard flipID == nil else { return }
         let nextStatus: MobileContentStatus = status == .exported ? .unexported : .exported
         let revision = sync.dataRevision
-        let preparedPage = sync.cachedPage(domain: domain, status: nextStatus, categoryID: categoryID, offset: 0)
+        let conditions = articleSearchConditions
+        let preparedPage = sync.cachedPage(
+            domain: domain, status: nextStatus, categoryID: conditions.categoryID, keyword: conditions.keyword, offset: 0
+        )
         let applyStatus = {
-            let page = revision == sync.dataRevision ? preparedPage : sync.cachedPage(
-                domain: domain, status: nextStatus, categoryID: categoryID, offset: 0
+            let currentConditions = articleSearchConditions
+            let page = revision == sync.dataRevision && currentConditions == conditions ? preparedPage : sync.cachedPage(
+                domain: domain, status: nextStatus, categoryID: currentConditions.categoryID,
+                keyword: currentConditions.keyword, offset: 0
             )
             status = nextStatus
             totalCount = sync.cachedCount(domain: domain, status: nextStatus)
@@ -305,6 +325,12 @@ struct DomainListView: View {
         .background(AppColors.background)
         .foregroundStyle(AppColors.foreground)
         .accessibilityIdentifier("domain-list-\(domain.rawValue)")
+        .onScrollPhaseChange { _, phase in
+            if phase == .interacting { showingArticleSearch = false }
+        }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width in
+            if domain == .articles { toolbarWidth = max(0, width - 2 * AppLayout.inset) }
+        }
     }
 
     private func recordLabel(_ record: MobileRecord) -> some View {
@@ -319,33 +345,84 @@ struct DomainListView: View {
         }
     }
 
-    private var articleCategoryFilter: some View {
+    private var statusToggle: some View {
+        ContentStatusToggle(
+            title: status.localizedTitle,
+            nextTitle: status == .exported ? String(localized: "未公開に切り替え") : String(localized: "公開済みに切り替え"),
+            symbol: status == .exported ? "eye" : "eye.slash",
+            count: totalCount
+        ) { toggleStatus() }
+        .accessibilityIdentifier("status-filter")
+        .disabled(flipID != nil)
+    }
+
+    private var createButton: some View {
+        Button { showingCreate = true } label: {
+            let label = Label(String(localized: "登録"), systemImage: "plus")
+            if domain == .articles { label.appTapTarget() } else { label }
+        }
+        .accessibilityIdentifier("create-button")
+    }
+
+    private var settingsLink: some View {
+        NavigationLink {
+            SettingsView()
+        } label: {
+            let label = Label(String(localized: "設定"), systemImage: "gearshape")
+            if domain == .articles { label.appTapTarget() } else { label }
+        }
+        .accessibilityIdentifier("settings-link")
+    }
+
+    private var articleToolbar: some View {
+        ExpandableSearchToolbar(
+            width: toolbarWidth, showingSearch: $showingArticleSearch,
+            hasSearchConditions: articleSearchConditions.isActive, searchToggleID: "search-button"
+        ) {
+            statusToggle
+                .padding(.horizontal, AppLayout.medium)
+                .frame(minHeight: AppLayout.minimumTarget)
+        } actions: {
+            HStack(spacing: 0) {
+                createButton
+                settingsLink
+            }
+            .labelStyle(.iconOnly)
+        } search: {
+            articleSearchBar
+        }
+    }
+
+    private var articleSearchBar: some View {
         let allCategories = String(localized: "すべてのカテゴリ")
         let selection = categories.first(where: { $0.id == categoryID })?.name ?? allCategories
-        return NavigationFilterMenu(
-            title: String(localized: "カテゴリで絞り込み"),
-            selection: selection
+        let onClear: (() -> Void)? = articleQuery.isEmpty && categoryID == nil ? nil : { clearArticleSearch() }
+        return ToolbarSearchBar(
+            prompt: String(localized: "記事を検索"), query: $articleQuery,
+            searchID: "article-search-field", filterID: "article-category-filter",
+            filterLabel: String(localized: "カテゴリで絞り込み"), filterValue: selection,
+            hasFilter: categoryID != nil, clearID: "article-search-clear", onClear: onClear
         ) {
-            Picker(allCategories, selection: Binding(get: { categoryID }, set: { newID in
-                guard categoryID != newID else { return }
-                categoryID = newID
-                loadLocal(limit: Self.pageSize)
-            })) {
+            Picker(allCategories, selection: $categoryID) {
                 Text(allCategories).tag(nil as String?)
                 ForEach(categories, id: \.id) { category in
                     Text(category.name).tag(Optional(category.id))
                 }
             }
+            .pickerStyle(.inline)
         }
-        .accessibilityIdentifier("article-category-filter")
-        .disabled(flipID != nil)
+    }
+
+    private func clearArticleSearch() {
+        articleQuery = ""
+        categoryID = nil
     }
 
     @ViewBuilder
     private var nextPageTrigger: some View {
         if hasMore && flipID == nil, let lastID = records.last?.id {
             let currentStatus = status
-            let currentCategory = categoryID
+            let conditions = articleSearchConditions
             let anchor = PageAnchor(recordID: lastID, revision: sync.dataRevision)
             Color.clear
                 .frame(height: 1)
@@ -353,7 +430,7 @@ struct DomainListView: View {
                 .id(anchor)
                 .onScrollVisibilityChange { visible in
                     guard visible, hasMore, flipID == nil, records.last?.id == anchor.recordID,
-                          status == currentStatus, categoryID == currentCategory,
+                          status == currentStatus, articleSearchConditions == conditions,
                           sync.dataRevision == anchor.revision else { return }
                     loadNextPage()
                 }
@@ -363,10 +440,16 @@ struct DomainListView: View {
     @ViewBuilder
     private var emptyOrLoadingOverlay: some View {
         if records.isEmpty && errorMessage == nil && !isPullRefreshing && !isInitialLoading {
-            AppEmptyState(title: String(localized: "項目がありません"), symbol: domain.symbol,
-                          message: String(localized: "新しい項目を登録すると、ここに表示されます。"),
-                          actionTitle: String(localized: "登録"), action: { showingCreate = true })
-                .accessibilityIdentifier("domain-empty-\(domain.rawValue)")
+            if articleSearchConditions.isActive {
+                AppEmptyState(title: String(localized: "条件に一致する記事はありません"), symbol: "magnifyingglass",
+                              actionTitle: String(localized: "条件を解除"), action: clearArticleSearch)
+                    .accessibilityIdentifier("article-search-empty")
+            } else {
+                AppEmptyState(title: String(localized: "項目がありません"), symbol: domain.symbol,
+                              message: String(localized: "新しい項目を登録すると、ここに表示されます。"),
+                              actionTitle: String(localized: "登録"), action: { showingCreate = true })
+                    .accessibilityIdentifier("domain-empty-\(domain.rawValue)")
+            }
         }
     }
 
@@ -379,7 +462,11 @@ struct DomainListView: View {
                 pageLimit = Self.pageSize
             }
         }
-        let page = sync.cachedPage(domain: domain, status: status, categoryID: categoryID, offset: 0, limit: pageLimit)
+        let conditions = articleSearchConditions
+        let page = sync.cachedPage(
+            domain: domain, status: status, categoryID: conditions.categoryID, keyword: conditions.keyword,
+            offset: 0, limit: pageLimit
+        )
         records = page.records
         hasMore = page.hasMore
         totalCount = sync.cachedCount(domain: domain, status: status)
@@ -387,8 +474,10 @@ struct DomainListView: View {
     }
 
     private func loadNextPage() {
+        let conditions = articleSearchConditions
         let page = sync.cachedPage(
-            domain: domain, status: status, categoryID: categoryID, offset: records.count, limit: Self.pageSize
+            domain: domain, status: status, categoryID: conditions.categoryID, keyword: conditions.keyword,
+            offset: records.count, limit: Self.pageSize
         )
         let loadedIDs = Set(records.map(\.id))
         let additions = page.records.filter { !loadedIDs.contains($0.id) }

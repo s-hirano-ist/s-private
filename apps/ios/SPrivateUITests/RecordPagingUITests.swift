@@ -125,12 +125,25 @@ final class RecordPagingUITests: XCTestCase {
         let tabs = app.tabBars.buttons
         tabs.element(boundBy: 1).tap()
         let articles = app.collectionViews["domain-list-articles"].firstMatch
+        let toggle = app.buttons["search-button"]
+        let search = app.textFields["article-search-field"]
+        toggle.tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Paging articles\n")
+
         assertScrollReachesLastRecord(app, in: articles, prefix: "domain-record-")
+        XCTAssertTrue(search.waitForNonExistence(timeout: 5))
 
         for _ in 0..<12 {
-            if tabs["画像"].exists { break }
+            if tabs["画像"].exists && toggle.isHittable { break }
             articles.swipeDown()
         }
+        toggle.tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertEqual(search.value as? String, "Paging articles")
+        toggle.tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 5))
         tabs["画像"].tap()
         let images = app.scrollViews["domain-grid-images"]
         assertScrollReachesLastRecord(app, in: images, prefix: "media-cell-")
@@ -180,7 +193,7 @@ final class RecordPagingUITests: XCTestCase {
     @MainActor
     private func launchSearch() -> XCUIApplication {
         let app = launch()
-        app.tabBars.buttons.element(boundBy: 1).tap()
+        app.tabBars.buttons["ノート"].tap()
         app.buttons["search-button"].tap()
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
@@ -191,14 +204,21 @@ final class RecordPagingUITests: XCTestCase {
 
     @MainActor
     func testArticleSearchResultOpensItsURL() {
-        let app = launchSearch()
-        let row = app.buttons["search-result-articles-page-00"]
+        let app = launch()
+        app.tabBars.buttons["記事"].tap()
+        let toggle = app.buttons["search-button"]
+        toggle.tap()
+        let search = app.textFields["article-search-field"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Cross-domain\n")
+        let row = app.buttons["domain-record-page-00"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["domain-record-page-01"].exists)
+        toggle.tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 5))
         row.tap()
         XCTAssertFalse(app.descendants(matching: .any)["record-pager"].exists)
-        let close = app.buttons["search-close-button"]
-        if !close.isHittable { app.buttons["閉じる"].firstMatch.tap() }
-        close.tap()
         let openedURL = app.staticTexts["opened-article-url"]
         XCTAssertTrue(openedURL.waitForExistence(timeout: 5))
         XCTAssertEqual(openedURL.label, "https://example.com/page-00")

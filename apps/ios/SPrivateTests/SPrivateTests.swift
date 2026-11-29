@@ -480,21 +480,22 @@ struct OfflineQueueTests {
         #expect(coordinator.cachedRecord(domain: .notes, id: "one") == nil)
     }
 
-    @Test("Article category queries include legacy rows and filter before pagination")
+    @Test("Article category and keyword queries filter legacy rows before pagination")
     func paginatesArticleCategories() async throws {
         let container = try ModelContainer(
             for: CachedMobileRecord.self, CachedMobileCategory.self, PendingMobileOperation.self, MobileSyncState.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         let authentication = AuthenticationModel()
-        func record(_ id: String, category: String, status: String = "EXPORTED") throws -> MobileRecord {
+        func record(_ id: String, category: String, status: String = "EXPORTED", title: String = "SwiftUI notes") throws -> MobileRecord {
             let json = """
-            {"id":"\(id)","status":"\(status)","createdAt":"2026-09-21T01:02:03Z","updatedAt":"2026-09-21T01:02:03Z","categoryId":"\(category)"}
+            {"id":"\(id)","status":"\(status)","createdAt":"2026-09-21T01:02:03Z","updatedAt":"2026-09-21T01:02:03Z","title":"\(title)","categoryId":"\(category)"}
             """
             return try MobileAPICoding.decoder().decode(MobileRecord.self, from: Data(json.utf8))
         }
         let oldRow = try CachedMobileRecord(ownerKey: authentication.ownerKey, domain: .articles, record: record("legacy", category: "reading"))
         oldRow.articleCategoryID = nil
+        oldRow.searchText = nil
         container.mainContext.insert(oldRow)
         try container.mainContext.save()
 
@@ -502,19 +503,20 @@ struct OfflineQueueTests {
         let reading = try (0..<31).map { try record("reading-\($0)", category: "reading") }
         try coordinator.cache(domain: .articles, records: reading + [
             record("archive", category: "archive"),
+            record("z-nonmatch", category: "reading", title: "Other article"),
             record("unexported", category: "reading", status: "UNEXPORTED")
         ])
 
         let deadline = ContinuousClock.now + .seconds(3)
         while coordinator.dataRevision == 1 && ContinuousClock.now < deadline { await Task.yield() }
-        let first = coordinator.cachedPage(domain: .articles, status: .exported, categoryID: "reading", offset: 0)
-        let second = coordinator.cachedPage(domain: .articles, status: .exported, categoryID: "reading", offset: 30)
+        let first = coordinator.cachedPage(domain: .articles, status: .exported, categoryID: "reading", keyword: "swiftui", offset: 0)
+        let second = coordinator.cachedPage(domain: .articles, status: .exported, categoryID: "reading", keyword: "swiftui", offset: 30)
         #expect(first.records.count == 30 && first.hasMore)
         #expect(second.records.count == 2 && !second.hasMore)
         #expect(Set((first.records + second.records).map(\.id)) == Set(reading.map(\.id) + ["legacy"]))
-        #expect(coordinator.cachedCount(domain: .articles, status: .exported) == 33)
+        #expect(coordinator.cachedCount(domain: .articles, status: .exported) == 34)
         coordinator.removeCached(domain: .articles, id: "legacy")
-        #expect(coordinator.cachedCount(domain: .articles, status: .exported) == 32)
+        #expect(coordinator.cachedCount(domain: .articles, status: .exported) == 33)
         #expect(coordinator.cachedCount(domain: .articles, status: .unexported) == 1)
     }
 }

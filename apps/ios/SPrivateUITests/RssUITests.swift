@@ -364,8 +364,14 @@ final class RssUITests: XCTestCase {
     func testSyncStatusFollowsTheTabBarWhileRemainingPagesLoad() {
         let app = launch(delayed: true, controlledPages: true)
         holdRemainingPages(app)
-        app.buttons["rss-refresh"].tap()
+        let refresh = app.buttons["rss-refresh"]
+        let idleFrame = refresh.frame
+        refresh.tap()
         waitForHeldPage(app)
+        XCTAssertFalse(refresh.isEnabled)
+        XCTAssertTrue(refresh.label.contains("処理中"))
+        XCTAssertEqual(refresh.frame.width, idleFrame.width, accuracy: 1)
+        XCTAssertEqual(refresh.frame.minX, idleFrame.minX, accuracy: 1)
 
         let status = app.staticTexts["rss-loading"].firstMatch
         let rssTab = app.tabBars.buttons["RSS"].firstMatch

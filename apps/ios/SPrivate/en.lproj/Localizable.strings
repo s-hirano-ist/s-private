@@ -161,6 +161,7 @@
 
 "保存済み記事を検索" = "Search saved articles";
 "未読記事を検索" = "Search unread articles";
+"記事を検索" = "Search articles";
 "カテゴリで絞り込む" = "Filter by category";
 "すべてのカテゴリ" = "All categories";
 "テクノロジー" = "Technology";

@@ -112,7 +112,7 @@ final class SPrivateUITests: XCTestCase {
     }
 
     @MainActor
-    func testFourDomainTabsOfferHeaderActionsInWebOrder() throws {
+    func testDomainTabsOfferHeaderActionsAndSearch() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-ui-testing-authenticated", "-ui-testing-list-fixtures"]
         app.launch()
@@ -141,11 +141,24 @@ final class SPrivateUITests: XCTestCase {
             XCTAssertTrue(searchButton.exists)
             XCTAssertTrue(settingsLink.exists)
             XCTAssertLessThan(createButton.frame.midX, searchButton.frame.midX)
-            XCTAssertLessThan(searchButton.frame.midX, settingsLink.frame.midX)
-            app.buttons["search-button"].tap()
-            XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5))
-            XCTAssertFalse(app.buttons["settings-link"].isHittable)
-            app.buttons["search-close-button"].tap()
+            if domain.id == "articles" {
+                XCTAssertLessThan(settingsLink.frame.midX, searchButton.frame.midX)
+            } else {
+                XCTAssertLessThan(searchButton.frame.midX, settingsLink.frame.midX)
+            }
+            searchButton.tap()
+            if domain.id == "articles" {
+                let search = app.textFields["article-search-field"]
+                XCTAssertTrue(search.waitForExistence(timeout: 5))
+                XCTAssertTrue(app.buttons["article-category-filter"].isHittable)
+                XCTAssertFalse(settingsLink.isHittable)
+                searchButton.tap()
+                XCTAssertTrue(search.waitForNonExistence(timeout: 5))
+            } else {
+                XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5))
+                XCTAssertFalse(settingsLink.isHittable)
+                app.buttons["search-close-button"].tap()
+            }
             XCTAssertTrue(app.descendants(matching: .any)[identifier].waitForExistence(timeout: 5))
             settingsLink.tap()
             XCTAssertTrue(app.descendants(matching: .any)["settings-view"].waitForExistence(timeout: 5))
@@ -310,23 +323,47 @@ final class SPrivateUITests: XCTestCase {
         let shortRow = app.buttons["domain-record-article-short"]
         let longRow = app.buttons["domain-record-article-long"]
         XCTAssertTrue(shortRow.waitForExistence(timeout: 5))
-        let category = app.navigationBars.buttons["article-category-filter"]
+        let category = app.buttons["article-category-filter"]
+        let toggle = app.buttons["search-button"]
+        let search = app.textFields["article-search-field"]
 
-        category.tap()
-        app.buttons["Archive"].tap()
+        func chooseCategory(_ name: String) {
+            if !search.exists { toggle.tap() }
+            XCTAssertTrue(category.waitForExistence(timeout: 5))
+            category.tap()
+            app.buttons[name].tap()
+        }
+
+        chooseCategory("Archive")
         XCTAssertTrue(shortRow.waitForNonExistence(timeout: 5))
-        XCTAssertEqual(status.label, "未公開 (2)")
         XCTAssertTrue(longRow.exists)
+
+        search.tap()
+        search.typeText("SHORT\n")
+        XCTAssertTrue(app.staticTexts["条件に一致する記事はありません"].waitForExistence(timeout: 5))
+        toggle.tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(shortRow.exists)
+        XCTAssertFalse(longRow.exists)
+        XCTAssertEqual(status.label, "未公開 (2)")
         status.tap()
-        XCTAssertTrue(longRow.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(category.isHittable)
-        category.tap()
-        app.buttons["Reading"].tap()
+        XCTAssertTrue(app.staticTexts["条件に一致する記事はありません"].waitForExistence(timeout: 5))
+        XCTAssertEqual(status.label, "公開済み (0)")
         status.tap()
+
+        chooseCategory("Reading")
         XCTAssertTrue(shortRow.waitForExistence(timeout: 5))
-        category.tap()
-        app.buttons["Archive"].tap()
+        XCTAssertFalse(longRow.exists)
+        XCTAssertEqual(search.value as? String, "SHORT")
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Articles with keyword and category search"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        app.buttons["article-search-clear"].tap()
         XCTAssertTrue(longRow.waitForExistence(timeout: 5))
+        chooseCategory("Archive")
+        toggle.tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 5))
         XCTAssertFalse(shortRow.exists)
 
         longRow.swipeLeft()
@@ -337,8 +374,9 @@ final class SPrivateUITests: XCTestCase {
         XCTAssertTrue(longRow.exists)
         XCTAssertEqual(status.label, "未公開 (2)")
 
-        category.tap()
-        app.buttons["Reading"].tap()
+        chooseCategory("Reading")
+        toggle.tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 5))
         XCTAssertTrue(shortRow.waitForExistence(timeout: 5))
         shortRow.swipeLeft()
         app.buttons["削除"].tap()
