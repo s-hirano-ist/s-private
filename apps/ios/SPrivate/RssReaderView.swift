@@ -14,6 +14,8 @@ struct RssReaderView: View {
     @EnvironmentObject private var navigation: AppNavigationModel
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var headerGlass
     @State private var toolbarWidth: CGFloat = 0
     @State private var showingSubscribe = false
     @Binding private var showingSettings: Bool
@@ -251,16 +253,41 @@ struct RssReaderView: View {
     }
 
     private var readerToolbar: some View {
-        ExpandableSearchToolbar(
-            width: toolbarWidth, showingSearch: $showingSearch,
-            hasSearchConditions: hasSearchConditions, searchToggleID: "rss-search-toggle"
-        ) {
-            readingControls
-        } actions: {
-            readerActions
-        } search: {
-            searchControls
+        // A separate toolbar view can stall accessibility updates when this stack pushes Settings.
+        GlassEffectContainer(spacing: 0) {
+            HStack(spacing: 0) {
+                if !showingSearch {
+                    readingControls
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .transition(.opacity)
+                    Spacer(minLength: AppLayout.tiny)
+                    readerActions
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .glassEffectUnion(id: "rss-toolbar-actions", namespace: headerGlass)
+                        .transition(.opacity)
+                }
+                ZStack(alignment: .trailing) {
+                    if showingSearch {
+                        HStack(spacing: 0) {
+                            searchControls
+                            searchToggle
+                        }
+                        .frame(width: toolbarWidth)
+                        .transition(.opacity)
+                    } else {
+                        searchToggle.transition(.opacity)
+                    }
+                }
+                .frame(width: showingSearch ? toolbarWidth : AppLayout.minimumTarget,
+                       alignment: .trailing)
+                .clipped()
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .glassEffectUnion(id: "rss-toolbar-actions", namespace: headerGlass)
+            }
+            .frame(width: toolbarWidth, alignment: .trailing)
+            .buttonStyle(.plain)
         }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: showingSearch)
     }
 
     private var readingControls: some View {
@@ -287,7 +314,9 @@ struct RssReaderView: View {
                 .accessibilityIdentifier("rss-read-all")
             }
         }
+        .font(.body)
         .labelStyle(.iconOnly)
+        .foregroundStyle(AppColors.primary)
     }
 
     private var readerActions: some View {
@@ -304,7 +333,21 @@ struct RssReaderView: View {
             }
             .accessibilityIdentifier("settings-link")
         }
+        .font(.body)
         .labelStyle(.iconOnly)
+        .foregroundStyle(AppColors.primary)
+    }
+
+    private var searchToggle: some View {
+        Button { showingSearch.toggle() } label: {
+            Image(systemName: showingSearch ? "xmark" : (hasSearchConditions ? "magnifyingglass.circle.fill" : "magnifyingglass"))
+                .font(.body)
+                .foregroundStyle(AppColors.primary)
+                .appTapTarget()
+        }
+        .accessibilityLabel(showingSearch ? Text("閉じる") : Text("検索"))
+        .accessibilityValue(hasSearchConditions ? Text("絞り込み中") : Text(""))
+        .accessibilityIdentifier("rss-search-toggle")
     }
 
     private var savedSearchFeedback: some View {
