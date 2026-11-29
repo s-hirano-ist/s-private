@@ -8,7 +8,7 @@ if [[ "${1:-}" == "--print-selection" ]]; then group="${2:-all}"; fi
 # Balance navigation and list-layout cases against the remaining UI cases.
 # New UI cases stay in the ui group.
 navigation=(
-  SPrivateUITests/SPrivateUITests/testFourDomainTabsOfferHeaderActionsInWebOrder
+  SPrivateUITests/SPrivateUITests/testDomainTabsOfferHeaderActionsAndSearch
   SPrivateUITests/SPrivateUITests/testFourDomainTabsDefaultToExportedAndToggleWithOneTap
   SPrivateUITests/SPrivateUITests/testDomainTabsFollowSystemLanguage
   SPrivateUITests/SPrivateUITests/testArticleAndNoteEmptyStatesDoNotCreateBlankRows

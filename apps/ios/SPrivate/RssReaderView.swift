@@ -253,6 +253,7 @@ struct RssReaderView: View {
     }
 
     private var readerToolbar: some View {
+        // A separate toolbar view can stall accessibility updates when this stack pushes Settings.
         GlassEffectContainer(spacing: 0) {
             HStack(spacing: 0) {
                 if !showingSearch {
@@ -313,7 +314,7 @@ struct RssReaderView: View {
                 .accessibilityIdentifier("rss-read-all")
             }
         }
-        .font(.title3)
+        .font(.body)
         .labelStyle(.iconOnly)
         .foregroundStyle(AppColors.primary)
     }
@@ -321,8 +322,7 @@ struct RssReaderView: View {
     private var readerActions: some View {
         HStack(spacing: 0) {
             Button { Task { await rss.synchronize(manual: true) } } label: {
-                BusyLabel(isBusy: rss.isLoading) { Label("更新", systemImage: "arrow.clockwise") }
-                    .appTapTarget()
+                Label("更新", systemImage: "arrow.clockwise").appTapTarget()
             }
             .accessibilityLabel(rss.isLoading ? String(localized: "更新") + ", " + String(localized: "処理中") : String(localized: "更新"))
             .disabled(!rss.isOnline || rss.isLoading)
@@ -333,7 +333,7 @@ struct RssReaderView: View {
             }
             .accessibilityIdentifier("settings-link")
         }
-        .font(.title3)
+        .font(.body)
         .labelStyle(.iconOnly)
         .foregroundStyle(AppColors.primary)
     }
@@ -341,7 +341,7 @@ struct RssReaderView: View {
     private var searchToggle: some View {
         Button { showingSearch.toggle() } label: {
             Image(systemName: showingSearch ? "xmark" : (hasSearchConditions ? "magnifyingglass.circle.fill" : "magnifyingglass"))
-                .font(.title3)
+                .font(.body)
                 .foregroundStyle(AppColors.primary)
                 .appTapTarget()
         }
@@ -392,7 +392,7 @@ struct RssReaderView: View {
             count: feedID.isEmpty ? presentation.unreadCount : presentation.unreadCounts[feedID, default: 0]
         )
         let onClear: (() -> Void)? = feedID.isEmpty && unreadQuery.isEmpty ? nil : { clearUnreadFilters() }
-        return RssSearchBar(
+        return ToolbarSearchBar(
             prompt: String(localized: "未読記事を検索"),
             query: $unreadQuery,
             searchID: "rss-unread-search",

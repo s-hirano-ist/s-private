@@ -111,7 +111,10 @@ final class SyncCoordinator: ObservableObject {
         }))
     }
 
-    func cachedPage(domain: MobileDomain, status: MobileContentStatus?, categoryID: String? = nil, offset: Int, limit: Int = 30) -> (records: [MobileRecord], hasMore: Bool) {
+    func cachedPage(
+        domain: MobileDomain, status: MobileContentStatus?, categoryID: String? = nil, keyword: String = "",
+        offset: Int, limit: Int = 30
+    ) -> (records: [MobileRecord], hasMore: Bool) {
         let owner = authentication.ownerKey
         let domainValue = domain.rawValue
         let statusValue = status?.rawValue
@@ -119,7 +122,8 @@ final class SyncCoordinator: ObservableObject {
             predicate: #Predicate {
                 $0.ownerKey == owner && $0.domainValue == domainValue &&
                 (statusValue == nil || $0.statusValue == statusValue) &&
-                (categoryID == nil || $0.articleCategoryID == categoryID)
+                (categoryID == nil || $0.articleCategoryID == categoryID) &&
+                (keyword == "" || $0.searchText?.contains(keyword) == true)
             },
             sortBy: [SortDescriptor(\.createdAt, order: .reverse), SortDescriptor(\.recordID, order: .reverse)]
         )
