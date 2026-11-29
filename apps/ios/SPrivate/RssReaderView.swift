@@ -314,10 +314,12 @@ struct RssReaderView: View {
     }
 
     private var settingsButton: some View {
-        Button { showingSettings = true } label: {
-            Label("設定", systemImage: "gearshape").appTapTarget()
+        HStack(spacing: 0) {
+            Button { showingSettings = true } label: {
+                Label("設定", systemImage: "gearshape").appTapTarget()
+            }
+            .accessibilityIdentifier("settings-link")
         }
-        .accessibilityIdentifier("settings-link")
         .font(.body)
         .labelStyle(.iconOnly)
         .foregroundStyle(AppColors.primary)
