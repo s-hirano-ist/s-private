@@ -3,9 +3,10 @@ import UIKit
 
 struct ExpandableSearchToolbar<Leading: View, Actions: View, Search: View>: View {
     let width: CGFloat
-    @Binding var showingSearch: Bool
+    let showingSearch: Bool
     let hasSearchConditions: Bool
     let searchToggleID: String
+    let onSearchToggle: () -> Void
     @ViewBuilder let leading: () -> Leading
     @ViewBuilder let actions: () -> Actions
     @ViewBuilder let search: () -> Search
@@ -53,7 +54,7 @@ struct ExpandableSearchToolbar<Leading: View, Actions: View, Search: View>: View
     }
 
     private var searchToggle: some View {
-        Button { showingSearch.toggle() } label: {
+        Button(action: onSearchToggle) {
             Image(systemName: showingSearch ? "xmark" : (hasSearchConditions ? "magnifyingglass.circle.fill" : "magnifyingglass"))
                 .appTapTarget()
         }

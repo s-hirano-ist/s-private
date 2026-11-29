@@ -112,6 +112,9 @@ struct DomainListView: View {
                         .overlay { emptyOrLoadingOverlay }
                 }
             }
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width in
+                toolbarWidth = max(0, width - 2 * AppLayout.inset)
+            }
             .id(status)
             .rotation3DEffect(.degrees(flipAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.2)
             .background(AppColors.background)
@@ -135,20 +138,10 @@ struct DomainListView: View {
                 )
             }
             .toolbar {
-                if domain == .articles {
-                    ToolbarItem(placement: .principal) {
-                        articleToolbar
-                    }
-                    .sharedBackgroundVisibility(.hidden)
-                } else {
-                    ToolbarItem(placement: .topBarLeading) { statusToggle }
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        createButton
-                        Button(String(localized: "検索"), systemImage: "magnifyingglass") { showingSearch = true }
-                            .accessibilityIdentifier("search-button")
-                        settingsLink
-                    }
+                ToolbarItem(placement: .principal) {
+                    listToolbar
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
             .fullScreenCover(item: $gallery, onDismiss: { loadLocal() }) { selection in
                 ImageGalleryView(selection: selection, loadMedia: galleryLoadMedia, deleteRecord: galleryDeleteRecord)
@@ -328,9 +321,6 @@ struct DomainListView: View {
         .onScrollPhaseChange { _, phase in
             if phase == .interacting { showingArticleSearch = false }
         }
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width in
-            if domain == .articles { toolbarWidth = max(0, width - 2 * AppLayout.inset) }
-        }
     }
 
     private func recordLabel(_ record: MobileRecord) -> some View {
@@ -358,8 +348,7 @@ struct DomainListView: View {
 
     private var createButton: some View {
         Button { showingCreate = true } label: {
-            let label = Label(String(localized: "登録"), systemImage: "plus")
-            if domain == .articles { label.appTapTarget() } else { label }
+            Label(String(localized: "登録"), systemImage: "plus").appTapTarget()
         }
         .accessibilityIdentifier("create-button")
     }
@@ -368,16 +357,22 @@ struct DomainListView: View {
         NavigationLink {
             SettingsView()
         } label: {
-            let label = Label(String(localized: "設定"), systemImage: "gearshape")
-            if domain == .articles { label.appTapTarget() } else { label }
+            Label(String(localized: "設定"), systemImage: "gearshape").appTapTarget()
         }
         .accessibilityIdentifier("settings-link")
     }
 
-    private var articleToolbar: some View {
+    private var listToolbar: some View {
         ExpandableSearchToolbar(
-            width: toolbarWidth, showingSearch: $showingArticleSearch,
-            hasSearchConditions: articleSearchConditions.isActive, searchToggleID: "search-button"
+            width: toolbarWidth, showingSearch: showingArticleSearch,
+            hasSearchConditions: articleSearchConditions.isActive, searchToggleID: "search-button",
+            onSearchToggle: {
+                if domain == .articles {
+                    showingArticleSearch.toggle()
+                } else {
+                    showingSearch = true
+                }
+            }
         ) {
             statusToggle
                 .padding(.horizontal, AppLayout.medium)
