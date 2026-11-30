@@ -2,6 +2,58 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.14.0](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.13.0...s-private-v4.14.0) (2026-11-30)
+
+
+### Features
+
+* **ios:** add saved RSS search and Siri filtering ([7969277](https://github.com/s-hirano-ist/s-private/commit/79692775a50efbe2e30f1be39c7898b28a4b5c1f))
+* **ios:** align RSS and article search toolbars ([c194f1b](https://github.com/s-hirano-ist/s-private/commit/c194f1b6d851d90e56a3a4ddcaeaa125230fd7b3))
+* **ios:** collapse RSS header search while scrolling ([388c5cd](https://github.com/s-hirano-ist/s-private/commit/388c5cdf19d3046f566feb6d5ec2d1fd50cde51b))
+* **ios:** combine RSS search and filters ([93fb832](https://github.com/s-hirano-ist/s-private/commit/93fb8326df83a7dfafece44649fb92a4e549882e))
+* **ios:** expand RSS search from grouped toolbar ([f832354](https://github.com/s-hirano-ist/s-private/commit/f832354f25eda7bff350a8d258b9f4b85f523362))
+* **ios:** refresh the sign-in screen ([4dda562](https://github.com/s-hirano-ist/s-private/commit/4dda5626d2549bc51236bae1c6f6ab6448caff43))
+* **ios:** 保存済みRSSの検索・カテゴリ絞り込みとSiri連携 ([ff262b6](https://github.com/s-hirano-ist/s-private/commit/ff262b6df77731fcd68e83b536c793a0f1259640))
+
+
+### Bug Fixes
+
+* **ci:** align Vitest runners and use the declared Oxlint CLI ([e839cd6](https://github.com/s-hirano-ist/s-private/commit/e839cd67e6ae9bba0107ca2cb082d5bd33abc0a0))
+* **ios:** align list header controls across tabs ([6ad5a04](https://github.com/s-hirano-ist/s-private/commit/6ad5a04740095f3bc6b9f638eac12462816f8cf8))
+* **ios:** align settings section margins ([1f9ce2f](https://github.com/s-hirano-ist/s-private/commit/1f9ce2f8fda21da3986dff3b2bf88f3e487627d5))
+* **ios:** follow the tab bar with RSS errors ([981c2e0](https://github.com/s-hirano-ist/s-private/commit/981c2e0787818382b9a666f3aca9ffaf22b623f5))
+* **ios:** follow the tab bar with RSS sync status ([b03dd51](https://github.com/s-hirano-ist/s-private/commit/b03dd519421137a16a88b113faa4f5dd00872066))
+* **ios:** improve list layout and automatic pagination ([8820e84](https://github.com/s-hirano-ist/s-private/commit/8820e84d1e4b31726032f028b820dbbf0cc7bd8a))
+* **ios:** make RSS refresh quiet and skip unchanged copies ([e90e450](https://github.com/s-hirano-ist/s-private/commit/e90e450c3d0566d41db7e049d1acf47aa4f095aa))
+* **ios:** preserve RSS settings navigation ([adea23d](https://github.com/s-hirano-ist/s-private/commit/adea23d42c9523a25458647fa18243c23686193a))
+* **ios:** preserve the RSS settings toolbar container ([e4dd374](https://github.com/s-hirano-ist/s-private/commit/e4dd374ff5fb8b5480f5726088f3a465e8c23632))
+* **ios:** refine settings and sign-in layout ([76c732a](https://github.com/s-hirano-ist/s-private/commit/76c732a882016b23812d4986865879e326a33134))
+* **ios:** remove duplicate settings insets ([05a2114](https://github.com/s-hirano-ist/s-private/commit/05a2114a201f97fb52ff9f07f109e3ccd405e73b))
+* **ios:** restore translucent RSS sync status ([682eeca](https://github.com/s-hirano-ist/s-private/commit/682eeca8d9a6868c79dc95a7e90ff44bcfe49c5d))
+* **ios:** RSS 同期トーストをタブバーの縮小に追従させる ([9e50b3a](https://github.com/s-hirano-ist/s-private/commit/9e50b3adbc9047170e044b611307efd3667efb16))
+* **ios:** 設定画面とログインボタンの余白を整える ([2be7a64](https://github.com/s-hirano-ist/s-private/commit/2be7a647a384491904e306af15b44c8952789cad))
+* **renovate:** keep the Vite+ and Vitest versions compatible ([e987cd1](https://github.com/s-hirano-ist/s-private/commit/e987cd1780a2572ef2488097d12b99cf71897832))
+* **rss:** handle bare ampersands in feed text ([aef089d](https://github.com/s-hirano-ist/s-private/commit/aef089d4337497e5d7aafbfecbbcfc96022fbe0f))
+* **rss:** フィード内の未エスケープのアンパサンドを補正 ([6b53d6d](https://github.com/s-hirano-ist/s-private/commit/6b53d6dfcd427ac263af3b2bc99032a507a2d7b1))
+
+
+### Maintenance
+
+* **deps:** update cloudflare/cloudflared:latest docker digest to 55c7e3e ([513c3cd](https://github.com/s-hirano-ist/s-private/commit/513c3cdcafd1764570773aa54e2380859b974310))
+* **deps:** update github actions dependencies ([151028d](https://github.com/s-hirano-ist/s-private/commit/151028d8ff622fb7b650bd2aa71732b9cbbee112))
+* **deps:** update github actions dependencies ([e05ab95](https://github.com/s-hirano-ist/s-private/commit/e05ab95ae44f49c42c7a9d552327647c1018bccc))
+* **deps:** update npm dependencies ([03f654f](https://github.com/s-hirano-ist/s-private/commit/03f654fdbc0635552d4837541e752296d8d003d4))
+* **deps:** update tooling dependencies ([7ada60c](https://github.com/s-hirano-ist/s-private/commit/7ada60c78086828edcd74e5c113b449ba50d489f))
+* **deps:** update tooling dependencies ([4cffe54](https://github.com/s-hirano-ist/s-private/commit/4cffe54b52ef37bae5b0ab67033ab6011e43550e))
+* remove obsolete VPS deployment configuration ([9018245](https://github.com/s-hirano-ist/s-private/commit/9018245c3c76cef126a8d903c6ce48c3c966d093))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @s-hirano-ist/s-ui bumped to 3.0.4
+
 ## [4.13.0](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.12.0...s-private-v4.13.0) (2026-11-23)
 
 
