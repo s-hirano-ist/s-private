@@ -185,13 +185,14 @@ final class RssUITests: XCTestCase {
         XCTAssertTrue(app.buttons["rss-entry-fixture-unread"].waitForExistence(timeout: 5))
         let toggle = app.buttons["rss-status-filter"]
         XCTAssertEqual(toggle.label, "未読 (1)")
-        app.buttons["rss-save-fixture-unread"].tap()
-        XCTAssertTrue(app.buttons["rss-save-fixture-unread"].waitForExistence(timeout: 5))
+        let unreadStar = app.buttons["rss-save-fixture-unread"]
+        XCTAssertTrue(unreadStar.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+        unreadStar.tap()
+        XCTAssertTrue(unreadStar.wait(for: \.label, toEqual: "保存を解除", timeout: 15))
         toggle.tap()
         let saved = app.buttons["rss-entry-fixture-saved"]
         XCTAssertTrue(saved.waitForExistence(timeout: 5))
-        expectation(for: NSPredicate(format: "label == %@", "保存済み (2)"), evaluatedWith: toggle)
-        waitForExpectations(timeout: 5)
+        XCTAssertTrue(toggle.wait(for: \.label, toEqual: "保存済み (2)", timeout: 15))
         let move = app.buttons["rss-move-fixture-saved"]
         let star = app.buttons["rss-save-fixture-saved"]
         XCTAssertTrue(move.isHittable)
