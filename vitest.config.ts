@@ -3,10 +3,10 @@ import { playwright } from "@vitest/browser-playwright";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite-plus/test/config";
 
-const rssSourceAliases = ["application", "infrastructure"].map((name) => ({
-	find: new RegExp(`^@s-hirano-ist/s-${name}/rss/(.*)$`, "u"),
+const sourceAliases = ["application", "infrastructure"].map((name) => ({
+	find: new RegExp(`^@s-hirano-ist/s-${name}/(rss|notifications)/(.*)$`, "u"),
 	replacement: fileURLToPath(
-		new URL(`./packages/${name}/src/rss/$1`, import.meta.url),
+		new URL(`./packages/${name}/src/$1/$2`, import.meta.url),
 	),
 }));
 
@@ -18,7 +18,7 @@ export default defineConfig({
 	test: {
 		projects: [
 			{
-				resolve: { alias: rssSourceAliases },
+				resolve: { alias: sourceAliases },
 				test: {
 					name: "application",
 					include: ["packages/application/src/**/*.test.ts"],
@@ -26,7 +26,7 @@ export default defineConfig({
 				},
 			},
 			{
-				resolve: { alias: rssSourceAliases },
+				resolve: { alias: sourceAliases },
 				test: {
 					name: "infrastructure",
 					include: ["packages/infrastructure/src/**/*.test.ts"],
@@ -35,7 +35,7 @@ export default defineConfig({
 			},
 
 			{
-				resolve: { alias: rssSourceAliases },
+				resolve: { alias: sourceAliases },
 				test: {
 					name: "backend",
 					include: ["apps/backend/src/**/*.test.ts"],

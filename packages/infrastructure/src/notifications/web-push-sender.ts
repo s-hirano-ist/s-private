@@ -1,6 +1,7 @@
 import type { PushSender } from "@s-hirano-ist/s-application/notifications/delivery-port";
 import { PushDeliveryError } from "@s-hirano-ist/s-application/notifications/delivery-port";
 import { PushSubscriptionError } from "@s-hirano-ist/s-application/notifications/error";
+import { parsePushEndpoint } from "@s-hirano-ist/s-application/notifications/push-endpoint";
 import {
 	createWebPushService,
 	WebPushSendError,
@@ -14,13 +15,15 @@ export type PushConfig = {
 export function createWebPushSender(config: PushConfig): PushSender {
 	return {
 		async send(subscription, payload) {
+			const endpoint = parsePushEndpoint(subscription.endpoint);
+			if (!endpoint) throw new PushDeliveryError(false, undefined, {}, true);
 			const validated = validatePushConfig(config);
 			try {
 				await createWebPushService({
 					publicKey: validated.publicKey,
 					privateKey: validated.privateKey,
 					subject: validated.subject,
-				}).send(subscription, payload);
+				}).send({ ...subscription, endpoint: endpoint.href }, payload);
 			} catch (error) {
 				if (error instanceof WebPushSendError)
 					throw new PushDeliveryError(
@@ -32,7 +35,7 @@ export function createWebPushSender(config: PushConfig): PushSender {
 						},
 						error.statusCode === 400 &&
 							error.providerCode === "VapidPkHashMismatch" &&
-							new URL(subscription.endpoint).hostname === "web.push.apple.com",
+							endpoint.hostname === "web.push.apple.com",
 					);
 				throw error;
 			}

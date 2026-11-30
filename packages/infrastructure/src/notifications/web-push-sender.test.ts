@@ -83,7 +83,7 @@ test.each([
 	[400, "BadJwtToken", "web.push.apple.com", false],
 	[401, "VapidPkHashMismatch", "web.push.apple.com", false],
 	[403, "VapidPkHashMismatch", "web.push.apple.com", false],
-	[400, "VapidPkHashMismatch", "push.example.com", false],
+	[400, "VapidPkHashMismatch", "fcm.googleapis.com", false],
 ])(
 	"classifies only Apple's exact key mismatch: %s %s %s",
 	async (statusCode, reason, host, requiresResubscribe) => {
@@ -98,3 +98,18 @@ test.each([
 		).rejects.toMatchObject({ requiresResubscribe });
 	},
 );
+
+test("requires renewal for an unsupported stored endpoint without sending", async () => {
+	send.mockClear();
+	await expect(
+		createWebPushSender(config).send(
+			{
+				endpoint: "https://push.example/subscription",
+				auth: "auth",
+				p256dh: "key",
+			},
+			payload,
+		),
+	).rejects.toMatchObject({ requiresResubscribe: true });
+	expect(send).not.toHaveBeenCalled();
+});

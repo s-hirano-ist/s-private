@@ -1,6 +1,5 @@
 import { forwardBackendRequest } from "@/common/backend/forward-request";
 // @vitest-environment node
-import { Buffer } from "node:buffer";
 import { describe, expect, test, vi } from "vite-plus/test";
 
 describe("Web backend forwarding", () => {
@@ -99,10 +98,7 @@ describe("Web backend forwarding", () => {
 			"https://backend.example",
 			fetcher,
 		);
-		const forwarded = Buffer.from(
-			fetcher.mock.calls[0][1]?.body as ArrayBuffer,
-		);
-		expect(forwarded.equals(Buffer.from(bytes))).toBe(true);
+		expect(fetcher.mock.calls[0][1]?.body).toEqual(bytes);
 		expect(fetcher).toHaveBeenCalledOnce();
 		for (const [method, path] of [
 			["DELETE", "notes/id"],
@@ -111,11 +107,60 @@ describe("Web backend forwarding", () => {
 			const request = new Request("https://web.example/api/v1/" + path, {
 				method,
 			});
-			vi.spyOn(request, "arrayBuffer").mockRejectedValue(
-				new Error("body must not be read"),
-			);
+			vi.spyOn(request, "body", "get").mockImplementation(() => {
+				throw new Error("body must not be read");
+			});
 			await forwardBackendRequest(request, "https://backend.example", fetcher);
 		}
+	});
+	test("applies the body size limit to bytes received without a content length", async () => {
+		const limit = 4 * 1024 * 1024;
+		const fetcher = vi.fn<typeof fetch>();
+		const response = await forwardBackendRequest(
+			new Request("https://web.example/api/v1/notes/operations", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: new Uint8Array(limit + 1),
+			}),
+			"https://backend.example",
+			fetcher,
+		);
+		expect(response.status).toBe(413);
+		expect(response.headers.get("cache-control")).toBe("private, no-store");
+		await expect(response.json()).resolves.toEqual({
+			error: { code: "UPLOAD_TOO_LARGE" },
+		});
+		expect(fetcher).not.toHaveBeenCalled();
+	});
+	test("rejects an oversized declared body before opening its stream", async () => {
+		const fetcher = vi.fn<typeof fetch>();
+		const request = new Request("https://web.example/api/v1/uploads", {
+			method: "POST",
+			headers: { "content-length": String(4 * 1024 * 1024 + 1) },
+		});
+		const body = vi.spyOn(request, "body", "get");
+		const response = await forwardBackendRequest(
+			request,
+			"https://backend.example",
+			fetcher,
+		);
+		expect(response.status).toBe(413);
+		expect(body).not.toHaveBeenCalled();
+		expect(fetcher).not.toHaveBeenCalled();
+	});
+	test("forwards a typed request with an empty body", async () => {
+		const fetcher = vi
+			.fn<typeof fetch>()
+			.mockResolvedValue(new Response(null, { status: 204 }));
+		const request = new Request(
+			"https://web.example/api/v1/uploads/id/complete",
+			{
+				method: "POST",
+				headers: { "content-type": "application/json" },
+			},
+		);
+		await forwardBackendRequest(request, "https://backend.example", fetcher);
+		expect(fetcher.mock.calls[0][1]?.body).toEqual(new Uint8Array(0));
 	});
 	test("rejects unrelated paths and does not retry upstream failure", async () => {
 		const fetcher = vi
