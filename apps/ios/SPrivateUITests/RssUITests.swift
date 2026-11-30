@@ -192,7 +192,16 @@ final class RssUITests: XCTestCase {
         XCTAssertTrue(saved.waitForExistence(timeout: 5))
         expectation(for: NSPredicate(format: "label == %@", "保存済み (2)"), evaluatedWith: toggle)
         waitForExpectations(timeout: 5)
-        app.buttons["rss-save-fixture-saved"].tap()
+        let move = app.buttons["rss-move-fixture-saved"]
+        let star = app.buttons["rss-save-fixture-saved"]
+        XCTAssertTrue(move.isHittable)
+        XCTAssertTrue(star.isHittable)
+        XCTAssertEqual(move.frame.midX, star.frame.midX, accuracy: 1)
+        XCTAssertLessThanOrEqual(move.frame.maxY, star.frame.minY)
+        XCTAssertLessThanOrEqual(saved.frame.maxX, move.frame.minX)
+        XCTAssertLessThanOrEqual(move.frame.minX - saved.frame.maxX, 16)
+        attach(app, name: "rss-saved-actions")
+        star.tap()
         XCTAssertTrue(saved.waitForNonExistence(timeout: 5))
         XCTAssertEqual(toggle.label, "保存済み (1)")
         attach(app, name: "rss-saved")

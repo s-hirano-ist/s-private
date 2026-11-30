@@ -545,29 +545,31 @@ private struct RssEntryRow: View {
             .buttonStyle(.plain)
             .disabled(entry.link == nil)
             .accessibilityIdentifier("rss-entry-\(entry.id)")
-            if let onMove {
-                Button(action: onMove) {
-                    Label("記事に移動", systemImage: "arrow.right.square").labelStyle(.iconOnly)
-                        .appTapTarget()
+            VStack(spacing: AppLayout.tiny) {
+                if let onMove {
+                    Button(action: onMove) {
+                        Label("記事に移動", systemImage: "arrow.right.square").labelStyle(.iconOnly)
+                            .appTapTarget()
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(saving)
+                    .accessibilityIdentifier("rss-move-\(entry.id)")
+                }
+                Button(action: onSave) {
+                    BusyLabel(isBusy: saving) {
+                        Label(
+                            entry.savedID == nil ? String(localized: "あとで読むに保存") : String(localized: "保存を解除"),
+                            systemImage: entry.savedID == nil ? "star" : "star.fill"
+                        )
+                        .labelStyle(.iconOnly)
+                    }
+                    .appTapTarget()
                 }
                 .buttonStyle(.borderless)
-                .disabled(saving)
-                .accessibilityIdentifier("rss-move-\(entry.id)")
+                .accessibilityValue(saving ? String(localized: "処理中") : "")
+                .disabled(!canSave)
+                .accessibilityIdentifier("rss-save-\(entry.id)")
             }
-            Button(action: onSave) {
-                BusyLabel(isBusy: saving) {
-                    Label(
-                        entry.savedID == nil ? String(localized: "あとで読むに保存") : String(localized: "保存を解除"),
-                        systemImage: entry.savedID == nil ? "star" : "star.fill"
-                    )
-                    .labelStyle(.iconOnly)
-                }
-                .appTapTarget()
-            }
-            .buttonStyle(.borderless)
-            .accessibilityValue(saving ? String(localized: "処理中") : "")
-            .disabled(!canSave)
-            .accessibilityIdentifier("rss-save-\(entry.id)")
         }
     }
     @ViewBuilder
