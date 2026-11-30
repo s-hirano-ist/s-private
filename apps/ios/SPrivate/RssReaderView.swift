@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RssReaderView: View {
     private let interpretSavedSearch: RssSavedFilter.Interpreter
+    private let suggestArticle: RssArticleIntelligence.Suggest
 
     private static let displayBatchSize: Int = {
         #if DEBUG
@@ -35,13 +36,16 @@ struct RssReaderView: View {
     @State private var showingSavedAI = false
     @State private var savedAIRequest: SavedRssNavigationRequest?
     @State private var usedManualSearch = false
+    @State private var articleSource: RssArticleSource?
 
     init(
         initialList: RssList = .unread,
         showingSettings: Binding<Bool>,
-        interpretSavedSearch: @escaping RssSavedFilter.Interpreter = RssSavedIntelligence.interpret
+        interpretSavedSearch: @escaping RssSavedFilter.Interpreter = RssSavedIntelligence.interpret,
+        suggestArticle: @escaping RssArticleIntelligence.Suggest = RssArticleIntelligence.suggest
     ) {
         self.interpretSavedSearch = interpretSavedSearch
+        self.suggestArticle = suggestArticle
         _list = State(initialValue: initialList)
         _showingSettings = showingSettings
     }
@@ -95,16 +99,7 @@ struct RssReaderView: View {
                             .appContentRow()
                     }
                     ForEach(visible) { entry in
-                        let identity = presentationIdentity
-                        RssEntryRow(entry: entry, source: source(entry), canSave: presentationIsCurrent && rss.canSave(entry), saving: rss.pendingKeys.contains("save:\(entry.url)")) {
-                            guard presentationIsCurrent, rss.identityID == identity, let url = entry.link else { return }
-                            openURL(url)
-                        } onSave: {
-                            guard presentationIsCurrent, rss.identityID == identity else { return }
-                            let sessionID = rss.sessionID
-                            Task { await rss.toggleSaved(entry, sessionID: sessionID) }
-                        }
-                        .appContentRow()
+                        entryRow(entry).appContentRow()
                     }
                     if visible.count < entries.count {
                         let limit = visibleLimit
@@ -145,6 +140,9 @@ struct RssReaderView: View {
                 }
                 .navigationDestination(isPresented: $showingSettings) { SettingsView() }
                 .sheet(isPresented: $showingSubscribe) { RssSubscribeView() }
+                .sheet(item: $articleSource) { source in
+                    CreateView(domain: .articles, rssSource: source, suggestArticle: suggestArticle)
+                }
                 .sheet(isPresented: $showingSavedAI) {
                     RssSavedSearchPrompt { query in
                         savedAIRequest = SavedRssNavigationRequest(query: query, readerIdentity: rss.identityID)
@@ -175,6 +173,7 @@ struct RssReaderView: View {
                     showingSearch = false
                     showingSubscribe = false
                     showingSavedAI = false
+                    articleSource = nil
                     clearUnreadFilters()
                     clearSavedFilters()
                     initialized = false
@@ -238,6 +237,7 @@ struct RssReaderView: View {
                 showingSearch = false
                 savedAIRequest = nil
                 showingSavedAI = false
+                articleSource = nil
             }
         }
     }
@@ -469,6 +469,24 @@ struct RssReaderView: View {
     private func source(_ entry: RssEntry) -> String {
         entry.feedID.flatMap { presentation.sources[$0] } ?? entry.link?.host() ?? ""
     }
+
+    private func entryRow(_ entry: RssEntry) -> some View {
+        let identity = presentationIdentity
+        let onMove: (() -> Void)? = list == .saved && entry.savedID != nil && entry.link != nil ? {
+            guard presentationIsCurrent, rss.identityID == identity else { return }
+            articleSource = RssArticleSource(entry: entry, reader: rss)
+        } : nil
+        return RssEntryRow(entry: entry, source: source(entry), canSave: presentationIsCurrent && rss.canSave(entry),
+                           saving: rss.pendingKeys.contains("save:\(entry.url)"), onMove: onMove) {
+            guard presentationIsCurrent, rss.identityID == identity, let url = entry.link else { return }
+            openURL(url)
+        } onSave: {
+            guard presentationIsCurrent, rss.identityID == identity else { return }
+            let sessionID = rss.sessionID
+            Task { await rss.toggleSaved(entry, sessionID: sessionID) }
+        }
+    }
+
     private func rebuild(_ key: PresentationKey) async {
         let snapshot = rss.snapshot
         let accepted = acceptedIDs
@@ -498,6 +516,7 @@ private struct RssEntryRow: View {
     let source: String
     let canSave: Bool
     let saving: Bool
+    let onMove: (() -> Void)?
     let onOpen: () -> Void
     let onSave: () -> Void
 
@@ -526,6 +545,15 @@ private struct RssEntryRow: View {
             .buttonStyle(.plain)
             .disabled(entry.link == nil)
             .accessibilityIdentifier("rss-entry-\(entry.id)")
+            if let onMove {
+                Button(action: onMove) {
+                    Label("記事に移動", systemImage: "arrow.right.square").labelStyle(.iconOnly)
+                        .appTapTarget()
+                }
+                .buttonStyle(.borderless)
+                .disabled(saving)
+                .accessibilityIdentifier("rss-move-\(entry.id)")
+            }
             Button(action: onSave) {
                 BusyLabel(isBusy: saving) {
                     Label(

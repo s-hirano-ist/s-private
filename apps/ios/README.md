@@ -406,6 +406,13 @@ articles by subscription, reveal 50 more entries by scrolling, or confirm **す�
 all articles in the selected filter as read. Articles arriving afterward are
 excluded from that operation; a new-articles button makes them visible.
 
+In **保存済み**, **記事に移動** opens the Articles form with the saved link.
+On-device Apple Intelligence suggests a title and category. If suggestions are
+unavailable, the form starts with the RSS title and an empty category. You can
+review or edit the fields with a cached item offline and submit when back online.
+Articles creation is confirmed before the original RSS favorite is removed.
+If the favorite removal fails, the form offers to retry that step.
+
 **設定 > RSSの購読管理** provides subscription creation/removal and Inoreader
 ZIP, OPML/XML, and `starred.json` import. Removing a subscription keeps saved
 links. ZIP imports extract metadata on the device, discard article bodies,

@@ -38,10 +38,23 @@ struct SPrivateApp: App {
         )
         let localIntelligence = LocalIntelligenceCoordinator(container: container, authentication: authentication)
         let navigation = AppNavigationModel()
+        #if DEBUG
+        let fixture = useListFixtures ? RssFixtureClient() : nil
+        rssFixtureClient = fixture
+        let fixtureFactory: (@MainActor () -> any MobileSyncClient)?
+        if let fixture, ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-move") {
+            fixtureFactory = { fixture }
+        } else {
+            fixtureFactory = nil
+        }
+        #else
+        let fixtureFactory: (@MainActor () -> any MobileSyncClient)? = nil
+        #endif
         let coordinator = SyncCoordinator(
             container: container,
             authentication: authentication,
-            localIntelligence: localIntelligence
+            localIntelligence: localIntelligence,
+            clientFactory: fixtureFactory
         )
         _authentication = StateObject(wrappedValue: authentication)
         _sync = StateObject(wrappedValue: coordinator)
@@ -53,8 +66,6 @@ struct SPrivateApp: App {
         modelContainer = container
         let client = MobileClient(authentication: authentication)
         #if DEBUG
-        let fixture = useListFixtures ? RssFixtureClient() : nil
-        rssFixtureClient = fixture
         let rssClient: any RssClient = fixture ?? client
         #else
         let rssClient: any RssClient = client
@@ -207,6 +218,12 @@ struct SPrivateApp: App {
             ContentView(interpretSavedRssSearch: { [useListFixtures] query in
                 if useListFixtures { return nil }
                 return try await RssSavedIntelligence.interpret(query)
+            }, suggestRssArticle: { [useListFixtures] entry, categories in
+                if useListFixtures {
+                    guard ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-move-suggestions") else { return nil }
+                    return .init(title: "Suggested title", category: "Reading")
+                }
+                return try await RssArticleIntelligence.suggest(entry, categories: categories)
             })
                 .environment(\.articleDeleteFailureFixtureID, usesArticleFixtures ? "article-long" : nil)
                 .environment(\.feedThumbnailFixture, useListFixtures && Self.usesArticleThumbnails ? { url in
