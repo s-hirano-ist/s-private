@@ -303,6 +303,9 @@ overrides:
   qs@6.15.1: 6.17.1
   undici@7.29.1: 7.30.1
 
+patchedDependencies:
+  typedoc@0.28.20: 73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b
+
 importers:
 
   .:
@@ -427,7 +430,7 @@ importers:
         version: 17.6.3
       orval:
         specifier: 8.50.0
-        version: 8.50.0(@modelcontextprotocol/server@2.4.0)(effect@3.22.1)(typedoc@0.28.20(typescript@6.0.3))(valibot@1.5.0(typescript@6.0.3))(zod@4.6.7)
+        version: 8.50.0(@modelcontextprotocol/server@2.4.0)(effect@3.22.1)(typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3))(valibot@1.5.0(typescript@6.0.3))(zod@4.6.7)
       oxfmt:
         specifier: 'catalog:'
         version: 0.80.0(vite-plus@1.8.0(@arethetypeswrong/core@0.18.5)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/browser-playwright@5.1.1)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(oxlint-tsgolint@7.0.2009)(playwright@1.65.1)(publint@0.3.25)(terser@5.51.2)(tsx@4.23.15)(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.1.1)(yaml@2.9.1))
@@ -469,10 +472,10 @@ importers:
         version: 4.3.5
       typedoc:
         specifier: 0.28.20
-        version: 0.28.20(typescript@6.0.3)
+        version: 0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3)
       typedoc-plugin-mdn-links:
         specifier: 5.1.1
-        version: 5.1.1(typedoc@0.28.20(typescript@6.0.3))
+        version: 5.1.1(typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3))
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -15979,7 +15982,7 @@ snapshots:
       stdin-discarder: 0.3.2
       string-width: 8.2.2
 
-  orval@8.50.0(@modelcontextprotocol/server@2.4.0)(effect@3.22.1)(typedoc@0.28.20(typescript@6.0.3))(valibot@1.5.0(typescript@6.0.3))(zod@4.6.7):
+  orval@8.50.0(@modelcontextprotocol/server@2.4.0)(effect@3.22.1)(typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3))(valibot@1.5.0(typescript@6.0.3))(zod@4.6.7):
     dependencies:
       '@commander-js/extra-typings': 15.0.0(commander@15.1.0)
       '@orval/angular': 8.50.0(@modelcontextprotocol/server@2.4.0)
@@ -16008,7 +16011,7 @@ snapshots:
       json5: 2.2.3
       string-argv: 0.3.2
     optionalDependencies:
-      typedoc: 0.28.20(typescript@6.0.3)
+      typedoc: 0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3)
     transitivePeerDependencies:
       - '@faker-js/faker'
       - '@modelcontextprotocol/server'
@@ -17445,11 +17448,11 @@ snapshots:
       tunnel: 0.0.6
       underscore: 1.13.8
 
-  typedoc-plugin-mdn-links@5.1.1(typedoc@0.28.20(typescript@6.0.3)):
+  typedoc-plugin-mdn-links@5.1.1(typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3)):
     dependencies:
-      typedoc: 0.28.20(typescript@6.0.3)
+      typedoc: 0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3)
 
-  typedoc@0.28.20(typescript@6.0.3):
+  typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3):
     dependencies:
       '@gerrit0/mini-shiki': 3.23.0
       lunr: 2.3.9
