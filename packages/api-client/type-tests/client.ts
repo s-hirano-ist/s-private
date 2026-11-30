@@ -1,13 +1,19 @@
 import type { createBackendClient } from "@s-hirano-ist/s-api-client";
 
+type Assert<Condition extends true> = Condition;
+
 // Compiled by typecheck; never executed.
 export async function verifyContractTypes(
 	client: ReturnType<typeof createBackendClient>,
 ) {
 	const articles = await client.listArticles();
-	const url: string = articles.data.data[0].url;
-	// @ts-expect-error article responses must not widen to the note DTO.
-	void articles.data.data[0].markdown;
+	type Article = (typeof articles.data.data)[number];
+	type ArticleUrlIsString = Assert<
+		Article["url"] extends string ? true : false
+	>;
+	type ArticleHasNoMarkdown = Assert<
+		"markdown" extends keyof Article ? false : true
+	>;
 	const noteInput = { operationId: "id", title: "Title", markdown: "Body" };
 	// @ts-expect-error articles require URL and category, not a note request.
 	await client.createArticles(noteInput);
@@ -20,13 +26,15 @@ export async function verifyContractTypes(
 	const snapshot = await client.listSyncSnapshot({ domain: "categories" });
 	for (const item of snapshot.data.data) {
 		if (item.domain === "categories") {
-			const name: string = item.record.name;
-			// @ts-expect-error categories must not widen to content records.
-			void item.record.title;
-			void name;
+			type Category = typeof item.record;
+			type CategoryNameIsString = Assert<
+				Category["name"] extends string ? true : false
+			>;
+			type CategoryHasNoTitle = Assert<
+				"title" extends keyof Category ? false : true
+			>;
 		}
 	}
-	void url;
 }
 
 export async function verifyUploadTypes(

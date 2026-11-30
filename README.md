@@ -57,7 +57,7 @@
 
 ### Code Quality & Development Tools
 - **Formatter** - Vite+ (`vp fmt`) with [oxfmt](https://oxc.rs/docs/guide/usage/formatter) (Prettier-compatible; formatting + import & Tailwind class sorting)
-- **Linters** - Vite+ (`vp lint`) with [oxlint](https://oxc.rs/docs/guide/usage/linter) for type-aware code linting + ESLint for YAML/JSON + Rust-native [rumdl](https://github.com/rvben/rumdl) for Markdown
+- **Linters** - [oxlint](https://oxc.rs/docs/guide/usage/linter) for type-aware code linting + ESLint for YAML/JSON + Rust-native [rumdl](https://github.com/rvben/rumdl) for Markdown
 - **Testing Framework** - [Vitest](https://vitest.dev/) with [Testing Library](https://testing-library.com/)
 - **Component Development** - [Storybook](https://storybook.js.org/)
 
@@ -426,7 +426,7 @@ Webは [`apps/web/src/env.ts`](apps/web/src/env.ts)、backendは [`apps/backend/
 
 ### Formatting & Linting
 - **Formatting**: Vite+ (`vp fmt`) with oxfmt for formatting, import organization, and Tailwind class sorting
-- **Linting**: Vite+ (`vp lint`) with oxlint (type-aware) for TypeScript/JavaScript; ESLint for YAML/JSON; rumdl for Markdown; Gitleaks for secrets
+- **Linting**: oxlint (type-aware) for TypeScript/JavaScript; ESLint for YAML/JSON; rumdl for Markdown; Gitleaks for secrets
 - **Strict TypeScript**: Full type safety with runtime validation
 
 ### Architectural Constraints

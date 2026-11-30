@@ -71,7 +71,7 @@ flowchart LR
   - インポート整理（sortImports）、Tailwindクラス並べ替え（sortTailwindcss）を含む
   - Biomeから移行済み（タブ・行幅80を踏襲）。設定は`.oxfmtrc.json`
   - **コンポーネントa11yテスト**: Storybookの全ストーリーに対して`@storybook/addon-a11y`（axe-core）で自動チェック（詳細は[testing.md](testing.md)を参照）
-- **リンター**: Vite+（`vp lint`）経由のoxlint + ESLint - `pnpm lint`を使用
+- **リンター**: oxlint + ESLint - `pnpm lint`を使用
   - oxlint: TypeScript/JavaScriptのtype-aware検査、React/Next.js/jsx-a11y、旧Biome base lint
   - ESLint: YAML/JSONの検査に限定
   - rumdl: Rust製Markdown構造検査（`pnpm lint:md`）
