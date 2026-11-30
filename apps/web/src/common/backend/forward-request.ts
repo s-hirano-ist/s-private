@@ -1,3 +1,6 @@
+// The BFF checks its own limit before forwarding to the backend's route limits.
+const maxForwardedBodyBytes = 4 * 1024 * 1024;
+
 const forwardedHeaders = [
 	"accept",
 	"authorization",
@@ -32,10 +35,16 @@ export async function forwardBackendRequest(
 		["POST", "PUT", "PATCH"].includes(request.method) &&
 		(request.headers.has("content-type") ||
 			Number(request.headers.get("content-length")) > 0);
+	const body = hasBody ? await readRequestBody(request) : undefined;
+	if (body === null)
+		return Response.json(
+			{ error: { code: "UPLOAD_TOO_LARGE" } },
+			{ status: 413, headers: { "cache-control": "private, no-store" } },
+		);
 	const response = await fetcher(target, {
 		method: request.method,
 		headers,
-		...(hasBody ? { body: await request.arrayBuffer() } : {}),
+		...(body ? { body } : {}),
 		signal: request.signal,
 		cache: "no-store",
 		redirect: "manual",
@@ -61,4 +70,36 @@ export async function forwardBackendRequest(
 		statusText: response.statusText,
 		headers: responseHeaders,
 	});
+}
+
+async function readRequestBody(request: Request) {
+	if (Number(request.headers.get("content-length")) > maxForwardedBodyBytes)
+		return null;
+	const reader = request.body?.getReader();
+	if (!reader) return new Uint8Array(0);
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	try {
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			size += value.byteLength;
+			if (size > maxForwardedBodyBytes) {
+				void reader.cancel().catch(() => {
+					// The original request may already have been aborted.
+				});
+				return null;
+			}
+			chunks.push(value);
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	const body = new Uint8Array(size);
+	let offset = 0;
+	for (const chunk of chunks) {
+		body.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return body;
 }

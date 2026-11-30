@@ -7,7 +7,7 @@ import { createPushService } from "s-private-backend/api/push-service";
 import { describe, expect, test, vi } from "vitest";
 const input = {
 	applicationServerKey: "public",
-	endpoint: "https://push.example/subscription",
+	endpoint: "https://fcm.googleapis.com/fcm/send/subscription",
 	keys: { auth: "auth", p256dh: "key" },
 };
 function fixture(publicKey: string | undefined = "public") {
@@ -73,6 +73,17 @@ describe("Shared API push ownership", () => {
 		await expect(service.subscribe("owner", input)).rejects.toMatchObject({
 			code: "FORBIDDEN",
 		});
+		expect(repository.save).not.toHaveBeenCalled();
+	});
+	test("rejects unsupported push providers before saving a subscription", async () => {
+		const { repository, service } = fixture();
+		await expect(
+			service.subscribe("owner", {
+				...input,
+				endpoint: "https://push.example/subscription",
+			}),
+		).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+		expect(repository.findByEndpoint).not.toHaveBeenCalled();
 		expect(repository.save).not.toHaveBeenCalled();
 	});
 	test("maps an ownership race to forbidden and missing configuration to unavailable", async () => {

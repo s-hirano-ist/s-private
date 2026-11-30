@@ -5,8 +5,8 @@ services:
     restart: unless-stopped
     command: start-single-node --insecure
     ports:
-      - "26257:26257"
-      - "8080:8080"
+      - "127.0.0.1:26257:26257"
+      - "127.0.0.1:8080:8080"
     volumes:
       - cockroach-data:/cockroach/cockroach-data
     healthcheck:
@@ -20,8 +20,8 @@ services:
     profiles: [local]
     restart: unless-stopped
     ports:
-      - "6333:6333"
-      - "6334:6334"
+      - "127.0.0.1:6333:6333"
+      - "127.0.0.1:6334:6334"
     volumes:
       - qdrant-data:/qdrant/storage
     healthcheck:
@@ -35,7 +35,7 @@ services:
       retries: 20
 
   embedding-api:
-    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.9@sha256:2538ea1c9640d3763b15af668039d24172d063b42337b0c27796fc2be180c78d
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10@sha256:f0a4bb206b9d4877746b5b9f638e138fe683eeb9787c14d541a12c993b562d86
     profiles: [local]
     platform: linux/amd64
     restart: unless-stopped
@@ -55,7 +55,7 @@ services:
       start_period: 120s
 
   local-minio:
-    image: pgsty/minio:RELEASE.2026-02-14T12-00-00Z@sha256:00c404465c4e7c4fd716d98caec2928e9e0f82c3548615662fdd3866ea9a28c0
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
     profiles: [local]
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -63,8 +63,8 @@ services:
       - MINIO_ROOT_USER=${MINIO_ROOT_USER:-}
       - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:-}
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     volumes:
       - minio-data:/data
     networks:
@@ -76,7 +76,7 @@ services:
       retries: 10
 
   local-minio-init:
-    image: pgsty/mc:RELEASE.2026-03-13T08-57-32Z@sha256:25f84fb22b86b7cf9006bff591cff247efff12b02caebbe94b020310f5523917
+    image: pgsty/mc:RELEASE.2026-11-12T00-00-00Z@sha256:b532278b7a3747dbab6fe45eebb40a653efa704e6758e24e9d9ec54fc96c1800
     profiles: [local]
     depends_on:
       local-minio:

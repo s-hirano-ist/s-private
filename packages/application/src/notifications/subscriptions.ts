@@ -4,6 +4,7 @@ import type { ErrorReporter } from "@s-hirano-ist/s-application/observability/re
 import { PushDeliveryError } from "@s-hirano-ist/s-application/notifications/delivery-port";
 import { PushSubscriptionError } from "@s-hirano-ist/s-application/notifications/error";
 import { buildGigazineHeadline } from "@s-hirano-ist/s-application/notifications/gigazine-headline";
+import { parsePushEndpoint } from "@s-hirano-ist/s-application/notifications/push-endpoint";
 import { pushFailureDiagnostic } from "@s-hirano-ist/s-application/notifications/push-notification-service";
 import { z } from "zod";
 export const subscriptionSchema = z.object({
@@ -25,6 +26,11 @@ export async function subscribeToPush(
 			"Web Push public key is missing",
 		);
 	const subscription = subscriptionSchema.parse(input);
+	if (!parsePushEndpoint(subscription.endpoint))
+		throw new PushSubscriptionError(
+			"INVALID_ENDPOINT",
+			"Unsupported push service",
+		);
 	if (
 		subscription.applicationServerKey.replace(/={1,2}$/u, "") !==
 		publicKey.replace(/={1,2}$/u, "")

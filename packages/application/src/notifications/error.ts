@@ -4,6 +4,7 @@ export class PushSubscriptionError extends Error {
 		| "FORBIDDEN"
 		| "NOT_FOUND"
 		| "REQUIRES_RESUBSCRIBE"
+		| "INVALID_ENDPOINT"
 		| "INVALID_KEY";
 
 	constructor(
@@ -12,6 +13,7 @@ export class PushSubscriptionError extends Error {
 			| "FORBIDDEN"
 			| "NOT_FOUND"
 			| "REQUIRES_RESUBSCRIBE"
+			| "INVALID_ENDPOINT"
 			| "INVALID_KEY",
 		message: string,
 	) {

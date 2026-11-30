@@ -17,6 +17,7 @@ async function run<T>(work: () => Promise<T>): Promise<T> {
 			switch (error.code) {
 				case "REQUIRES_RESUBSCRIBE":
 					throw new ApiError("PUSH_RESUBSCRIPTION_REQUIRED");
+				case "INVALID_ENDPOINT":
 				case "INVALID_KEY":
 					throw new ApiError("VALIDATION_ERROR");
 				case "UNAVAILABLE":

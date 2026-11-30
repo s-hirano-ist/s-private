@@ -291,7 +291,10 @@ Cookie・OAuth code・token・request全体を保存せず、不明な通信原�
 
 Push送信失敗ではHTTP status・失敗分類・送信先hostname・購読IDだけを報告し、providerの生のErrorや応答本文は送らない。
 404/410は期限切れとして削除する。401/403・429・5xx・通信失敗は購読を保持し、送信の自動再試行は行わない。
-Apple (`web.push.apple.com`) の400 `VapidPkHashMismatch` だけを再登録待ちに分類する。
+プロバイダーのエラー応答のうち、Apple (`web.push.apple.com`) の400
+`VapidPkHashMismatch` を再登録待ちに分類する。
+Web Pushの送信先は、登録時と配信直前にApple、Google FCM、Mozilla、Microsoftの
+HTTPSエンドポイントに制限する。既存の未対応エンドポイントは送信せず再登録待ちにする。
 infrastructureが秘密鍵から導出した公開鍵と設定公開鍵を検証し、設定不足・不一致は503として購読を変更しない。
 applicationは取得時のIDと`updatedAt`が一致する購読のみ`requiresResubscribe=true`へ変更し、その変更時にだけ診断する。
 再登録待ちはCronの取得対象から除外する。集計の`requiresResubscribe`は今回の該当送信件数で、他の失敗がなければ200を返す。
