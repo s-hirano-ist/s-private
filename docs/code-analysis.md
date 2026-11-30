@@ -121,7 +121,7 @@ pnpm deps:graph      # 依存関係グラフをmermaidとして出力（dependen
 
 ## Lint/Format: oxlint主体 + コンテンツESLint、oxfmt
 
-TypeScript/JavaScript は oxlint に一本化した状態を維持し、oxlint が扱わない YAML/JSON のみ ESLint で検査する。Markdown は Rust 製の rumdl、秘密情報は Go 製の Gitleaks で検査する。ネイティブツールのバージョンと配布物チェックサムは `.mise.toml` と `mise.lock` に固定する。oxlint 設定は `.oxlintrc.json`（JSONC）、構造化設定 lint は `eslint.config.js`、フォーマットは `.oxfmtrc.json`。`vite.config.ts` が既存のoxlint・oxfmt設定を読み込み、`pnpm format` / `pnpm format:check` は `vp fmt`、`pnpm lint` / `pnpm lint:fix` は `vp lint` と対象を YAML/JSON 系に限定した ESLint を順に実行する。コミット時のlint-stagedとCLIのコンテンツ整形ではoxlint・oxfmtを直接使用するため、これらの依存も維持する。
+TypeScript/JavaScript は oxlint に一本化した状態を維持し、oxlint が扱わない YAML/JSON のみ ESLint で検査する。Markdown は Rust 製の rumdl、秘密情報は Go 製の Gitleaks で検査する。ネイティブツールのバージョンと配布物チェックサムは `.mise.toml` と `mise.lock` に固定する。oxlint 設定は `.oxlintrc.json`（JSONC）、構造化設定 lint は `eslint.config.js`、フォーマットは `.oxfmtrc.json`。`vite.config.ts` が oxfmt 設定を読み込み、`pnpm format` / `pnpm format:check` は `vp fmt` を実行する。`pnpm lint` / `pnpm lint:fix` は、依存関係で指定した oxlint と oxlint-tsgolint を使用し、その後に YAML/JSON 系を ESLint で検査する。
 
 役割分担:
 

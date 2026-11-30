@@ -31,8 +31,8 @@ Next.js + TypeScript + Clean Architectureベースのコンテンツ管理シス
 - `pnpm build` - ビルド
 - `pnpm check:agent` - AIエージェント向けの標準完了検証（format、typecheck、lint、依存境界、packages build、test）
 - `pnpm test` - テスト実行
-- `pnpm lint` - Vite+経由のoxlint（TypeScript/JavaScript、type-aware）+ ESLint（YAML/JSON）
-- `pnpm lint:fix` - Vite+経由のoxlint + ESLint自動修正
+- `pnpm lint` - oxlint（TypeScript/JavaScript、type-aware）+ ESLint（YAML/JSON）
+- `pnpm lint:fix` - oxlint + ESLint自動修正
 - `pnpm lint:md` - rumdl（Markdown）
 - `pnpm lint:secret` - Gitleaks（秘密情報）
 - `pnpm deps:check` - dependency-cruiser（Clean Architecture層境界の強制を含む）
