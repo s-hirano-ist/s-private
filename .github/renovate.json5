@@ -127,5 +127,22 @@
 			groupName: "npm dependencies",
 			groupSlug: "npm-dependencies",
 		},
+		{
+			// Vite+ embeds Vitest. Update both caps together after checking the new
+			// Vite+ release's Vitest dependency so their coverage blobs can merge.
+			matchManagers: ["npm"],
+			matchPackageNames: ["vite-plus"],
+			allowedVersions: "1.8.0",
+		},
+		{
+			matchManagers: ["npm"],
+			matchPackageNames: [
+				"vitest",
+				"@vitest/browser",
+				"@vitest/browser-playwright",
+				"@vitest/coverage-v8",
+			],
+			allowedVersions: "5.1.1",
+		},
 	],
 }
