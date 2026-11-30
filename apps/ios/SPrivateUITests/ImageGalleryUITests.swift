@@ -101,9 +101,8 @@ final class ImageGalleryUITests: XCTestCase {
         let app = launch()
         app.buttons["search-button"].tap()
         let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.tap()
-        search.typeText("Gallery 0\n")
+        app.enterText("Gallery 0", into: search)
+        search.typeText("\n")
         let result = app.buttons["search-result-images-gallery-00"]
         XCTAssertTrue(result.waitForExistence(timeout: 5))
         result.tap()

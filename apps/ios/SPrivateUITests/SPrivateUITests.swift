@@ -68,13 +68,13 @@ final class SPrivateUITests: XCTestCase {
 
         let title = app.textFields["create-title-field"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
-        enterText("Example", into: title, in: app)
+        app.enterText("Example", into: title)
         let url = app.textFields["URL"]
-        enterText("https://example.com", into: url, in: app)
+        app.enterText("https://example.com", into: url)
 
         let category = app.textFields["category-name-field"]
         XCTAssertTrue(category.exists)
-        enterText(String(repeating: "a", count: 17), into: category, in: app)
+        app.enterText(String(repeating: "a", count: 17), into: category)
         XCTAssertFalse(app.buttons["save-button"].isEnabled)
         XCTAssertTrue(app.staticTexts["カテゴリ名は1〜16文字で入力してください"].exists)
         category.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 17) + "Tech")
@@ -471,20 +471,26 @@ final class SPrivateUITests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
     }
+}
 
+extension XCUIApplication {
     @MainActor
-    private func enterText(_ text: String, into field: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    func enterText(_ text: String, into field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: field)
         XCTAssertEqual(XCTWaiter.wait(for: [hittable], timeout: 10), .completed, file: file, line: line)
         field.tap()
         // Sheet controls can appear before their first tap establishes keyboard focus on CI.
-        if !app.keyboards.firstMatch.waitForExistence(timeout: 5) {
+        let keyboard = keyboards.firstMatch
+        if !keyboard.waitForExistence(timeout: 5) {
             field.tap()
         }
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), file: file, line: line)
+        guard keyboard.waitForExistence(timeout: 5) else {
+            XCTFail("The keyboard did not appear for the input field.", file: file, line: line)
+            return
+        }
         // Japanese UI launches can initially show the kana keyboard. Switch to
         // Latin input before typing these ASCII fixture values.
-        let latinKeyboard = app.keyboards.buttons["ABC"]
+        let latinKeyboard = keyboard.buttons["ABC"]
         if latinKeyboard.exists { latinKeyboard.tap() }
         field.typeText(text)
         let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: field)
