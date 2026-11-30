@@ -202,6 +202,30 @@ final class SyncCoordinator: ObservableObject {
             .sorted { $0.name < $1.name }
     }
 
+    func createMovedArticle(_ input: MobileCreate, owner: String) async throws {
+        try checkMoveOwner(owner)
+        try await makeClient().create(.articles, input: input)
+        try checkMoveOwner(owner)
+    }
+
+    func findMovedArticle(url: String, owner: String) async throws -> MobileRecord? {
+        let client = makeClient()
+        var after = ""
+        repeat {
+            try checkMoveOwner(owner)
+            let page = try await client.snapshot(MobileDomain.articles.rawValue, after: after)
+            try checkMoveOwner(owner)
+            if let record = page.data.first(where: { $0.url == url }) { return record }
+            guard let next = page.nextAfter else { return nil }
+            after = next
+        } while true
+    }
+
+    private func checkMoveOwner(_ owner: String) throws {
+        try Task.checkCancellation()
+        guard authentication.status == .authenticated, authentication.ownerKey == owner else { throw CancellationError() }
+    }
+
     func localSearch(_ query: String) -> [MobileSearchResult] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !text.isEmpty else { return [] }

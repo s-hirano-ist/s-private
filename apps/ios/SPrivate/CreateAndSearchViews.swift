@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 
 struct CreateView: View {
     let domain: MobileDomain
+    private let rssSource: RssArticleSource?
+    private let suggestArticle: RssArticleIntelligence.Suggest
     @EnvironmentObject private var authentication: AuthenticationModel
     @EnvironmentObject private var sync: SyncCoordinator
     @Environment(\.dismiss) private var dismiss
@@ -23,28 +25,75 @@ struct CreateView: View {
     @State private var selectingPhoto = false
     @State private var photoLoadTask: Task<Void, Never>?
     @State private var errorMessage: String?
+    @State private var preparingSuggestions: Bool
+    @State private var move = RssArticleMove()
+
+    private var moveFieldsDisabled: Bool {
+        rssSource != nil && (preparingSuggestions || saving || !move.phase.allowsEditing)
+    }
+
+    private var moveValidationMessage: String? {
+        if !RssArticleIntelligence.validTitle(title) {
+            return String(localized: "タイトルは1〜128文字で入力してください")
+        }
+        let address = URL(string: url)
+        if url.utf16.count > 1024 || address?.host() == nil
+            || !["http", "https"].contains(address?.scheme?.lowercased() ?? "") {
+            return String(localized: "1024文字以内のHTTPまたはHTTPSのURLを入力してください")
+        }
+        if quote.utf16.count > 512 { return String(localized: "引用は512文字以内で入力してください") }
+        return nil
+    }
+
+    init(
+        domain: MobileDomain,
+        rssSource: RssArticleSource? = nil,
+        suggestArticle: @escaping RssArticleIntelligence.Suggest = RssArticleIntelligence.suggest
+    ) {
+        self.domain = domain
+        self.rssSource = rssSource
+        self.suggestArticle = suggestArticle
+        _preparingSuggestions = State(initialValue: rssSource != nil)
+        _title = State(initialValue: RssArticleIntelligence.fallbackTitle(rssSource?.entry.title ?? ""))
+        _url = State(initialValue: rssSource?.entry.url ?? "")
+    }
 
     private var canSave: Bool {
+        if let rssSource {
+            guard rssSource.canSubmit, !preparingSuggestions else { return false }
+            guard move.phase.allowsEditing else { return true }
+            return moveValidationMessage == nil && ArticleCategoryName.isValid(category)
+        }
         switch domain {
-        case .articles: !title.isEmpty && URL(string: url)?.scheme.map { ["https", "http"].contains($0) } == true && ArticleCategoryName.isValid(category)
-        case .notes: !title.isEmpty
-        case .images: imageData != nil
-        case .books: !title.isEmpty && !isbn.isEmpty && imageData != nil
+        case .articles: return !title.isEmpty && URL(string: url)?.scheme.map { ["https", "http"].contains($0) } == true && ArticleCategoryName.isValid(category)
+        case .notes: return !title.isEmpty
+        case .images: return imageData != nil
+        case .books: return !title.isEmpty && !isbn.isEmpty && imageData != nil
         }
     }
 
     var body: some View {
         NavigationStack {
             Form {
+                if preparingSuggestions {
+                    ProgressView("記事の入力候補を準備中")
+                    Button("手入力する") { preparingSuggestions = false }
+                }
                 if domain != .images {
                     TextField(String(localized: "タイトル"), text: $title)
                         .accessibilityIdentifier("create-title-field")
+                        .disabled(moveFieldsDisabled)
                 }
                 switch domain {
                 case .articles:
-                    TextField("URL", text: $url).textInputAutocapitalization(.never).keyboardType(.URL)
-                    ArticleCategoryField(name: $category, categories: categories)
-                    TextField(String(localized: "引用"), text: $quote, axis: .vertical)
+                    Group {
+                        TextField("URL", text: $url)
+                            .textInputAutocapitalization(.never).keyboardType(.URL)
+                            .accessibilityIdentifier("article-url-field")
+                        ArticleCategoryField(name: $category, categories: categories)
+                        TextField(String(localized: "引用"), text: $quote, axis: .vertical)
+                    }
+                    .disabled(moveFieldsDisabled)
                 case .notes:
                     TextField("Markdown", text: $markdown, axis: .vertical).lineLimit(6...20)
                 case .images:
@@ -57,7 +106,16 @@ struct CreateView: View {
                     TextField(String(localized: "タグ（カンマ区切り）"), text: $tags)
                     imagePicker
                 }
-                if let errorMessage { Text(errorMessage).foregroundStyle(AppColors.destructive) }
+                if let rssSource, !rssSource.reader.isOnline {
+                    Text("接続が戻ると記事に移動できます。")
+                        .foregroundStyle(AppColors.mutedForeground)
+                }
+                if rssSource != nil, !preparingSuggestions, move.phase.allowsEditing, let moveValidationMessage {
+                    Text(moveValidationMessage).foregroundStyle(AppColors.destructive)
+                }
+                if let message = rssSource == nil ? errorMessage : move.errorMessage {
+                    Text(message).foregroundStyle(AppColors.destructive)
+                }
             }
             .scrollContentBackground(.hidden)
             .background(AppColors.background)
@@ -66,16 +124,16 @@ struct CreateView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "キャンセル")) { dismiss() }
+                    Button(move.phase.allowsEditing ? String(localized: "キャンセル") : String(localized: "閉じる")) { dismiss() }
                         .disabled(saving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         save()
                     } label: {
-                        BusyLabel(isBusy: saving) { Text(String(localized: "保存")) }
+                        BusyLabel(isBusy: saving) { Text(move.phase.action) }
                     }
-                    .accessibilityLabel(saving ? String(localized: "保存") + ", " + String(localized: "処理中") : String(localized: "保存"))
+                    .accessibilityLabel(saving ? move.phase.action + ", " + String(localized: "処理中") : move.phase.action)
                     .disabled(!canSave || saving || selectingPhoto)
                     .accessibilityIdentifier("save-button")
                 }
@@ -84,6 +142,13 @@ struct CreateView: View {
                 if domain == .articles {
                     categories = sync.cachedCategories()
                 }
+            }
+            .task(id: preparingSuggestions) { await prepareArticleSuggestions() }
+            .task(id: preparingSuggestions) {
+                guard preparingSuggestions else { return }
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                guard !Task.isCancelled else { return }
+                preparingSuggestions = false
             }
             .onChange(of: photoSelection) { _, value in
                 photoLoadTask?.cancel()
@@ -109,6 +174,7 @@ struct CreateView: View {
                 } catch { errorMessage = MobileOperationError.message(error) }
             }
         }
+        .interactiveDismissDisabled(rssSource != nil && saving)
     }
 
     private var imagePicker: some View {
@@ -144,7 +210,35 @@ struct CreateView: View {
     private func save() {
         guard canSave && !saving && !selectingPhoto else { return }
         saving = true
-        Task { await enqueueAndDismiss() }
+        if let rssSource {
+            let owner = authentication.ownerKey
+            let input = MobileCreate(operationId: UUID(), title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+                                     url: url, category: ArticleCategoryName.normalized(category), quote: quote)
+            Task {
+                defer { saving = false }
+                let moved = await move.submit(input, source: rssSource, sync: sync, owner: owner) {
+                    authentication.ownerKey == owner && authentication.status == .authenticated
+                }
+                if moved { dismiss() }
+            }
+        } else {
+            Task { await enqueueAndDismiss() }
+        }
+    }
+
+    private func prepareArticleSuggestions() async {
+        guard preparingSuggestions, let rssSource else { return }
+        let options = sync.cachedCategories()
+        let suggestion = try? await suggestArticle(rssSource.entry, options)
+        guard !Task.isCancelled, preparingSuggestions, rssSource.isCurrent else { return }
+        if let value = suggestion?.title?.trimmingCharacters(in: .whitespacesAndNewlines),
+           RssArticleIntelligence.validTitle(value) {
+            title = value
+        }
+        if let value = suggestion?.category.map(ArticleCategoryName.normalized), ArticleCategoryName.isValid(value) {
+            category = options.first { $0.name.caseInsensitiveCompare(value) == .orderedSame }?.name ?? value
+        }
+        preparingSuggestions = false
     }
 
     private func enqueueAndDismiss() async {

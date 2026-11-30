@@ -347,16 +347,30 @@ final class RssReaderModel {
                     self.snapshot.unread[index].savedID = saved.id
                 }
             } else if let savedID {
-                try await self.client.rssUnsave(id: savedID)
-                try self.check(current)
-                self.snapshot.saved.removeAll { $0.id == savedID }
-                for index in self.snapshot.unread.indices where self.snapshot.unread[index].url == entry.url {
-                    self.snapshot.unread[index].savedID = nil
-                }
+                try await self.removeSaved(id: savedID, current: current)
             }
             self.cacheDirty = true
             self.changed()
         }])
+    }
+
+    func removeMovedFavorite(_ entry: RssEntry, identity: UUID, whileValid: @escaping @MainActor () -> Bool) async -> Bool {
+        guard let savedID = entry.savedID, identityID == identity, whileValid() else { return false }
+        return await enqueue(key: "save:\(entry.url)", steps: [{ current in
+            guard self.identityID == identity, whileValid() else { throw CancellationError() }
+            try await self.removeSaved(id: savedID, current: current)
+            self.cacheDirty = true
+            self.changed()
+        }])
+    }
+
+    private func removeSaved(id: String, current: RssSession) async throws {
+        try await client.rssUnsave(id: id)
+        try check(current)
+        snapshot.saved.removeAll { $0.id == id }
+        for index in snapshot.unread.indices where snapshot.unread[index].savedID == id {
+            snapshot.unread[index].savedID = nil
+        }
     }
 
     func subscribe(url: String, title: String, folder: String, sessionID expected: UUID? = nil) async -> Bool {

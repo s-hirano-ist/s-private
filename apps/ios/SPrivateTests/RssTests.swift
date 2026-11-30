@@ -127,6 +127,29 @@ struct RssTests {
             receivedAt: Date(timeIntervalSince1970: Double(index)), savedID: saved ? "saved-\(index)" : nil)
     }
 
+    @Test("Moving removes only the captured favorite and can resume when online")
+    func moveFavoriteKeepsNewSaveForSameURL() async throws {
+        let client = RssTestClient()
+        let original = entry(0, saved: true)
+        let replacement = RssEntry(id: "replacement", url: original.url, title: original.title,
+                                   savedID: "replacement")
+        client.unread = [entry(0)]
+        client.saved = [original]
+        let rss = model(client, container: try container())
+        await rss.synchronize()
+        let source = RssArticleSource(entry: original, reader: rss)
+        rss.setOnline(false)
+        #expect(!source.canSubmit)
+        client.saved = [replacement]
+        rss.setOnline(true)
+        await rss.synchronize(manual: true)
+        #expect(source.canSubmit)
+        #expect(await rss.removeMovedFavorite(original, identity: source.identity, whileValid: { true }))
+        #expect(rss.snapshot.saved.map(\.id) == [replacement.id])
+        #expect(rss.snapshot.unread.first?.savedID == replacement.id)
+        #expect(client.saved.map(\.id) == [replacement.id])
+    }
+
     @Test("Adding RSS cache storage preserves the existing content sync cursor")
     func existingStoreMigration() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

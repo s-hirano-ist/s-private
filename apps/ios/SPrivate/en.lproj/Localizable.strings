@@ -186,3 +186,16 @@
 "Memdexにログインしてから、もう一度実行してください。" = "Sign in to Memdex, then run this shortcut again.";
 "検索内容を入力してください。" = "Enter what you want to search for.";
 "Memdexで保存済みRSSを検索します。" = "Searching saved RSS in Memdex.";
+"記事に移動" = "Move to Articles";
+"記事の入力候補を準備中" = "Preparing article suggestions";
+"手入力する" = "Enter manually";
+"接続が戻ると記事に移動できます。" = "You can move this item to Articles when you are back online.";
+"登録状況を確認" = "Check registration";
+"登録を再試行" = "Retry adding article";
+"保存解除を再試行" = "Retry removing from Saved";
+"記事は登録済みです。RSSの保存解除を再試行できます。" = "The article was added. You can retry removing it from Saved.";
+"記事の登録を確認できませんでした。同じ内容で再試行できます。" = "The article could not be found. You can retry with the same details.";
+"記事の登録状況を確認できませんでした。接続を確認して再試行してください。" = "Could not check whether the article was added. Check your connection and try again.";
+"タイトルは1〜128文字で入力してください" = "Enter a title between 1 and 128 characters.";
+"1024文字以内のHTTPまたはHTTPSのURLを入力してください" = "Enter an HTTP or HTTPS URL of up to 1,024 characters.";
+"引用は512文字以内で入力してください" = "Enter a quote of up to 512 characters.";

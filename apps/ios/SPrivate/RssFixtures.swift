@@ -49,6 +49,8 @@
             return value
         }
         var data = snapshot
+        var failsNextUnsave = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-move-unsave-failure")
+        private var movedArticle: MobileRecord?
         private var revision = 0
         private let delayed: Bool
         var remainingMetadataFailures = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-error") ? 2 : 0
@@ -166,12 +168,52 @@
         }
         func rssUnsave(id: String) async throws {
             try await waitForMutation()
+            if failsNextUnsave {
+                failsNextUnsave = false
+                throw URLError(.networkConnectionLost)
+            }
             data.saved.removeAll { $0.id == id }
             for index in data.unread.indices where data.unread[index].savedID == id { data.unread[index].savedID = nil }
             revision += 1
         }
         func rssImport(_ batch: RssImportBatch) async throws -> Components.Schemas.RssImportResult {
             .init(added: 0, duplicates: 0, invalid: 0)
+        }
+    }
+
+    extension RssFixtureClient: MobileSyncClient {
+        func create(_ domain: MobileDomain, input: MobileCreate) async throws {
+            let args = ProcessInfo.processInfo.arguments
+            guard domain == .articles, movedArticle == nil, !args.contains("-ui-testing-rss-move-duplicate") else {
+                throw MobileClientError.http(409, "DUPLICATE")
+            }
+            movedArticle = MobileRecord(
+                id: "rss-moved-article", status: .unexported, createdAt: .now, updatedAt: .now, exportedAt: nil,
+                title: input.title, url: input.url, quote: input.quote, categoryId: "reading", categoryName: input.category,
+                markdown: nil, isbn: nil, rating: nil, tags: nil, path: nil, imagePath: nil, contentType: nil, fileSize: nil)
+            if args.contains("-ui-testing-rss-move-ambiguous") { throw URLError(.networkConnectionLost) }
+        }
+
+        func chunkedUpload(_ domain: MobileDomain, operationId: UUID, image: Data, fields: [String: String]) async throws {
+            throw MobileClientError.invalidResponse
+        }
+
+        func syncHead() async throws -> String { "0" }
+
+        func snapshot(_ domain: String, after: String) async throws -> MobileSnapshotPage<MobileRecord> {
+            .init(data: domain == MobileDomain.articles.rawValue ? [movedArticle].compactMap { $0 } : [], nextAfter: nil)
+        }
+
+        func categorySnapshot(after: String) async throws -> MobileSnapshotPage<MobileCategory> {
+            .init(data: [.init(id: "reading", name: movedArticle?.categoryName ?? "Reading")], nextAfter: nil)
+        }
+
+        func changes(cursor: String) async throws -> MobileSyncChanges {
+            .init(data: [], nextCursor: cursor, hasMore: false)
+        }
+
+        func media(_ domain: MobileDomain, id: String, variant: String) async throws -> Data {
+            throw MobileClientError.invalidResponse
         }
     }
 #endif
@@ -222,17 +264,28 @@
         let list: RssList
         @State private var rss: RssReaderModel
         @StateObject private var navigation = AppNavigationModel()
+        @StateObject private var authentication: AuthenticationModel
+        @StateObject private var sync: SyncCoordinator
         @State private var showingSettings = false
 
         init(list: RssList = .unread, offline: Bool = false, error: Bool = false) {
+            let authentication = AuthenticationModel()
+            let container = try! ModelContainer(
+                for: CachedMobileRecord.self, CachedMobileCategory.self, PendingMobileOperation.self, MobileSyncState.self,
+                configurations: ModelConfiguration(isStoredInMemoryOnly: true))
             self.list = list
             _rss = State(initialValue: rssPreview(offline: offline, error: error))
+            _authentication = StateObject(wrappedValue: authentication)
+            _sync = StateObject(wrappedValue: SyncCoordinator(container: container, authentication: authentication,
+                                                             clientFactory: { RssFixtureClient() }))
         }
 
         var body: some View {
             TabView {
-                RssReaderView(initialList: list, showingSettings: $showingSettings)
-                    .tabItem { Label("RSS", systemImage: "dot.radiowaves.left.and.right") }
+                RssReaderView(initialList: list, showingSettings: $showingSettings, suggestArticle: { _, _ in
+                    .init(title: "Saved article", category: "Reading")
+                })
+                .tabItem { Label("RSS", systemImage: "dot.radiowaves.left.and.right") }
             }
             .tabBarMinimizeBehavior(.onScrollDown)
             .tabViewBottomAccessory(isEnabled: !showingSettings && rss.isOnline && rss.errorMessage != nil) {
@@ -240,6 +293,8 @@
             }
             .environment(rss)
             .environmentObject(navigation)
+            .environmentObject(authentication)
+            .environmentObject(sync)
         }
     }
 

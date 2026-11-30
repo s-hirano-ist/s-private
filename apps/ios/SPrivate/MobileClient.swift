@@ -194,7 +194,8 @@ final class MobileClient: MobileSyncClient, RssClient {
     }
 
     func create(_ domain: MobileDomain, input: MobileCreate) async throws {
-        try await perform { client in
+        let owner = authentication.ownerKey
+        try await perform(whileValid: { self.authentication.ownerKey == owner }) { client in
             switch domain {
             case .articles:
                 try MobileCreate.validate(try await client.createArticles(.init(body: .json(try input.articleBody()))).created.body.json, operationId: input.operationId, domain: domain)

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     var interpretSavedRssSearch: RssSavedFilter.Interpreter = RssSavedIntelligence.interpret
+    var suggestRssArticle: RssArticleIntelligence.Suggest = RssArticleIntelligence.suggest
 
     @EnvironmentObject private var authentication: AuthenticationModel
     @EnvironmentObject private var sharedInbox: SharedInboxModel
@@ -16,7 +17,8 @@ struct ContentView: View {
         Group {
             if authentication.status == .authenticated {
                 TabView(selection: $navigation.selectedTab) {
-                    RssReaderView(showingSettings: $showingRssSettings, interpretSavedSearch: interpretSavedRssSearch)
+                    RssReaderView(showingSettings: $showingRssSettings,
+                                  interpretSavedSearch: interpretSavedRssSearch, suggestArticle: suggestRssArticle)
                         .tabItem { Label("RSS", systemImage: "dot.radiowaves.left.and.right") }
                         .tag(AppTab.rss)
                     ForEach([MobileDomain.articles, .notes, .images, .books]) { domain in

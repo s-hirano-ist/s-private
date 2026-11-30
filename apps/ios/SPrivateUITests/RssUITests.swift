@@ -4,7 +4,7 @@ final class RssUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(offline: Bool = false, language: String = "ja", delayed: Bool = false, controlledPages: Bool = false, infiniteScroll: Bool = false, savedSearch: Bool = false, searchShortcut: Bool = false) -> XCUIApplication {
+    private func launch(offline: Bool = false, language: String = "ja", delayed: Bool = false, controlledPages: Bool = false, infiniteScroll: Bool = false, savedSearch: Bool = false, searchShortcut: Bool = false, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-ui-testing-authenticated", "-ui-testing-list-fixtures", "-ui-testing-rss-fixtures", "-AppleLanguages",
@@ -16,6 +16,7 @@ final class RssUITests: XCTestCase {
         if offline { app.launchArguments.append("-ui-testing-rss-offline") }
         if savedSearch { app.launchArguments.append("-ui-testing-rss-saved-search") }
         if searchShortcut { app.launchArguments.append("-ui-testing-rss-search-shortcut") }
+        app.launchArguments += extraArguments
         app.launch()
         if delayed {
             // The seeded cache has one article; the server's two additions are
@@ -26,6 +27,101 @@ final class RssUITests: XCTestCase {
             XCTAssertTrue(app.buttons["rss-entry-fixture-third"].waitForExistence(timeout: 5))
         }
         return app
+    }
+
+    @MainActor
+    private func openSavedArticleMove(_ app: XCUIApplication) {
+        let toggle = app.buttons["rss-status-filter"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.tap()
+        let move = app.buttons["rss-move-fixture-saved"]
+        XCTAssertTrue(move.waitForExistence(timeout: 5))
+        move.tap()
+        XCTAssertTrue(app.textFields["create-title-field"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testMoveSavedRssWithEditedSuggestionAndRetryOnlyUnsave() {
+        let app = launch(language: "en", extraArguments: [
+            "-ui-testing-rss-move", "-ui-testing-rss-move-suggestions", "-ui-testing-rss-move-unsave-failure",
+        ])
+        let unread = app.buttons["rss-entry-fixture-unread"]
+        XCTAssertTrue(unread.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["rss-move-fixture-unread"].exists)
+        openSavedArticleMove(app)
+        let save = app.buttons["save-button"]
+        expectation(for: NSPredicate(format: "enabled == YES"), evaluatedWith: save)
+        waitForExpectations(timeout: 5)
+        let title = app.textFields["create-title-field"]
+        XCTAssertEqual(title.value as? String, "Suggested title")
+        XCTAssertEqual(app.textFields["article-url-field"].value as? String, "https://example.com/saved")
+        XCTAssertEqual(app.textFields["category-name-field"].value as? String, "Reading")
+        attach(app, name: "rss-move-article-suggestions")
+        title.tap()
+        title.typeText(" edited")
+        save.tap()
+        let savedMessage = app.staticTexts["The article was added. You can retry removing it from Saved."]
+        XCTAssertTrue(savedMessage.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.value as? String, "Suggested title edited")
+        XCTAssertEqual(save.label, "Retry removing from Saved")
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["rss-entry-fixture-saved"].waitForNonExistence(timeout: 5))
+
+        app.tabBars.buttons["Articles"].tap()
+        let filter = app.buttons["status-filter"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        filter.tap()
+        let article = app.buttons["domain-record-rss-moved-article"]
+        XCTAssertTrue(article.waitForExistence(timeout: 5))
+        XCTAssertTrue(article.label.contains("Suggested title edited"), article.label)
+    }
+
+    @MainActor
+    func testMoveSavedRssFallbackCanBeCancelledOffline() {
+        let app = launch(offline: true, language: "en", extraArguments: ["-ui-testing-rss-move"])
+        openSavedArticleMove(app)
+        let title = app.textFields["create-title-field"]
+        expectation(for: NSPredicate(format: "enabled == YES"), evaluatedWith: title)
+        waitForExpectations(timeout: 5)
+        XCTAssertEqual(title.value as? String, "Saved article")
+        XCTAssertEqual(app.textFields["article-url-field"].value as? String, "https://example.com/saved")
+        XCTAssertEqual(app.textFields["category-name-field"].value as? String, "New category name")
+        app.buttons["existing-category-menu"].tap()
+        app.buttons["Reading"].tap()
+        XCTAssertFalse(app.buttons["save-button"].isEnabled)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["rss-entry-fixture-saved"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testMoveSavedRssKeepsFavoriteOnDuplicate() {
+        let app = launch(language: "en", extraArguments: [
+            "-ui-testing-rss-move", "-ui-testing-rss-move-suggestions", "-ui-testing-rss-move-duplicate",
+        ])
+        openSavedArticleMove(app)
+        let save = app.buttons["save-button"]
+        expectation(for: NSPredicate(format: "enabled == YES"), evaluatedWith: save)
+        waitForExpectations(timeout: 5)
+        save.tap()
+        XCTAssertTrue(app.staticTexts["This item is already saved. Check its details."].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["create-title-field"].value as? String, "Suggested title")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["rss-entry-fixture-saved"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testMoveSavedRssReconcilesCommittedArticleAfterLostResponse() {
+        let app = launch(language: "en", extraArguments: [
+            "-ui-testing-rss-move", "-ui-testing-rss-move-suggestions", "-ui-testing-rss-move-ambiguous",
+        ])
+        openSavedArticleMove(app)
+        let save = app.buttons["save-button"]
+        expectation(for: NSPredicate(format: "enabled == YES"), evaluatedWith: save)
+        waitForExpectations(timeout: 5)
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["rss-entry-fixture-saved"].waitForNonExistence(timeout: 5))
     }
 
     @MainActor
