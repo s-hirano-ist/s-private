@@ -53,7 +53,7 @@
         private var movedArticle: MobileRecord?
         private var revision = 0
         private let delayed: Bool
-        var failsMetadata = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-error")
+        var remainingMetadataFailures = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-error") ? 2 : 0
         let controlledPages: Bool
         let controlledMutations = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-controlled-mutations")
         let mutationRequest = MediaFixtureRequest()
@@ -84,17 +84,23 @@
             }
         }
         func rssFeedStatus() async throws -> (feeds: [RssFeed], snapshotRevision: Int) {
-            if failsMetadata { throw URLError(.timedOut) }
+            try failMetadataIfNeeded()
             return (data.feeds, revision)
         }
 
         func rssPage(_ list: RssList, offset: Int, snapshotRevision: Int?) async throws -> RssPage {
-            if failsMetadata { throw URLError(.timedOut) }
+            try failMetadataIfNeeded()
             if holdsRemainingPages && offset > 0 { try await waitForPageRelease() }
             else if delayed { try await Task.sleep(for: .milliseconds(150)) }
             let entries = list == .unread ? data.unread : data.saved
             return .init(feeds: data.feeds, entries: Array(entries.dropFirst(offset).prefix(50)),
                          count: entries.count, offset: offset, snapshotRevision: snapshotRevision ?? revision)
+        }
+
+        private func failMetadataIfNeeded() throws {
+            guard remainingMetadataFailures > 0 else { return }
+            remainingMetadataFailures -= 1
+            throw URLError(.timedOut)
         }
         // UI tests arm this after initial sync, then release it after asserting the
         // real reader's intermediate state. No timeout can hide that state.
@@ -246,7 +252,7 @@
         let container = try! ModelContainer(
             for: CachedRssSnapshot.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let client = RssFixtureClient()
-        client.failsMetadata = error
+        client.remainingMetadataFailures = error ? 2 : 0
         let model = RssReaderModel(
             cache: .init(container: container), client: client, monitorNetwork: false)
         model.configure(owner: "preview", endpoint: "https://example.com/api/v1", signedIn: true)
@@ -275,13 +281,20 @@
         }
 
         var body: some View {
-            RssReaderView(initialList: list, showingSettings: $showingSettings, suggestArticle: { _, _ in
-                .init(title: "Saved article", category: "Reading")
-            })
-                .environment(rss)
-                .environmentObject(navigation)
-                .environmentObject(authentication)
-                .environmentObject(sync)
+            TabView {
+                RssReaderView(initialList: list, showingSettings: $showingSettings, suggestArticle: { _, _ in
+                    .init(title: "Saved article", category: "Reading")
+                })
+                .tabItem { Label("RSS", systemImage: "dot.radiowaves.left.and.right") }
+            }
+            .tabBarMinimizeBehavior(.onScrollDown)
+            .tabViewBottomAccessory(isEnabled: !showingSettings && rss.isOnline && rss.errorMessage != nil) {
+                RssErrorAccessory()
+            }
+            .environment(rss)
+            .environmentObject(navigation)
+            .environmentObject(authentication)
+            .environmentObject(sync)
         }
     }
 

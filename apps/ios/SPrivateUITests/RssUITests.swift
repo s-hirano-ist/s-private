@@ -362,18 +362,61 @@ final class RssUITests: XCTestCase {
     }
 
     @MainActor
-    func testRefreshErrorKeepsCachedArticlesAndOffersRetry() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing-authenticated", "-ui-testing-list-fixtures", "-ui-testing-rss-fixtures", "-ui-testing-rss-delayed", "-ui-testing-rss-error", "-AppleLanguages", "(ja)"]
-        app.launch()
-        XCTAssertTrue(app.staticTexts["rss-error"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["rss-entry-fixture-unread"].exists)
-        XCTAssertFalse(app.descendants(matching: .any)["rss-empty"].exists)
-        let retry = app.buttons["再試行"]
-        XCTAssertTrue(retry.isEnabled && retry.isHittable)
-        retry.tap()
-        XCTAssertTrue(app.buttons["rss-entry-fixture-unread"].exists)
-        attach(app, name: "rss-refresh-error")
+    func testRefreshErrorFollowsTabBarAndKeepsCachedArticlesThroughRetry() {
+        for language in ["ja", "en"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ui-testing-authenticated", "-ui-testing-list-fixtures", "-ui-testing-rss-fixtures",
+                                   "-ui-testing-rss-delayed", "-ui-testing-rss-error", "-ui-testing-rss-infinite-scroll",
+                                   "-AppleLanguages", "(\(language))"]
+            app.launch()
+
+            let status = app.staticTexts["rss-error"].firstMatch
+            let retry = app.buttons["rss-retry"].firstMatch
+            let cachedArticle = app.buttons["rss-entry-fixture-unread"]
+            let rssTab = app.tabBars.buttons["RSS"].firstMatch
+            let imagesTab = app.tabBars.buttons[language == "ja" ? "画像" : "Images"].firstMatch
+            let reader = app.collectionViews["rss-reader"].firstMatch
+            XCTAssertTrue(status.waitForExistence(timeout: 5))
+            XCTAssertEqual(status.label, language == "ja" ? "通信環境を確認して再試行してください" : "Check your connection and try again.")
+            XCTAssertTrue(cachedArticle.exists)
+            XCTAssertTrue(retry.isEnabled && retry.isHittable)
+            XCTAssertLessThan(status.frame.maxY, rssTab.frame.minY)
+            attach(app, name: "rss-error-expanded-\(language)")
+
+            reader.swipeUp(velocity: .slow)
+            XCTAssertTrue(imagesTab.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(status.isHittable)
+            XCTAssertTrue(retry.isEnabled && retry.isHittable)
+            XCTAssertTrue((rssTab.frame.minY...rssTab.frame.maxY).contains(status.frame.midY))
+            attach(app, name: "rss-error-compact-\(language)")
+
+            rssTab.tap()
+            XCTAssertTrue(imagesTab.waitForExistence(timeout: 5))
+            imagesTab.tap()
+            XCTAssertTrue(status.waitForNonExistence(timeout: 5))
+            rssTab.tap()
+            XCTAssertTrue(status.waitForExistence(timeout: 5))
+
+            let settings = app.buttons["settings-link"]
+            if !settings.exists { reader.swipeDown(velocity: .fast) }
+            XCTAssertTrue(settings.waitForExistence(timeout: 5))
+            settings.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["settings-view"].waitForExistence(timeout: 5))
+            XCTAssertTrue(status.waitForNonExistence(timeout: 5))
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(status.waitForExistence(timeout: 5))
+
+            retry.tap()
+            XCTAssertTrue(retry.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+            XCTAssertTrue(status.exists)
+            XCTAssertTrue(cachedArticle.exists)
+            retry.tap()
+            XCTAssertTrue(app.buttons["rss-show-new"].waitForExistence(timeout: 5))
+            XCTAssertTrue(status.waitForNonExistence(timeout: 5))
+            XCTAssertFalse(retry.exists)
+            XCTAssertTrue(cachedArticle.exists)
+            app.terminate()
+        }
     }
 
     @MainActor

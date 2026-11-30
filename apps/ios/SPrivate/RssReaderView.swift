@@ -124,7 +124,7 @@ struct RssReaderView: View {
                     toolbarWidth = max(0, width - 2 * AppLayout.inset)
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    RssStatusView()
+                    if !rss.isOnline { RssStatusView() }
                 }
                 .scrollContentBackground(.hidden)
                 .background(AppColors.background)
@@ -576,6 +576,34 @@ private struct RssEntryRow: View {
         if let date = entry.publishedAt { Text(date, style: .date) }
     }
 
+}
+
+struct RssErrorAccessory: View {
+    @Environment(RssReaderModel.self) private var rss
+
+    var body: some View {
+        if let error = rss.errorMessage {
+            HStack(spacing: AppLayout.small) {
+                Text(error)
+                    .foregroundStyle(AppColors.destructive)
+                    .accessibilityIdentifier("rss-error")
+                Spacer(minLength: 0)
+                Button {
+                    Task { await rss.synchronize(manual: true) }
+                } label: {
+                    Text(String(localized: "再試行"))
+                        .fixedSize(horizontal: true, vertical: false)
+                        .appTapTarget()
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(AppColors.primary)
+                .disabled(!rss.canMutate || rss.isLoading)
+                .accessibilityIdentifier("rss-retry")
+            }
+            .font(.caption)
+            .padding(.horizontal, AppLayout.inset)
+        }
+    }
 }
 
 struct RssStatusView: View {
