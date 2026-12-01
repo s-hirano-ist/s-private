@@ -19,6 +19,7 @@ struct RssReaderView: View {
     @Namespace private var headerGlass
     @State private var toolbarWidth: CGFloat = 0
     @State private var showingSubscribe = false
+    @State private var wasBackgrounded = false
     @Binding private var showingSettings: Bool
     @State private var list: RssList
     @State private var showingSearch = false
@@ -207,16 +208,24 @@ struct RssReaderView: View {
                     visibleLimit = Self.displayBatchSize
                     proxy.scrollTo("rss-top", anchor: .top)
                 }
-                .onChange(of: rss.isOnline) { _, online in if online { Task { await rss.synchronize() } } }
+                .onChange(of: rss.isOnline) { _, online in
+                    if online && scenePhase == .active { Task { await rss.synchronize() } }
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .background { wasBackgrounded = true }
+                }
                 .task(id: scenePhase) {
                     guard scenePhase == .active else { return }
+                    if wasBackgrounded {
+                        wasBackgrounded = false
+                        await rss.synchronizeAfterForeground()
+                    }
                     while !Task.isCancelled {
                         do { try await Task.sleep(for: .seconds(300)) } catch { return }
                         guard !Task.isCancelled else { return }
                         await rss.synchronize()
                     }
                 }
-                .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await rss.synchronize() } } }
             }
         }
         .onChange(of: navigation.savedRssRequest?.id, initial: true) { _, id in

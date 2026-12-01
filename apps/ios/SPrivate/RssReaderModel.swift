@@ -10,7 +10,7 @@ final class RssReaderModel {
     private(set) var isLoading = false
     private(set) var isMutating = false
     private(set) var isComplete = false
-    private(set) var errorMessage: String?
+    var errorMessage: String? { operationError ?? synchronizationFailure?.message }
     private(set) var importSummary: String?
     private(set) var isOnline = true
     private(set) var scope = ""
@@ -19,6 +19,8 @@ final class RssReaderModel {
     private(set) var dataRevision = 0
     private(set) var pendingKeys: Set<String> = []
     private(set) var isClearingCache = false
+    private var operationError: String?
+    private var synchronizationFailure: (message: String, isConnectionFailure: Bool)?
     private var firstPageCounts: [RssList: Int] = [:]
     @ObservationIgnored private let cache: RssCacheStore
     @ObservationIgnored private let client: any RssClient
@@ -95,7 +97,8 @@ final class RssReaderModel {
         scope = next
         snapshot = RssSnapshot()
         isComplete = false
-        errorMessage = nil
+        operationError = nil
+        synchronizationFailure = nil
         importSummary = nil
         changed()
         guard !next.isEmpty else { return }
@@ -142,6 +145,16 @@ final class RssReaderModel {
         await startSynchronization(manual: manual)?.value
     }
 
+    func synchronizeAfterForeground() async {
+        let current = session
+        await synchronize()
+        guard session === current, canMutate, !Task.isCancelled,
+            synchronizationFailure?.isConnectionFailure == true else { return }
+        do { try await Task.sleep(for: .seconds(2)) } catch { return }
+        guard session === current, synchronizationFailure?.isConnectionFailure == true else { return }
+        await startSynchronization(bypassThrottle: true)?.value
+    }
+
     // Pull-to-refresh waits for the first DB page of the selected list, not the offline copy.
     func refresh(_ list: RssList) async {
         let current = session
@@ -159,15 +172,18 @@ final class RssReaderModel {
         }
     }
 
-    private func startSynchronization(manual: Bool) -> Task<Void, Never>? {
-        guard !fixtureMode, canMutate else { return nil }
+    private func startSynchronization(manual: Bool = false, bypassThrottle: Bool = false) -> Task<Void, Never>? {
+        guard !fixtureMode, canMutate, !Task.isCancelled else { return nil }
         if let loadingTask { return loadingTask }
-        guard manual || lastAttempt == nil || Date().timeIntervalSince(lastAttempt!) >= 300 else { return nil }
+        guard manual || bypassThrottle || lastAttempt.map({ Date().timeIntervalSince($0) >= 300 }) != false else { return nil }
         lastAttempt = .now
         let current = session
         isLoading = true
         firstPages = []
-        if manual { errorMessage = nil }
+        if manual {
+            operationError = nil
+            synchronizationFailure = nil
+        }
         let task = Task { [weak self] in
             guard let self else { return }
             await reload(current)
@@ -209,9 +225,19 @@ final class RssReaderModel {
             while needsReload && !hasPendingWrites && session === current && current.isValid {
                 needsReload = false
                 let version = readVersion
-                do { try await loadAll(current, version: version) }
-                catch is Superseded { needsReload = true }
-                catch { report(error, session: current) }
+                do {
+                    try await loadAll(current, version: version)
+                    try checkRead(current, version)
+                    synchronizationFailure = nil
+                } catch {
+                    guard session === current, current.isValid,
+                        !MobileOperationError.isCancellation(error, taskIsCancelled: Task.isCancelled) else { return }
+                    if readVersion != version || error is Superseded {
+                        needsReload = true
+                    } else if let message = message(error) {
+                        synchronizationFailure = (message, MobileOperationError.isConnectionFailure(error))
+                    }
+                }
             }
         }
         metadataTask = task
@@ -446,7 +472,7 @@ final class RssReaderModel {
             metadataFence?.invalidate()
             if metadataTask != nil || !isComplete { needsReload = true }
             isMutating = true
-            errorMessage = nil
+            operationError = nil
             if mutationTask == nil { mutationTask = Task { await self.drain(current) } }
         }
     }
@@ -516,7 +542,7 @@ final class RssReaderModel {
         changed()
         let task = Task { [weak self] in
             guard let self else { return }
-            do { try await cache.clear(); await RssThumbnailLoader.shared.clear() } catch { errorMessage = message(error) }
+            do { try await cache.clear(); await RssThumbnailLoader.shared.clear() } catch { operationError = message(error) }
             isClearingCache = false
         }
         clearTask = task
@@ -543,7 +569,7 @@ final class RssReaderModel {
     }
     private func report(_ error: Error, session current: RssSession) {
         guard session === current, current.isValid, !(error is CancellationError), !(error is Superseded) else { return }
-        if let message = message(error) { errorMessage = message }
+        if let message = message(error) { operationError = message }
     }
     private func check(_ current: RssSession) throws {
         try Task.checkCancellation()

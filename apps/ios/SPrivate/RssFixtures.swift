@@ -53,7 +53,7 @@
         private var movedArticle: MobileRecord?
         private var revision = 0
         private let delayed: Bool
-        var remainingMetadataFailures = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-error") ? 2 : 0
+        var remainingMetadataFailures = 0
         let controlledPages: Bool
         let controlledMutations = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-controlled-mutations")
         let mutationRequest = MediaFixtureRequest()
@@ -71,6 +71,12 @@
         ) {
             self.delayed = delayed
             self.controlledPages = controlledPages
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-ui-testing-rss-error") {
+                remainingMetadataFailures = 2
+            } else if arguments.contains("-ui-testing-rss-foreground-error") {
+                remainingMetadataFailures = 1
+            }
             if delayed {
                 data.unread += [
                     .init(id: "fixture-second", feedID: "fixture-feed", url: "https://example.com/second", title: "Second unread article"),
