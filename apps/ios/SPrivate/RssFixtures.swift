@@ -111,6 +111,11 @@
         // UI tests arm this after initial sync, then release it after asserting the
         // real reader's intermediate state. No timeout can hide that state.
         func holdRemainingPages() {
+            if ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-new-on-refresh"),
+                !data.unread.contains(where: { $0.id == "fixture-new-on-refresh" }) {
+                data.unread.insert(.init(id: "fixture-new-on-refresh", feedID: "fixture-feed",
+                                         url: "https://example.com/new", title: "New on refresh"), at: 0)
+            }
             revision += 1
             holdsRemainingPages = true
         }

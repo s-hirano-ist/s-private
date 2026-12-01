@@ -158,12 +158,12 @@ struct RssReaderView: View {
                     Button(String(localized: "すべて既読"), role: .destructive) {
                         let captured = readAll
                         readAll = nil
-                        if let captured, captured.identityID == rss.identityID {
+                        if let captured, captured.identityID == rss.identityID, rss.newUnreadEntries.isEmpty {
                             let sessionID = rss.sessionID
                             Task { await rss.markRead(captured.entries, sessionID: sessionID) }
                         }
                     }
-                    .disabled(!rss.canMutate)
+                    .disabled(!rss.canMutate || !rss.newUnreadEntries.isEmpty)
                     .accessibilityIdentifier("rss-confirm-read-all")
                     Button(String(localized: "キャンセル"), role: .cancel) { readAll = nil }
                 }
@@ -313,7 +313,7 @@ struct RssReaderView: View {
                     .appTapTarget()
                 }
                 .accessibilityLabel(rss.pendingKeys.contains(where: { $0.hasPrefix("read-") }) ? String(localized: "すべて既読") + ", " + String(localized: "処理中") : String(localized: "すべて既読"))
-                .disabled(!presentationIsCurrent || !rss.canMutate || !rss.isComplete || entries.isEmpty || rss.pendingKeys.contains(where: { $0.hasPrefix("read-") }))
+                .disabled(!presentationIsCurrent || !rss.canMutate || !rss.isComplete || !rss.newUnreadEntries.isEmpty || entries.isEmpty || rss.pendingKeys.contains(where: { $0.hasPrefix("read-") }))
                 .accessibilityIdentifier("rss-read-all")
             }
         }
@@ -384,7 +384,7 @@ struct RssReaderView: View {
 
     private var unreadSearchControls: some View {
         let selection = subscriptionLabel(
-            rss.snapshot.feeds.first(where: { $0.id == feedID })?.label ?? String(localized: "すべての購読"),
+            rss.displayFeeds.first(where: { $0.id == feedID })?.label ?? String(localized: "すべての購読"),
             count: feedID.isEmpty ? presentation.unreadCount : presentation.unreadCounts[feedID, default: 0]
         )
         let onClear: (() -> Void)? = feedID.isEmpty && unreadQuery.isEmpty ? nil : { clearUnreadFilters() }
@@ -407,7 +407,7 @@ struct RssReaderView: View {
         let allFeeds = String(localized: "すべての購読")
         return Picker(allFeeds, selection: $feedID) {
             Text(subscriptionLabel(allFeeds, count: presentation.unreadCount)).tag("")
-            ForEach(rss.snapshot.feeds) { feed in
+            ForEach(rss.displayFeeds) { feed in
                 Text(subscriptionLabel(feed.label, count: presentation.unreadCounts[feed.id, default: 0])).tag(feed.id)
             }
         }
@@ -498,11 +498,18 @@ struct RssReaderView: View {
 
     private func rebuild(_ key: PresentationKey) async {
         let snapshot = rss.snapshot
+        let newEntries = rss.newUnreadEntries
+        let feeds = rss.displayFeeds
         let accepted = acceptedIDs
         let wasInitialized = initialized && presentationIdentity == key.identity
         let complete = rss.isComplete
         // Capture value inputs on the UI actor, then build the full-list projection off it.
         let work = Task.detached(priority: .userInitiated) {
+            var snapshot = snapshot
+            if !newEntries.isEmpty {
+                snapshot.unread = newEntries + snapshot.unread
+                snapshot.feeds = feeds
+            }
             let ids = wasInitialized ? accepted : Set(snapshot.unread.map(\.id))
             let value = RssPresentation(snapshot: snapshot, list: key.list, feedID: key.feedID,
                                         acceptedIDs: ids, initialized: true,
@@ -516,7 +523,7 @@ struct RssReaderView: View {
         presentation = value
         acceptedIDs = ids
         if complete { initialized = true }
-        if !feedID.isEmpty && !snapshot.feeds.contains(where: { $0.id == feedID }) { feedID = "" }
+        if !feedID.isEmpty && !feeds.contains(where: { $0.id == feedID }) { feedID = "" }
     }
 }
 

@@ -217,6 +217,7 @@ struct RssTests {
         client.failOffset = 50
         await rss.synchronize(manual: true)
         #expect(rss.snapshot == old)
+        #expect(rss.newUnreadEntries.isEmpty)
         let restored = model(client, container: container)
         await restored.restoreCache()
         #expect(restored.snapshot == old)
@@ -703,6 +704,41 @@ extension RssTests {
             #expect(rss.snapshot.saved.count == 121)
             #expect(client.refreshes == 0)
         }
+    }
+
+    @Test("A cached reader can save a new arrival during the remaining download")
+    func saveNewArrivalDuringDownload() async throws {
+        let container = try container()
+        let client = RssTestClient()
+        client.unread = (0..<51).map { entry($0) }
+        let rss = model(client, container: container)
+        await rss.synchronize()
+        let original = rss.snapshot
+        let arrival = entry(99)
+        client.unread.insert(arrival, at: 0)
+        var release: CheckedContinuation<Void, Never>?
+        client.beforePage = {
+            guard client.requests.last?.1 == 50 else { return }
+            client.beforePage = nil
+            await withCheckedContinuation { release = $0 }
+        }
+
+        await rss.refresh(.unread)
+        try await waitFor { release != nil }
+        #expect(rss.newUnreadEntries == [arrival])
+        #expect(rss.snapshot == original)
+        let restored = model(client, container: container)
+        await restored.restoreCache()
+        #expect(restored.snapshot == original)
+
+        let saving = Task { await rss.toggleSaved(arrival) }
+        try await waitFor { rss.newUnreadEntries.first?.savedID == "saved-unread-99" }
+        release?.resume()
+        await saving.value
+        await rss.synchronize()
+        #expect(rss.newUnreadEntries.isEmpty)
+        #expect(rss.snapshot.unread.filter { $0.id == arrival.id }.map(\.savedID) == ["saved-unread-99"])
+        #expect(client.saveCalls == 1)
     }
 
     @Test("A failed first page releases refresh waiters and keeps the complete cached generation")
