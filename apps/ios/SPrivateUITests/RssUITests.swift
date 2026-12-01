@@ -23,6 +23,7 @@ final class RssUITests: XCTestCase {
             // intentionally hidden until the reader accepts the new arrivals.
             let showNew = app.buttons["rss-show-new"]
             XCTAssertTrue(showNew.waitForExistence(timeout: 10))
+            XCTAssertTrue(app.buttons["rss-read-all"].wait(for: \.isEnabled, toEqual: true, timeout: 10))
             showNew.tap()
             XCTAssertTrue(app.buttons["rss-entry-fixture-third"].waitForExistence(timeout: 5))
         }
@@ -584,6 +585,30 @@ final class RssUITests: XCTestCase {
         XCTAssertTrue(app.buttons["rss-entry-fixture-unread"].waitForExistence(timeout: 5))
         releaseRemainingPages(app)
         attach(app, name: "rss-db-refresh-background-copy")
+    }
+
+    @MainActor
+    func testPullToRefreshShowsNewArticlesWhileRemainingPagesSync() {
+        let app = launch(delayed: true, controlledPages: true, extraArguments: ["-ui-testing-rss-new-on-refresh"])
+        holdRemainingPages(app)
+        pullToRefresh(app)
+        waitForHeldPage(app)
+
+        let showNew = app.buttons["rss-show-new"]
+        let newArticle = app.buttons["rss-entry-fixture-new-on-refresh"]
+        let readAll = app.buttons["rss-read-all"]
+        XCTAssertTrue(showNew.waitForExistence(timeout: 5))
+        XCTAssertFalse(newArticle.exists)
+        XCTAssertFalse(readAll.isEnabled)
+        showNew.tap()
+        XCTAssertTrue(newArticle.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["rss-save-fixture-new-on-refresh"].isEnabled)
+        XCTAssertFalse(readAll.isEnabled)
+
+        releaseRemainingPages(app)
+        XCTAssertTrue(readAll.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "rss-entry-fixture-new-on-refresh").count, 1)
+        XCTAssertFalse(showNew.exists)
     }
 
     @MainActor

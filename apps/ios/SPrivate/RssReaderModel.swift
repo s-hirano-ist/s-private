@@ -7,6 +7,9 @@ import SPrivateAPI
 @Observable
 final class RssReaderModel {
     private(set) var snapshot = RssSnapshot()
+    private(set) var newUnreadEntries: [RssEntry] = []
+    private var previewFeeds: [RssFeed]?
+    var displayFeeds: [RssFeed] { previewFeeds ?? snapshot.feeds }
     private(set) var isLoading = false
     private(set) var isMutating = false
     private(set) var isComplete = false
@@ -123,6 +126,7 @@ final class RssReaderModel {
     func restoreCache() async { await restorationTask?.value }
 
     func totalCount(for list: RssList) -> Int? {
+        if list == .unread && !newUnreadEntries.isEmpty { return firstPageCounts[.unread] }
         if isComplete {
             return list == .unread ? snapshot.unread.count : snapshot.saved.count
         }
@@ -234,8 +238,11 @@ final class RssReaderModel {
                         !MobileOperationError.isCancellation(error, taskIsCancelled: Task.isCancelled) else { return }
                     if readVersion != version || error is Superseded {
                         needsReload = true
-                    } else if let message = message(error) {
-                        synchronizationFailure = (message, MobileOperationError.isConnectionFailure(error))
+                    } else {
+                        discardUnreadPreview()
+                        if let message = message(error) {
+                            synchronizationFailure = (message, MobileOperationError.isConnectionFailure(error))
+                        }
                     }
                 }
             }
@@ -251,6 +258,7 @@ final class RssReaderModel {
             let status = try await client.rssFeedStatus()
             try checkRead(current, version)
             if status.snapshotRevision == cachedRevision {
+                discardUnreadPreview()
                 // Timestamps and fetch errors can change independently of the article lists.
                 if snapshot.feeds != status.feeds { snapshot.feeds = status.feeds }
                 receivedFirstPage(.unread)
@@ -264,12 +272,20 @@ final class RssReaderModel {
                 try checkRead(current, version)
                 try validateFirstPage(firstUnread)
                 firstPageCounts[.unread] = firstUnread.count
-                receivedFirstPage(.unread)
-                if !isComplete {
+                if isComplete {
+                    let additions = firstUnread.entries.filter { !unreadIDs.contains($0.id) }
+                    let feeds = additions.isEmpty ? nil : firstUnread.feeds
+                    if additions != newUnreadEntries || previewFeeds != feeds {
+                        newUnreadEntries = additions
+                        previewFeeds = feeds
+                        dataRevision += 1
+                    }
+                } else {
                     snapshot.feeds = firstUnread.feeds
                     snapshot.unread = firstUnread.entries
                     changed()
                 }
+                receivedFirstPage(.unread)
                 let firstSaved = try await client.rssPage(.saved, offset: 0, snapshotRevision: nil)
                 try checkRead(current, version)
                 try validateFirstPage(firstSaved)
@@ -285,6 +301,8 @@ final class RssReaderModel {
                 try await cache.save(complete, scope: scope, session: fence)
                 try checkRead(current, version)
                 snapshot = complete
+                newUnreadEntries = []
+                previewFeeds = nil
                 isComplete = true
                 cacheDirty = false
                 changed()
@@ -328,7 +346,8 @@ final class RssReaderModel {
 
     func markRead(_ entries: [RssEntry], sessionID expected: UUID? = nil) async {
         guard expected == nil || expected == sessionID, canMutate else { return }
-        let ids = Set(entries.filter { $0.feedID != nil && (!isComplete || unreadIDs.contains($0.id)) }.map(\.id))
+        let previewIDs = Set(newUnreadEntries.map(\.id))
+        let ids = Set(entries.filter { $0.feedID != nil && (!isComplete || unreadIDs.contains($0.id) || previewIDs.contains($0.id)) }.map(\.id))
         guard !ids.isEmpty else { return }
         _ = await enqueue(key: "read-\(UUID())", reads: ids, steps: [])
     }
@@ -341,6 +360,7 @@ final class RssReaderModel {
                 try self.check(current)
                 let removed = Set(batch)
                 self.snapshot.unread.removeAll { removed.contains($0.id) }
+                self.newUnreadEntries.removeAll { removed.contains($0.id) }
                 self.cacheDirty = true
                 self.changed()
             }
@@ -355,9 +375,7 @@ final class RssReaderModel {
                 ?? self.snapshot.unread.first { $0.url == entry.url }?.savedID ?? entry.savedID
             if shouldSave {
                 if let savedID {
-                    for index in self.snapshot.unread.indices where self.snapshot.unread[index].url == entry.url {
-                        self.snapshot.unread[index].savedID = savedID
-                    }
+                    self.updateUnreadStar(url: entry.url, savedID: savedID)
                     self.cacheDirty = true
                     self.changed()
                     return
@@ -369,15 +387,22 @@ final class RssReaderModel {
                     $0.receivedAt < saved.receivedAt || ($0.receivedAt == saved.receivedAt && $0.id < saved.id)
                 } ?? self.snapshot.saved.count
                 self.snapshot.saved.insert(saved, at: insertion)
-                for index in self.snapshot.unread.indices where self.snapshot.unread[index].url == saved.url {
-                    self.snapshot.unread[index].savedID = saved.id
-                }
+                self.updateUnreadStar(url: saved.url, savedID: saved.id)
             } else if let savedID {
                 try await self.removeSaved(id: savedID, current: current)
             }
             self.cacheDirty = true
             self.changed()
         }])
+    }
+
+    private func updateUnreadStar(url: String, savedID: String) {
+        for index in snapshot.unread.indices where snapshot.unread[index].url == url {
+            snapshot.unread[index].savedID = savedID
+        }
+        for index in newUnreadEntries.indices where newUnreadEntries[index].url == url {
+            newUnreadEntries[index].savedID = savedID
+        }
     }
 
     func removeMovedFavorite(_ entry: RssEntry, identity: UUID, whileValid: @escaping @MainActor () -> Bool) async -> Bool {
@@ -396,6 +421,9 @@ final class RssReaderModel {
         snapshot.saved.removeAll { $0.id == id }
         for index in snapshot.unread.indices where snapshot.unread[index].savedID == id {
             snapshot.unread[index].savedID = nil
+        }
+        for index in newUnreadEntries.indices where newUnreadEntries[index].savedID == id {
+            newUnreadEntries[index].savedID = nil
         }
     }
 
@@ -416,6 +444,8 @@ final class RssReaderModel {
             try self.check(current)
             self.snapshot.feeds.removeAll { $0.id == feed.id }
             self.snapshot.unread.removeAll { $0.feedID == feed.id }
+            self.previewFeeds?.removeAll { $0.id == feed.id }
+            self.newUnreadEntries.removeAll { $0.feedID == feed.id }
             self.cacheDirty = true
             self.changed()
         }])
@@ -563,6 +593,12 @@ final class RssReaderModel {
         unreadIDs = Set(snapshot.unread.map(\.id))
         dataRevision += 1
     }
+    private func discardUnreadPreview() {
+        guard previewFeeds != nil else { return }
+        newUnreadEntries = []
+        previewFeeds = nil
+        dataRevision += 1
+    }
     private func message(_ error: Error) -> String? {
         if let error = error as? RssError { return error.localizedDescription }
         return MobileOperationError.message(error)
@@ -580,6 +616,7 @@ final class RssReaderModel {
         guard readVersion == version else { throw Superseded.read }
     }
     private func invalidateSession() {
+        discardUnreadPreview()
         session.invalidate()
         metadataFence?.invalidate()
         metadataFence = nil
