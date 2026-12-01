@@ -430,6 +430,26 @@ final class RssUITests: XCTestCase {
     }
 
     @MainActor
+    func testForegroundRecoveryDismissesConnectionErrorWithoutManualRetry() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing-authenticated", "-ui-testing-list-fixtures", "-ui-testing-rss-fixtures",
+                               "-ui-testing-rss-delayed", "-ui-testing-rss-foreground-error"]
+        app.launch()
+
+        let status = app.staticTexts["rss-error"].firstMatch
+        let cachedArticle = app.buttons["rss-entry-fixture-unread"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(cachedArticle.exists)
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        app.activate()
+
+        XCTAssertTrue(status.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(cachedArticle.exists)
+    }
+
+    @MainActor
     func testOfflineCacheIsReadableWithMutationsDisabled() throws {
         let app = launch(offline: true)
         XCTAssertTrue(app.descendants(matching: .any)["rss-offline"].waitForExistence(timeout: 5))

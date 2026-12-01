@@ -8,6 +8,12 @@ enum MobileOperationError {
             || (nsError.domain == NSCocoaErrorDomain && nsError.code == NSUserCancelledError)
     }
 
+    static func isConnectionFailure(_ error: Error) -> Bool {
+        guard let urlError = error as? URLError else { return false }
+        return [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotConnectToHost, .cannotFindHost]
+            .contains(urlError.code)
+    }
+
     static func message(_ error: Error, taskIsCancelled: Bool = false) -> String? {
         if isCancellation(error, taskIsCancelled: taskIsCancelled) { return nil }
         if let clientError = error as? MobileClientError {
@@ -24,8 +30,7 @@ enum MobileOperationError {
                 return clientError.localizedDescription
             }
         }
-        if let urlError = error as? URLError,
-           [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotConnectToHost, .cannotFindHost].contains(urlError.code) {
+        if isConnectionFailure(error) {
             return String(localized: "通信環境を確認して再試行してください")
         }
         return String(localized: "操作を完了できませんでした。再試行してください")

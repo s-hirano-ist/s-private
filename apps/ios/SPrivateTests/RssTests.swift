@@ -22,6 +22,7 @@ private final class RssTestClient: RssClient {
     var pageDelay: Duration?
     var requests: [(RssList, Int)] = []
     var feedStatusRequests = 0
+    var feedStatusError: URLError?
     var reads: [[String]] = []
     var refreshes = 0
     var activeRefreshes = 0
@@ -46,6 +47,7 @@ private final class RssTestClient: RssClient {
     var failImportAt: Int?
     func rssFeedStatus() async throws -> (feeds: [RssFeed], snapshotRevision: Int) {
         feedStatusRequests += 1
+        if let feedStatusError { throw feedStatusError }
         return (feeds, revision)
     }
     func rssPage(_ list: RssList, offset: Int, snapshotRevision: Int?) async throws -> RssPage {
@@ -221,6 +223,26 @@ struct RssTests {
         #expect(rss.errorMessage != nil)
     }
 
+    @Test("Foreground RSS retries a connection failure once and clears it on success", arguments: [true, false])
+    func foregroundConnectionRecovery(connectionRecovers: Bool) async throws {
+        let client = RssTestClient()
+        client.unread = [entry(0)]
+        let rss = model(client, container: try container())
+        await rss.synchronize()
+        let cached = rss.snapshot
+        client.feedStatusError = URLError(.timedOut)
+        await rss.synchronize(manual: true)
+        #expect(rss.errorMessage != nil)
+        #expect(client.feedStatusRequests == 1)
+        if connectionRecovers { client.feedStatusError = nil }
+
+        await rss.synchronizeAfterForeground()
+
+        #expect(client.feedStatusRequests == 2)
+        #expect(rss.snapshot == cached)
+        #expect((rss.errorMessage == nil) == connectionRecovers)
+    }
+
     @Test("Initial RSS pages expose total counts before downloading the remaining entries")
     func initialCounts() async throws {
         let client = RssTestClient()
@@ -319,7 +341,11 @@ struct RssTests {
         await rss.markRead(rss.snapshot.unread)
         #expect(client.reads.count == 1)
         #expect(rss.snapshot.unread.count == 1)
-        #expect(rss.errorMessage != nil)
+        let error = try #require(rss.errorMessage)
+        await rss.synchronizeAfterForeground()
+        #expect(client.feedStatusRequests == 1)
+        #expect(client.reads.count == 1)
+        #expect(rss.errorMessage == error)
     }
 
     @Test("Save/unsave and unsubscribe preserve the independent saved list")
