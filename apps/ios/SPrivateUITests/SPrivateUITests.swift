@@ -351,6 +351,19 @@ final class SPrivateUITests: XCTestCase {
             app.buttons[name].tap()
         }
 
+        let confirmation = app.buttons["article-delete-confirm"].firstMatch
+        func revealDeleteConfirmation(for row: XCUIElement) {
+            let delete = app.buttons["削除"]
+            XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 15))
+            row.swipeLeft()
+            if !delete.wait(for: \.isHittable, toEqual: true, timeout: 5) {
+                row.swipeLeft()
+            }
+            XCTAssertTrue(delete.wait(for: \.isHittable, toEqual: true, timeout: 15))
+            delete.tap()
+            XCTAssertTrue(confirmation.waitForExistence(timeout: 15))
+        }
+
         chooseCategory("Archive")
         XCTAssertTrue(shortRow.waitForNonExistence(timeout: 5))
         XCTAssertTrue(longRow.exists)
@@ -383,9 +396,8 @@ final class SPrivateUITests: XCTestCase {
         XCTAssertTrue(search.waitForNonExistence(timeout: 5))
         XCTAssertFalse(shortRow.exists)
 
-        longRow.swipeLeft()
-        app.buttons["削除"].tap()
-        app.buttons["article-delete-confirm"].firstMatch.tap()
+        revealDeleteConfirmation(for: longRow)
+        confirmation.tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
         app.alerts.buttons["OK"].tap()
         XCTAssertTrue(longRow.exists)
@@ -395,9 +407,7 @@ final class SPrivateUITests: XCTestCase {
         toggle.tap()
         XCTAssertTrue(search.waitForNonExistence(timeout: 5))
         XCTAssertTrue(shortRow.waitForExistence(timeout: 5))
-        shortRow.swipeLeft()
-        app.buttons["削除"].tap()
-        XCTAssertTrue(app.buttons["article-delete-confirm"].firstMatch.waitForExistence(timeout: 5))
+        revealDeleteConfirmation(for: shortRow)
         if app.buttons["キャンセル"].exists {
             app.buttons["キャンセル"].tap()
         } else {
@@ -405,10 +415,10 @@ final class SPrivateUITests: XCTestCase {
             XCTAssertTrue(dismissRegion.waitForExistence(timeout: 5))
             dismissRegion.tap()
         }
+        XCTAssertTrue(confirmation.waitForNonExistence(timeout: 15))
         XCTAssertTrue(shortRow.exists)
-        shortRow.swipeLeft()
-        app.buttons["削除"].tap()
-        app.buttons["article-delete-confirm"].firstMatch.tap()
+        revealDeleteConfirmation(for: shortRow)
+        confirmation.tap()
         XCTAssertTrue(shortRow.waitForNonExistence(timeout: 5))
         XCTAssertEqual(status.label, "未公開 (1)")
     }

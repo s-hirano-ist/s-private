@@ -120,10 +120,9 @@ final class RecordPagingUITests: XCTestCase {
     }
 
     @MainActor
-    func testArticleListAndImageGridLoadPastThirtyWhenScrolled() {
+    func testArticleListLoadsPastThirtyAndKeepsSearchWhenScrolled() {
         let app = launch()
-        let tabs = app.tabBars.buttons
-        tabs.element(boundBy: 1).tap()
+        app.tabBars.buttons["記事"].tap()
         let articles = app.collectionViews["domain-list-articles"].firstMatch
         let toggle = app.buttons["search-button"]
         let search = app.textFields["article-search-field"]
@@ -136,15 +135,21 @@ final class RecordPagingUITests: XCTestCase {
         XCTAssertTrue(search.waitForNonExistence(timeout: 5))
 
         for _ in 0..<12 {
-            if tabs["画像"].exists && toggle.isHittable { break }
+            if toggle.isHittable { break }
             articles.swipeDown()
         }
+        XCTAssertTrue(toggle.isHittable)
         toggle.tap()
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         XCTAssertEqual(search.value as? String, "Paging articles")
         toggle.tap()
         XCTAssertTrue(search.waitForNonExistence(timeout: 5))
-        tabs["画像"].tap()
+    }
+
+    @MainActor
+    func testImageGridLoadsPastThirtyWhenScrolled() {
+        let app = launch()
+        app.tabBars.buttons["画像"].tap()
         let images = app.scrollViews["domain-grid-images"]
         assertScrollReachesLastRecord(app, in: images, prefix: "media-cell-")
     }
