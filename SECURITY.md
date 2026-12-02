@@ -231,6 +231,12 @@ pnpm i --frozen-lockfile
 2. **Before release**: Run `pnpm security` manually
 3. **After security announcements**: Run `pnpm security:fix` and `pnpm security:report`
 
+### アプリケーション全体のセキュリティ診断
+
+Codexで `$review-application-security` を指定すると、現在のソース・設定・防御テストからアプリケーション全体を診断する。入口と信頼境界は毎回棚卸しする。
+
+確認した脆弱性は診断中に修正・検証し、検査範囲、修正の判断理由、検証結果、未確認範囲を記録した `docs/adr/` のADRと同じPRにまとめる。公開前の取り扱いは[脆弱性の報告手順](#reporting-a-vulnerability)に従う。
+
 ## Content Security Policy
 
 The application uses a deterministic Content Security Policy generated from
