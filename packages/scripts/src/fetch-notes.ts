@@ -6,9 +6,9 @@ import {
 	type UserId,
 } from "@s-hirano-ist/s-core/shared-kernel/entities/common-entity";
 import { createPrismaClient } from "@s-hirano-ist/s-database";
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { writeFile } from "node:fs/promises";
 import { runCli, cliNotifications } from "./lib/cli-observability.js";
+import { prepareExportPath } from "./lib/export-path.js";
 
 type Note = {
 	id: string;
@@ -20,9 +20,11 @@ const OUTPUT_DIR = "markdown/note/";
 
 async function exportData(data: Note[]) {
 	for (const item of data) {
-		const filePath = `${OUTPUT_DIR}${item.title}.md`;
-		await mkdir(dirname(filePath), { recursive: true });
-		await writeFile(filePath, `# ${item.title}\n\n${item.markdown}\n`);
+		const { file } = await prepareExportPath(
+			process.cwd(),
+			`${OUTPUT_DIR}${item.title}.md`,
+		);
+		await writeFile(file, `# ${item.title}\n\n${item.markdown}\n`);
 	}
 }
 

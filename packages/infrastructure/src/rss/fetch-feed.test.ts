@@ -1,5 +1,6 @@
 import type { FeedLease } from "@s-hirano-ist/s-application/rss/ports";
 import { fetchFeed } from "@s-hirano-ist/s-infrastructure/rss/fetch-feed";
+import { createHash } from "node:crypto";
 import { PassThrough, Readable } from "node:stream";
 import { beforeEach, expect, test, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ lookup: vi.fn(), request: vi.fn() }));
@@ -16,6 +17,9 @@ const lease: FeedLease = {
 	token: "lease",
 	etag: '"one"',
 	lastModified: "yesterday",
+	validatorUrlHash: createHash("sha256")
+		.update("https://example.com/feed")
+		.digest("hex"),
 };
 const xml =
 	"<rss><channel><title>News</title><item><link>/one</link></item></channel></rss>";
@@ -73,6 +77,39 @@ test("304 preserves validators and needs no XML body", async () => {
 		etag: lease.etag,
 		lastModified: lease.lastModified,
 	});
+});
+test("sends stored validators only to the URL that supplied them", async () => {
+	const destination = "https://publisher.example/feed";
+	respond(302, { location: destination }, "");
+	respond(200, { etag: '"publisher"' });
+	const result = await fetchFeed({ ...lease, validatorUrlHash: null });
+	for (const [, options] of mocks.request.mock.calls) {
+		expect(options.headers).not.toHaveProperty("if-none-match");
+		expect(options.headers).not.toHaveProperty("if-modified-since");
+	}
+	expect(result.validatorUrlHash).toBe(
+		createHash("sha256").update(destination).digest("hex"),
+	);
+
+	mocks.request.mockClear();
+	respond(302, { location: destination }, "");
+	respond(304, {}, "");
+	expect(await fetchFeed({ ...lease, ...result })).toMatchObject({
+		notModified: true,
+	});
+	expect(mocks.request.mock.calls[0][1].headers).not.toHaveProperty(
+		"if-none-match",
+	);
+	expect(mocks.request.mock.calls[1][1].headers).toHaveProperty(
+		"if-none-match",
+		'"publisher"',
+	);
+});
+test("requires a conditional request before honoring a 304 response", async () => {
+	respond(304, {}, "");
+	await expect(fetchFeed({ ...lease, validatorUrlHash: null })).rejects.toThrow(
+		"http_status",
+	);
 });
 test("revalidates redirect DNS and rejects a rebound private target", async () => {
 	respond(302, { location: "https://private.example/feed" }, "");

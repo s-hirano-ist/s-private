@@ -37,6 +37,7 @@ const result: FeedResult = {
 	notModified: false,
 	etag: "v1",
 	lastModified: null,
+	validatorUrlHash: "a".repeat(64),
 	entries: [
 		{
 			identity: "stable-guid",
@@ -241,10 +242,12 @@ describe.skipIf(!connectionString)("RSS CockroachDB integration", () => {
 		expect((await rss.page(owner, 0)).unreadCount).toBe(0);
 		await asOwner(() => rss.fail(owner, current));
 		expect((await rss.page(owner, 0)).feeds[0].error).toBe("FETCH_FAILED");
-		expect(
-			(await client.rssFeed.findUniqueOrThrow({ where: { id: stale.id } }))
-				.etag,
-		).toBe("v1");
+		const retry = await ownedLease();
+		expect(retry).toMatchObject({
+			etag: "v1",
+			validatorUrlHash: result.validatorUrlHash,
+		});
+		await asOwner(() => rss.fail(owner, retry));
 	});
 	test("unsubscription cascades receipts and unread while saved links survive; saves deduplicate", async () => {
 		const lease = await ownedLease();

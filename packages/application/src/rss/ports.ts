@@ -11,6 +11,7 @@ export type FeedLease = Feed & {
 	etag: string | null;
 	lastModified: string | null;
 	token: string;
+	validatorUrlHash: string | null;
 };
 export type FeedResult = {
 	entries: ParsedEntry[];
@@ -19,6 +20,7 @@ export type FeedResult = {
 	notModified: boolean;
 	repairMetadata?: boolean;
 	title: string;
+	validatorUrlHash: string | null;
 };
 export type RssRepository = {
 	claim(owner: string, id: string, force: boolean): Promise<FeedLease | null>;

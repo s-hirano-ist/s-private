@@ -7,10 +7,9 @@ import {
 } from "@s-hirano-ist/s-core/shared-kernel/entities/common-entity";
 import { createPrismaClient } from "@s-hirano-ist/s-database";
 import { createObjectStorageClient } from "@s-hirano-ist/s-storage";
-import { mkdir } from "node:fs/promises";
-import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { runCli, cliNotifications } from "./lib/cli-observability.js";
+import { prepareExportPath } from "./lib/export-path.js";
 
 async function withRetry<T>(fn: () => Promise<T>, retries = 3): Promise<T> {
 	for (let attempt = 0; attempt < retries; attempt++) {
@@ -52,19 +51,17 @@ async function main() {
 		});
 		console.log(`📊 取得した画像データ数: ${images.length}。`);
 
-		const outputDir = path.join(process.cwd(), "image/dump");
-		await mkdir(outputDir, { recursive: true });
-
 		for (const image of images) {
 			const { path: imagePath } = image as { path: string };
-			const filePath = path.join(outputDir, imagePath);
-
-			await mkdir(path.dirname(filePath), { recursive: true });
+			const { file } = await prepareExportPath(
+				process.cwd(),
+				`image/dump/${imagePath}`,
+			);
 			await withRetry(() =>
 				storageClient.downloadObject(
 					env.S3_BUCKET_NAME ?? "",
 					`images/original/${imagePath}`,
-					filePath,
+					file,
 				),
 			);
 		}

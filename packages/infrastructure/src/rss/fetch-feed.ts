@@ -8,6 +8,7 @@ import { RssFetchError } from "@s-hirano-ist/s-application/rss/failure";
 import { decodeFeedXml } from "@s-hirano-ist/s-infrastructure/rss/decode";
 import { parseFeed, httpUrl } from "@s-hirano-ist/s-infrastructure/rss/parser";
 import ipaddr from "ipaddr.js";
+import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -19,6 +20,15 @@ export function isPublicAddress(address: string): boolean {
 	}
 }
 const MAX_BYTES = 2 * 1024 * 1024;
+
+function conditionalHeaders(lease: FeedLease, urlHash: string) {
+	if (lease.validatorUrlHash !== urlHash) return {};
+	return {
+		...(lease.etag ? { "if-none-match": lease.etag } : {}),
+		...(lease.lastModified ? { "if-modified-since": lease.lastModified } : {}),
+	};
+}
+
 async function resolveAddresses(
 	hostname: string,
 	signal: AbortSignal,
@@ -98,7 +108,11 @@ async function fetchValidatedFeed(
 		const address = addresses[0];
 		diagnostic.stage = "http";
 		diagnostic.reason = "network_error";
-		const response = await openResponse(url, lease, address, signal);
+		const validatorUrlHash = createHash("sha256")
+			.update(url.href)
+			.digest("hex");
+		const validators = conditionalHeaders(lease, validatorUrlHash);
+		const response = await openResponse(url, validators, address, signal);
 		const status = response.statusCode ?? 500;
 		diagnostic.httpStatus = status;
 		if ([301, 302, 303, 307, 308].includes(status)) {
@@ -112,7 +126,7 @@ async function fetchValidatedFeed(
 			currentUrl = new URL(httpUrl(response.headers.location, url.href));
 			continue;
 		}
-		if (status === 304) {
+		if (status === 304 && Object.keys(validators).length > 0) {
 			response.destroy();
 			return {
 				notModified: true,
@@ -120,6 +134,7 @@ async function fetchValidatedFeed(
 				title: "",
 				etag: lease.etag,
 				lastModified: lease.lastModified,
+				validatorUrlHash,
 			};
 		}
 		if (
@@ -132,7 +147,7 @@ async function fetchValidatedFeed(
 				status === 200 ? "unsupported_encoding" : "http_status";
 			throw new Error("Feed request failed");
 		}
-		return readResponse(response, url, diagnostic);
+		return readResponse(response, url, validatorUrlHash, diagnostic);
 	}
 	diagnostic.stage = "http";
 	diagnostic.reason = "redirect_limit";
@@ -143,6 +158,7 @@ async function fetchValidatedFeed(
 async function readResponse(
 	response: import("node:http").IncomingMessage,
 	url: URL,
+	validatorUrlHash: string,
 	diagnostic: RssFetchFailure,
 ): Promise<FeedResult> {
 	diagnostic.stage = "body";
@@ -179,12 +195,13 @@ async function readResponse(
 		notModified: false,
 		etag: header("etag", 1024),
 		lastModified: header("last-modified", 128),
+		validatorUrlHash,
 	};
 }
 
 function openResponse(
 	url: URL,
-	lease: FeedLease,
+	validators: Record<string, string>,
 	address: LookupAddress,
 	signal: AbortSignal,
 ) {
@@ -198,10 +215,7 @@ function openResponse(
 					accept:
 						"application/rss+xml, application/rdf+xml, application/atom+xml, application/xml, text/xml",
 					"accept-encoding": "identity",
-					...(lease.etag ? { "if-none-match": lease.etag } : {}),
-					...(lease.lastModified
-						? { "if-modified-since": lease.lastModified }
-						: {}),
+					...validators,
 				},
 				lookup: (_host, options, callback) => {
 					if (options.all) callback(null, [address]);

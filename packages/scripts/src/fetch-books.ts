@@ -8,10 +8,11 @@ import {
 import { createPrismaClient } from "@s-hirano-ist/s-database";
 import { createObjectStorageClient } from "@s-hirano-ist/s-storage";
 import { dump } from "js-yaml";
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { runCli, cliNotifications } from "./lib/cli-observability.js";
+import { prepareExportPath } from "./lib/export-path.js";
 
 type Book = {
 	googleAuthors: string[];
@@ -55,18 +56,14 @@ async function exportData(data: Book[]) {
 	let skippedCount = 0;
 	let exportedCount = 0;
 
-	await mkdir(OUTPUT_DIR, { recursive: true });
-
 	for (const item of data) {
-		const filePath = `${OUTPUT_DIR}${item.isbn}.md`;
-
-		// ファイルが既に存在する場合はスキップ
-		try {
-			await access(filePath);
+		const { file, exists } = await prepareExportPath(
+			process.cwd(),
+			`${OUTPUT_DIR}${item.isbn}.md`,
+		);
+		if (exists) {
 			skippedCount++;
 			continue;
-		} catch {
-			// ファイルが存在しない場合は書き出し
 		}
 
 		const frontmatter = dumpFrontmatter({
@@ -81,7 +78,9 @@ async function exportData(data: Book[]) {
 			googleImgSrc: item.googleImgSrc,
 			googleHref: item.googleHref,
 		});
-		await writeFile(filePath, `---\n${frontmatter}---\n\n# ${item.title}\n`);
+		await writeFile(file, `---\n${frontmatter}---\n\n# ${item.title}\n`, {
+			flag: "wx",
+		});
 		exportedCount++;
 	}
 
@@ -111,9 +110,6 @@ async function main() {
 	const UNEXPORTED: Status = makeUnexportedStatus();
 
 	async function downloadBookImages(books: Book[]) {
-		const outputDir = path.join(process.cwd(), "image/book");
-		await mkdir(outputDir, { recursive: true });
-
 		const booksWithImages = books.filter((book) => book.imagePath !== null);
 		console.log(
 			`📷 ${booksWithImages.length} 件の書籍画像をダウンロードします。`,
@@ -127,23 +123,20 @@ async function main() {
 			if (!imagePath) continue;
 
 			const ext = path.extname(imagePath);
-			const fileName = `${isbn}${ext}`;
-			const filePath = path.join(outputDir, fileName);
-
-			// ファイルが既に存在する場合はスキップ
-			try {
-				await access(filePath);
+			const { file, exists } = await prepareExportPath(
+				process.cwd(),
+				`image/book/${isbn}${ext}`,
+			);
+			if (exists) {
 				skippedCount++;
 				continue;
-			} catch {
-				// ファイルが存在しない場合はダウンロード
 			}
 
 			await withRetry(() =>
 				storageClient.downloadObject(
 					env.S3_BUCKET_NAME ?? "",
 					`books/original/${imagePath}`,
-					filePath,
+					file,
 				),
 			);
 			downloadedCount++;
