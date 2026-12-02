@@ -8,6 +8,8 @@ import { expect, test, vi } from "vitest";
 function fixture() {
 	const repository = {
 		due: vi.fn(),
+		bootstrap: vi.fn(),
+		changes: vi.fn(),
 		page: vi.fn().mockResolvedValue({
 			snapshotRevision: 0,
 			newerCount: 0,
@@ -74,6 +76,46 @@ test("RSS pages use the authenticated owner and never cache private metadata", a
 		undefined,
 		"all",
 		undefined,
+	);
+});
+test("RSS sync validates cursors and scopes changes to the authenticated owner", async () => {
+	const { app, repository } = fixture();
+	const headers = { authorization: "Bearer valid" };
+	repository.bootstrap.mockResolvedValue({
+		count: 0,
+		nextCursor: null,
+		unread: [],
+		saved: [],
+	});
+	repository.changes.mockResolvedValue({
+		throughRevision: 7,
+		nextCursor: null,
+		reset: false,
+		feeds: [],
+		changes: [],
+	});
+	const request = (path: string) =>
+		app.request(`https://web.example/api/v1/rss/${path}`, { headers });
+	expect((await request("bootstrap?view=unread&cursor=bad")).status).toBe(422);
+	expect((await request("changes?afterRevision=3&cursor=5:1")).status).toBe(
+		422,
+	);
+	expect((await request("bootstrap?view=unread")).status).toBe(200);
+	expect(repository.bootstrap).toHaveBeenCalledExactlyOnceWith(
+		"owner",
+		"unread",
+		undefined,
+	);
+	const response = await request(
+		"changes?afterRevision=3&throughRevision=7&cursor=5:1",
+	);
+	expect(response.status).toBe(200);
+	expect(response.headers.get("cache-control")).toBe("private, no-store");
+	expect(repository.changes).toHaveBeenCalledExactlyOnceWith(
+		"owner",
+		3,
+		7,
+		"5:1",
 	);
 });
 test("mark-all requires an explicit snapshot boundary and refresh batches are bounded", async () => {

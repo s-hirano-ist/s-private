@@ -466,7 +466,7 @@ final class RssUITests: XCTestCase {
     @MainActor
     func testUnreadInfiniteScrollWorksOfflineThroughTheLastBatch() {
         let app = launch(offline: true, infiniteScroll: true)
-        XCTAssertEqual(app.buttons["rss-status-filter"].label, "未読 (33)")
+        XCTAssertEqual(app.buttons["rss-status-filter"].label, "未読 (55)")
         let reader = app.collectionViews["rss-reader"].firstMatch
         let settings = app.buttons["settings-link"]
         let tabs = app.tabBars.buttons
@@ -487,6 +487,22 @@ final class RssUITests: XCTestCase {
     }
 
     @MainActor
+    func testUnreadScrollContinuesWhenBootstrapPassesFifty() {
+        let app = launch(controlledPages: true, infiniteScroll: true, extraArguments: ["-ui-testing-rss-bootstrap"])
+        waitForHeldPage(app)
+        XCTAssertEqual(app.buttons["rss-status-filter"].label, "未読 (55)")
+        XCTAssertTrue(app.buttons["rss-entry-fixture-unread"].exists)
+        XCTAssertFalse(app.buttons["rss-show-new"].exists)
+        let reader = app.collectionViews["rss-reader"].firstMatch
+        assertReachesRows(reader, entryPrefix: "fixture-large-unread-", suffixes: ["25", "49"])
+        XCTAssertFalse(reader.buttons["rss-entry-fixture-large-unread-50"].exists)
+        releaseRemainingPages(app)
+        assertReachesRows(reader, entryPrefix: "fixture-large-unread-", suffixes: ["50", "54"])
+        XCTAssertFalse(app.buttons["rss-show-new"].exists)
+        attach(app, name: "rss-bootstrap-beyond-first-page")
+    }
+
+    @MainActor
     func testSavedInfiniteScrollWorksOfflineThroughTheLastBatch() {
         let app = launch(offline: true, infiniteScroll: true)
         app.buttons["rss-status-filter"].tap()
@@ -500,23 +516,22 @@ final class RssUITests: XCTestCase {
         XCTAssertFalse(app.buttons["次へ"].exists)
         let reader = app.collectionViews["rss-reader"].firstMatch
         XCTAssertTrue(reader.waitForExistence(timeout: 5))
-        // Query the native collection directly while SwiftUI appends batches,
-        // avoiding a search through every element type in the application.
-        // Check each boundary before scrolling into the newly appended rows.
-        for suffix in ["13", "27", "32"] {
+        assertReachesRows(reader, entryPrefix: entryPrefix, suffixes: ["25", "49", "50", "54"])
+        reader.swipeUp()
+        XCTAssertTrue(reader.buttons["rss-entry-\(entryPrefix)54"].firstMatch.exists)
+    }
+
+    @MainActor
+    private func assertReachesRows(_ reader: XCUIElement, entryPrefix: String, suffixes: [String]) {
+        // Slow swipes overlap so the first rows after the page boundary stay reachable.
+        for suffix in suffixes {
             let boundary = reader.buttons["rss-entry-\(entryPrefix)\(suffix)"].firstMatch
             for _ in 0..<20 {
                 if boundary.exists && boundary.isHittable { break }
-                // A fast fling can skip the boundary row after the next batch is appended.
-                // Use overlapping viewports so each batch boundary is actually observed.
                 reader.swipeUp(velocity: .slow)
             }
-            XCTAssertTrue(boundary.exists && boundary.isHittable, "Did not reach RSS batch ending at \(suffix)")
+            XCTAssertTrue(boundary.exists && boundary.isHittable, "Did not reach RSS row \(suffix)")
         }
-        let last = reader.buttons["rss-entry-\(entryPrefix)32"].firstMatch
-        XCTAssertTrue(last.exists && last.isHittable)
-        reader.swipeUp()
-        XCTAssertTrue(last.exists)
     }
 
     @MainActor

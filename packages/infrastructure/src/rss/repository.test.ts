@@ -24,6 +24,7 @@ function fixture() {
 		rssUnread: model(),
 		rssSaved: model(),
 		rssSeen: model(),
+		rssChange: model(),
 		$transaction: vi.fn(),
 	};
 	db.$transaction.mockImplementation((work) => work(db));
@@ -311,10 +312,21 @@ test("manual repair corrects damaged existing titles without resurrecting read e
 		{ hash: createHash("sha256").update("one").digest() },
 	]);
 	db.rssUnread.findMany.mockResolvedValue([
-		{ id: "unread", url: result.entries[0].url, title: "\uFFFD" },
+		{
+			id: "unread",
+			url: result.entries[0].url,
+			title: "\uFFFD",
+			feedId: "feed",
+			receivedAt: new Date(0),
+		},
 	]);
 	db.rssSaved.findMany.mockResolvedValue([
-		{ id: "saved", url: result.entries[0].url, title: "\uFFFD" },
+		{
+			id: "saved",
+			url: result.entries[0].url,
+			title: "\uFFFD",
+			savedAt: new Date(0),
+		},
 	]);
 	await rss.complete("owner", lease, { ...result, repairMetadata: true });
 	expect(db.rssUnread.findMany).toHaveBeenCalledWith({

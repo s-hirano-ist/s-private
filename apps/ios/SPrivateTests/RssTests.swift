@@ -39,8 +39,11 @@ private final class RssTestClient: RssClient {
     var saveResponse: RssEntry?
     var changedRefresh = false
     var revision = 0
-    var entryRevisions: [String: Int] = [:]
-    var requestedRevisions: [Int?] = []
+    var deltaRequests: [(after: Int, through: Int?, offset: Int)] = []
+    var forceDeltaContinuation = false
+    var historyFloor: Int?
+    private var history = RssFixtureHistory()
+    private var bootstrapSnapshot = RssSnapshot()
     var events: [String] = []
     var failedReadIDs: Set<String> = []
     var importCount = 0
@@ -48,21 +51,38 @@ private final class RssTestClient: RssClient {
     func rssFeedStatus() async throws -> (feeds: [RssFeed], snapshotRevision: Int) {
         feedStatusRequests += 1
         if let feedStatusError { throw feedStatusError }
+        bootstrapSnapshot = RssSnapshot(feeds: feeds, unread: unread, saved: saved)
+        history.snapshots[revision] = bootstrapSnapshot
         return (feeds, revision)
     }
-    func rssPage(_ list: RssList, offset: Int, snapshotRevision: Int?) async throws -> RssPage {
+    func rssBootstrap(_ list: RssList, cursor: String?) async throws -> RssBootstrapPage {
+        let offset = cursor.flatMap(Int.init) ?? 0
         requests.append((list, offset))
-        requestedRevisions.append(snapshotRevision)
-        let boundary = snapshotRevision ?? revision
-        let entries = list == .unread ? (entryRevisions.isEmpty ? unread : unread.filter { (entryRevisions[$0.id] ?? 0) <= boundary }) : saved
+        let entries = list == .unread ? bootstrapSnapshot.unread : bootstrapSnapshot.saved
         var pageEntries = Array(entries.dropFirst(offset).prefix(50))
         if list == .unread {
             for index in pageEntries.indices { pageEntries[index].savedID = stars[pageEntries[index].url] }
         }
-        let page = RssPage(feeds: feeds, entries: pageEntries, count: entries.count, offset: offset, snapshotRevision: boundary)
+        let page = RssBootstrapPage(entries: pageEntries, count: entries.count,
+                                    nextCursor: offset + 50 < entries.count ? String(offset + 50) : nil)
         if let pageDelay { try await Task.sleep(for: pageDelay) }
         if let beforePage { await beforePage() }
         if failOffset == offset { throw URLError(.networkConnectionLost) }
+        return page
+    }
+    func rssChanges(after: Int, through: Int?, cursor: String?) async throws -> RssChangePage {
+        if let feedStatusError { throw feedStatusError }
+        let offset = cursor.flatMap(Int.init) ?? 0
+        deltaRequests.append((after, through, offset))
+        let capturedRevision = revision
+        if let historyFloor, after < historyFloor {
+            return .init(through: revision, nextCursor: nil, reset: true, feeds: [], changes: [])
+        }
+        history.snapshots[capturedRevision] = RssSnapshot(feeds: feeds, unread: unread, saved: saved)
+        let page = history.changes(from: after, through: through ?? capturedRevision, cursor: cursor,
+                                   pageSize: 50, forceContinuation: forceDeltaContinuation && after != capturedRevision)
+        if after != capturedRevision, let beforePage { await beforePage() }
+        if after != capturedRevision, failOffset == offset { throw URLError(.networkConnectionLost) }
         return page
     }
     func rssFeeds() async throws -> [RssFeed] { feeds }
@@ -192,8 +212,8 @@ struct RssTests {
         #expect(rss.isComplete)
         #expect(rss.snapshot.unread.count == 121)
         #expect(rss.snapshot.saved.count == 65)
-        #expect(client.requests.filter { $0.0 == .unread }.map(\.1) == [0, 50, 100, 0])
-        #expect(rss.snapshot.unread[0].savedID == "saved-0")
+        #expect(client.requests.filter { $0.0 == .unread }.map(\.1) == [0, 50, 100])
+        #expect(rss.snapshot.unread.first { $0.id == "unread-0" }?.savedID == "saved-0")
         let restored = model(client, container: container)
         await restored.restoreCache()
         restored.setOnline(false)
@@ -239,7 +259,7 @@ struct RssTests {
 
         await rss.synchronizeAfterForeground()
 
-        #expect(client.feedStatusRequests == 2)
+        #expect(client.feedStatusRequests == 1)
         #expect(rss.snapshot == cached)
         #expect((rss.errorMessage == nil) == connectionRecovers)
     }
@@ -377,7 +397,8 @@ struct RssTests {
         await rss.synchronize()
         #expect(client.refreshes == 0)
         #expect(client.feedStatusRequests == 1)
-        #expect(client.requests.count == 4)
+        #expect(client.requests.count == 2)
+        #expect(client.deltaRequests.count == 2)
         #expect(rss.snapshot == snapshot)
         #expect(rss.dataRevision == dataRevision)
         #expect(rss.isComplete)
@@ -505,16 +526,16 @@ extension RssTests {
     func controlledFixturePages() async throws {
         let client = RssFixtureClient(delayed: false, controlledPages: true)
         client.holdRemainingPages()
-        let first = try await client.rssPage(.unread, offset: 0, snapshotRevision: nil)
+        let first = try await client.rssBootstrap(.unread, cursor: nil)
         #expect(first.entries.count == 50)
         #expect(!client.isPagePending)
-        let remaining = Task { try await client.rssPage(.unread, offset: 50, snapshotRevision: nil) }
+        let remaining = Task { try await client.rssBootstrap(.unread, cursor: "50") }
         defer { client.releaseRemainingPages() }
         try await waitFor { client.isPagePending }
         #expect(client.holdsRemainingPages)
         client.releaseRemainingPages()
         let page = try await remaining.value
-        #expect(page.offset == 50)
+        #expect(page.nextCursor == "100")
         #expect(page.entries.count == 50)
         #expect(!client.isPagePending)
         #expect(!client.holdsRemainingPages)
@@ -524,7 +545,7 @@ extension RssTests {
     func cancelledFixturePage() async throws {
         let client = RssFixtureClient(delayed: false, controlledPages: true)
         client.holdRemainingPages()
-        let cancelled = Task { try await client.rssPage(.unread, offset: 50, snapshotRevision: nil) }
+        let cancelled = Task { try await client.rssBootstrap(.unread, cursor: "50") }
         defer { client.releaseRemainingPages() }
         try await waitFor { client.isPagePending }
         cancelled.cancel()
@@ -534,11 +555,11 @@ extension RssTests {
         } catch is CancellationError { }
         #expect(!client.isPagePending)
         #expect(client.holdsRemainingPages)
-        let next = Task { try await client.rssPage(.unread, offset: 50, snapshotRevision: nil) }
+        let next = Task { try await client.rssBootstrap(.unread, cursor: "50") }
         try await waitFor { client.isPagePending }
         client.releaseRemainingPages()
         let page = try await next.value
-        #expect(page.offset == 50)
+        #expect(page.nextCursor == "100")
         #expect(!client.isPagePending)
     }
 
@@ -550,8 +571,9 @@ extension RssTests {
         await rss.synchronize()
         client.revision += 1
         var release: CheckedContinuation<Void, Never>?
+        client.forceDeltaContinuation = true
         client.beforePage = {
-            guard client.requests.last?.1 == 50 else { return }
+            guard client.deltaRequests.last?.offset == 50 else { return }
             client.beforePage = nil
             await withCheckedContinuation { release = $0 }
         }
@@ -583,7 +605,7 @@ extension RssTests {
         await rss.synchronize()
         let requests = client.requests.count
         await rss.toggleSaved(entry(0))
-        #expect(rss.snapshot.unread[0].savedID == "saved-unread-0")
+        #expect(rss.snapshot.unread.first { $0.id == "unread-0" }?.savedID == "saved-unread-0")
         await rss.markRead([entry(0)])
         await rss.toggleSaved(rss.snapshot.saved[0])
         #expect(client.requests.count == requests)
@@ -624,7 +646,8 @@ extension RssTests {
         await first.value
         for task in joined { await task.value }
         #expect(client.refreshes == 0)
-        #expect(client.requests.count == 4)
+        #expect(client.requests.count == 2)
+        #expect(client.deltaRequests.count == 1)
         #expect(!rss.isLoading)
     }
 
@@ -717,8 +740,9 @@ extension RssTests {
         let arrival = entry(99)
         client.unread.insert(arrival, at: 0)
         var release: CheckedContinuation<Void, Never>?
+        client.forceDeltaContinuation = true
         client.beforePage = {
-            guard client.requests.last?.1 == 50 else { return }
+            guard client.deltaRequests.last?.offset == 50 else { return }
             client.beforePage = nil
             await withCheckedContinuation { release = $0 }
         }
@@ -954,24 +978,49 @@ extension RssTests {
         #expect(Set(rss.snapshot.unread.map(\.id)).isDisjoint(with: Set(sorted.prefix(100))))
     }
 
-    @Test("Snapshot boundaries pin pagination and retry when new arrivals change the revision")
-    func revisionPinnedDownload() async throws {
+    @Test("An arrival during bootstrap is caught up without restarting article pages")
+    func arrivalDuringBootstrap() async throws {
         let client = RssTestClient()
         client.unread = (0..<101).map { entry($0) }
         let firstRevision = client.revision
         client.beforePage = {
             guard client.requests.count == 3 else { return }
             client.unread.insert(self.entry(999), at: 0)
-            client.entryRevisions["unread-999"] = client.revision
         }
         let rss = model(client, container: try container())
         await rss.synchronize()
         #expect(rss.isComplete)
         #expect(rss.snapshot.unread.count == 102)
         #expect(rss.snapshot.unread.first?.id == "unread-999")
-        let pageRevisions = zip(client.requests, client.requestedRevisions)
-            .filter { $0.0.0 == .unread && $0.0.1 > 0 }.map { $0.1 }
-        #expect(pageRevisions == [firstRevision, firstRevision, client.revision, client.revision])
+        #expect(client.requests.filter { $0.0 == .unread }.map(\.1) == [0, 50, 100])
+        #expect(client.deltaRequests.map(\.after) == [firstRevision])
+    }
+
+    @Test("A restored cache fetches only changes, including deletions and star updates")
+    func restoredDelta() async throws {
+        let client = RssTestClient()
+        client.unread = (0..<55).map { entry($0) }
+        let store = try container()
+        let initial = model(client, container: store)
+        await initial.synchronize()
+        let revision = initial.snapshot.snapshotRevision
+        client.requests = []
+        client.unread.removeAll { $0.id == "unread-0" }
+        client.unread.append(entry(55))
+        client.saved = [entry(55, saved: true)]
+        let restored = model(client, container: store)
+        await restored.synchronize()
+        #expect(client.requests.isEmpty)
+        #expect(client.deltaRequests.last?.after == revision)
+        #expect(restored.snapshot.unread.count == 55)
+        #expect(!restored.snapshot.unread.contains { $0.id == "unread-0" })
+        #expect(restored.snapshot.unread.first?.id == "unread-55")
+        #expect(restored.snapshot.unread.first?.savedID == "saved-55")
+        client.historyFloor = client.revision + 1
+        client.revision += 1
+        await restored.synchronize(manual: true)
+        #expect(client.requests.filter { $0.0 == .unread }.map(\.1) == [0, 50])
+        #expect(restored.snapshot.snapshotRevision == client.revision)
     }
 
     @Test("Cache deletion fences an uncooperative metadata response and remains empty after relaunch")
@@ -1127,7 +1176,7 @@ extension RssTests {
         #expect(rss.snapshot.unread.count == 9_999)
         #expect(rss.snapshot.saved.count == 10_001)
         #expect(client.requests.count == before)
-        #expect(before == 402)
+        #expect(before == 400)
         sampler.cancel()
         let pause = await sampler.value
         print("RSS_BENCH maxMainActorWait=\(pause)s initial=\(start.duration(to: loaded)) read=\(loaded.duration(to: read)) save=\(read.duration(to: saved)) pageRequests=\(before) mutationPageRequests=\(client.requests.count - before)")

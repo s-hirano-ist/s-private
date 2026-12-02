@@ -341,7 +341,7 @@ model MediaObjectLock {
   @@map("media_object_locks")
 }
 
-// RSS intentionally has no deleted flag or MobileSyncChange history.
+// RSS keeps a short-lived sync journal separate from MobileSyncChange.
 model RssFeed {
   id String @id @db.Uuid
   userId String @map("user_id") @db.String(128)
@@ -362,6 +362,7 @@ model RssFeed {
 model RssState {
   userId String @id @map("user_id") @db.String(128)
   revision Int @default(0)
+  syncFloor Int @default(0) @map("sync_floor")
   @@map("rss_states")
 }
 model RssUnread {
@@ -398,4 +399,15 @@ model RssSaved {
   @@unique([userId, url])
   @@index([userId, savedAt, id])
   @@map("rss_saved")
+}
+
+model RssChange {
+  userId String @map("user_id") @db.String(128)
+  revision Int
+  position Int
+  recordedAt DateTime @default(now()) @map("recorded_at")
+  payload Json
+  @@id([userId, revision, position])
+  @@index([recordedAt, userId, revision])
+  @@map("rss_changes")
 }

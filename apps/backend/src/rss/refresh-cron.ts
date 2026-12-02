@@ -5,16 +5,17 @@ export function createRssRefreshCron(
 	deps: {
 		completed?: (
 			summary: {
-				processed: number;
-				updated: number;
-				failed: number;
-				skipped: number;
 				deferred: number;
+				failed: number;
+				processed: number;
+				skipped: number;
+				updated: number;
 			},
 			durationMs: number,
 		) => void;
 		due(now: Date, limit: number): Promise<{ id: string; userId: string }[]>;
 		now?: () => number;
+		pruneChanges?: (now: Date) => Promise<void>;
 		refresh(owner: string, id: string): ReturnType<RssService["refresh"]>;
 		report(error: unknown): unknown;
 	},
@@ -59,6 +60,17 @@ export function createRssRefreshCron(
 		await Promise.all(
 			Array.from({ length: Math.min(5, feeds.length) }, worker),
 		);
+		if (deps.pruneChanges && now() - started < 210000) {
+			try {
+				await deps.pruneChanges(new Date(started));
+			} catch (error) {
+				try {
+					await deps.report(error);
+				} catch {
+					/* Cleanup diagnostics must not affect the feed refresh result. */
+				}
+			}
+		}
 		summary.deferred = feeds.length - next;
 		try {
 			deps.completed?.(summary, now() - started);

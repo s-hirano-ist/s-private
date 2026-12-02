@@ -3,11 +3,37 @@
     import Observation
     import SPrivateAPI
 
+    struct RssFixtureHistory {
+        var snapshots: [Int: RssSnapshot] = [:]
+
+        func changes(from after: Int, through: Int, cursor: String?, pageSize: Int,
+                              forceContinuation: Bool = false) -> RssChangePage {
+            guard let base = snapshots[after], let target = snapshots[through] else {
+                return .init(through: through, nextCursor: nil, reset: true, feeds: [], changes: [])
+            }
+            let events = diff(base.unread, target.unread, upsert: RssChange.unread, remove: RssChange.removeUnread)
+                + diff(base.saved, target.saved, upsert: RssChange.saved, remove: RssChange.removeSaved)
+            let offset = cursor.flatMap(Int.init) ?? 0
+            let page = Array(events.dropFirst(offset).prefix(pageSize))
+            let more = offset + page.count < events.count || (cursor == nil && forceContinuation)
+            return .init(through: through, nextCursor: more ? String(offset + pageSize) : nil,
+                         reset: false, feeds: cursor == nil ? target.feeds : [], changes: page)
+        }
+
+        private func diff(_ old: [RssEntry], _ new: [RssEntry],
+                          upsert: (RssEntry) -> RssChange, remove: (String) -> RssChange) -> [RssChange] {
+            let oldByID = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let newIDs = Set(new.map(\.id))
+            return new.filter { oldByID[$0.id] != $0 }.map(upsert)
+                + old.filter { !newIDs.contains($0.id) }.map { remove($0.id) }
+        }
+    }
+
     // In-memory server for previews and UI tests; never contacts the configured API.
     @MainActor
     @Observable
     final class RssFixtureClient: RssClient {
-        static let usesCompactScrollFixture = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-infinite-scroll")
+        static let usesScrollFixture = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-infinite-scroll")
 
         static var snapshot: RssSnapshot {
             var value = RssSnapshot(
@@ -26,13 +52,11 @@
                         id: "fixture-saved", url: "https://example.com/saved", title: "Saved article",
                         savedID: "fixture-saved")
                 ], fetchedAt: .now)
-            if usesCompactScrollFixture {
-                // Cross two full display batches and a partial last one without
-                // making XCTest query a large accessibility tree on every swipe.
-                value.unread += (1..<33).map {
+            if usesScrollFixture {
+                value.unread += (1..<55).map {
                     .init(id: "fixture-large-unread-\($0)", feedID: "fixture-feed", url: "https://example.com/large/\($0)", title: "Unread article \($0)")
                 }
-                value.saved += (1..<33).map {
+                value.saved += (1..<55).map {
                     .init(id: "fixture-large-saved-\($0)", url: "https://example.com/large-saved/\($0)", title: "Saved article \($0)", savedID: "fixture-large-saved-\($0)")
                 }
             }
@@ -46,12 +70,22 @@
             if ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-empty") {
                 return RssSnapshot(fetchedAt: .now)
             }
+            value.unread = Self.withOrderedDates(value.unread)
+            value.saved = Self.withOrderedDates(value.saved)
             return value
+        }
+        private static func withOrderedDates(_ entries: [RssEntry]) -> [RssEntry] {
+            entries.enumerated().map { offset, entry in
+                .init(id: entry.id, feedID: entry.feedID, url: entry.url, title: entry.title,
+                      publishedAt: entry.publishedAt, imageURL: entry.imageURL,
+                      receivedAt: Date(timeIntervalSince1970: Double(1_000 - offset)), savedID: entry.savedID)
+            }
         }
         var data = snapshot
         var failsNextUnsave = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-move-unsave-failure")
         private var movedArticle: MobileRecord?
         private var revision = 0
+        private var history = RssFixtureHistory()
         private let delayed: Bool
         var remainingMetadataFailures = 0
         let controlledPages: Bool
@@ -72,6 +106,7 @@
             self.delayed = delayed
             self.controlledPages = controlledPages
             let arguments = ProcessInfo.processInfo.arguments
+            history.snapshots[0] = data
             if arguments.contains("-ui-testing-rss-error") {
                 remainingMetadataFailures = 2
             } else if arguments.contains("-ui-testing-rss-foreground-error") {
@@ -83,24 +118,39 @@
                     .init(id: "fixture-third", feedID: "fixture-feed", url: "https://example.com/third", title: "Third unread article"),
                 ]
             }
-            if controlledPages {
+            if controlledPages && !arguments.contains("-ui-testing-rss-bootstrap") {
                 data.unread += (0..<118).map {
                     .init(id: "fixture-extra-\($0)", feedID: "fixture-feed", url: "https://example.com/extra/\($0)", title: "Extra article \($0)")
                 }
             }
+            if delayed || controlledPages {
+                data.unread = Self.withOrderedDates(data.unread)
+                revision = 1
+            }
+            holdsRemainingPages = arguments.contains("-ui-testing-rss-bootstrap")
         }
         func rssFeedStatus() async throws -> (feeds: [RssFeed], snapshotRevision: Int) {
             try failMetadataIfNeeded()
             return (data.feeds, revision)
         }
 
-        func rssPage(_ list: RssList, offset: Int, snapshotRevision: Int?) async throws -> RssPage {
+        func rssBootstrap(_ list: RssList, cursor: String?) async throws -> RssBootstrapPage {
             try failMetadataIfNeeded()
+            let offset = cursor.flatMap(Int.init) ?? 0
             if holdsRemainingPages && offset > 0 { try await waitForPageRelease() }
             else if delayed { try await Task.sleep(for: .milliseconds(150)) }
             let entries = list == .unread ? data.unread : data.saved
-            return .init(feeds: data.feeds, entries: Array(entries.dropFirst(offset).prefix(50)),
-                         count: entries.count, offset: offset, snapshotRevision: snapshotRevision ?? revision)
+            return .init(entries: Array(entries.dropFirst(offset).prefix(50)), count: entries.count,
+                         nextCursor: offset + 50 < entries.count ? String(offset + 50) : nil)
+        }
+
+        func rssChanges(after: Int, through: Int?, cursor: String?) async throws -> RssChangePage {
+            try failMetadataIfNeeded()
+            if holdsRemainingPages && cursor != nil { try await waitForPageRelease() }
+            else if delayed { try await Task.sleep(for: .milliseconds(150)) }
+            history.snapshots[revision] = data
+            return history.changes(from: after, through: through ?? revision, cursor: cursor,
+                                   pageSize: 100, forceContinuation: holdsRemainingPages)
         }
 
         private func failMetadataIfNeeded() throws {

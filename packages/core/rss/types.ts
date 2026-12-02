@@ -32,3 +32,24 @@ export type RssPage = {
 };
 
 export type RssView = "all" | "unread" | "saved" | "feeds";
+
+export type RssBootstrapPage = {
+	count: number;
+	nextCursor: string | null;
+	saved: SavedEntry[];
+	unread: UnreadEntry[];
+};
+
+export type RssChange =
+	| { kind: "checkpoint" }
+	| { kind: "unreadUpsert"; unread: UnreadEntry }
+	| { kind: "savedUpsert"; saved: SavedEntry }
+	| { id: string; kind: "unreadDelete" | "savedDelete" | "feedDelete" };
+
+export type RssChanges = {
+	changes: RssChange[];
+	feeds: Feed[];
+	nextCursor: string | null;
+	reset: boolean;
+	throughRevision: number;
+};

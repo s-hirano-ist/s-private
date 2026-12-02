@@ -6,6 +6,7 @@ import { createRssService } from "@s-hirano-ist/s-application/rss/service";
 import { PrismaClient, PrismaPg } from "@s-hirano-ist/s-database";
 import { extendDatabase } from "@s-hirano-ist/s-infrastructure/database";
 import { createRssRepository } from "@s-hirano-ist/s-infrastructure/rss/repository";
+import { pruneRssChanges } from "@s-hirano-ist/s-infrastructure/rss/sync";
 import { tenantContext } from "@s-hirano-ist/s-infrastructure/shared/tenant-context";
 import { applyTenantFilter } from "@s-hirano-ist/s-infrastructure/shared/tenant-filter";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
@@ -495,9 +496,90 @@ describe.skipIf(!connectionString)("RSS snapshot boundaries", () => {
 		)
 			throw new Error("Use a dedicated local RSS test database");
 		await client.rssFeed.deleteMany({ where: { userId } });
+		await client.rssChange.deleteMany({ where: { userId } });
 		await client.rssState.deleteMany({ where: { userId } });
 		await client.rssSaved.deleteMany({ where: { userId } });
 	}
+	test("sync keysets survive deletions and the journal freezes, paginates, and expires", async () => {
+		await reset();
+		try {
+			await run(() => rss.subscribe(userId, source));
+			const status = await run(() => rss.page(userId, 0, undefined, "feeds"));
+			const feed = status.feeds[0];
+			const base = status.snapshotRevision;
+			await ingest(feed.id, "delta", 125);
+			const first = await run(() => rss.bootstrap(userId, "unread"));
+			expect(first.count).toBe(125);
+			expect(first.unread).toHaveLength(50);
+			const article = first.unread[0];
+			const firstDelta = await run(() => rss.changes(userId, base));
+			expect(firstDelta.changes).toHaveLength(99);
+			expect(firstDelta.nextCursor).not.toBeNull();
+			await run(() => rss.read(userId, { ids: [article.id] }));
+			const second = await run(() =>
+				rss.bootstrap(userId, "unread", first.nextCursor!),
+			);
+			expect(second.unread).toHaveLength(50);
+			expect(
+				new Set([...first.unread, ...second.unread].map(({ id }) => id)).size,
+			).toBe(100);
+			const frozen = await run(() =>
+				rss.changes(
+					userId,
+					base,
+					firstDelta.throughRevision,
+					firstDelta.nextCursor!,
+				),
+			);
+			expect(frozen.nextCursor).toBeNull();
+			expect([...firstDelta.changes, ...frozen.changes]).toHaveLength(125);
+			expect(frozen.changes.every(({ kind }) => kind === "unreadUpsert")).toBe(
+				true,
+			);
+			await run(() => rss.save(userId, article));
+			const saved = await run(() => rss.bootstrap(userId, "saved"));
+			await run(() => rss.unsave(userId, saved.saved[0].id));
+			await run(() => rss.unsubscribe(userId, feed.id));
+			const updates = await run(() =>
+				rss.changes(userId, firstDelta.throughRevision),
+			);
+			expect(updates.changes.map(({ kind }) => kind)).toEqual([
+				"unreadDelete",
+				"savedUpsert",
+				"savedDelete",
+				"feedDelete",
+			]);
+			expect(updates.changes[0]).toEqual({
+				kind: "unreadDelete",
+				id: article.id,
+			});
+			expect(updates.feeds).toEqual([]);
+			const current = await run(() =>
+				rss.changes(userId, updates.throughRevision),
+			);
+			expect(current).toMatchObject({
+				reset: false,
+				changes: [],
+				nextCursor: null,
+			});
+			await client.rssChange.updateMany({
+				where: { userId, revision: { lte: firstDelta.throughRevision } },
+				data: { recordedAt: new Date(0) },
+			});
+			await tenantContext.run({ userId: "rss-cron", system: true }, () =>
+				pruneRssChanges(db, new Date()),
+			);
+			expect(await run(() => rss.changes(userId, base))).toMatchObject({
+				reset: true,
+				changes: [],
+			});
+			expect(
+				await run(() => rss.changes(userId, firstDelta.throughRevision)),
+			).toMatchObject({ reset: false });
+		} finally {
+			await reset();
+		}
+	});
 	test("page two is stable across new arrivals; mark-all removes only the observed generation", async () => {
 		await reset();
 		try {

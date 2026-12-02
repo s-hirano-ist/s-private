@@ -431,6 +431,70 @@ export const rssListQuerySchema = z.object({
 	offset: z.coerce.number().int().min(0).max(1000000).default(0),
 	feedId: z.uuid().optional(),
 });
+export const rssBootstrapQuerySchema = z.object({
+	view: z.enum(["unread", "saved"]),
+	cursor: z
+		.string()
+		.max(64)
+		.refine((value) => {
+			const parts = value.split("|");
+			return (
+				parts.length === 2 &&
+				z.iso.datetime().safeParse(parts[0]).success &&
+				z.uuid().safeParse(parts[1]).success
+			);
+		})
+		.optional(),
+});
+export const rssBootstrapPageSchema = z
+	.object({
+		nextCursor: z.string().nullable(),
+		count: z.number().int().nonnegative(),
+		unread: z.array(rssUnreadSchema),
+		saved: z.array(rssSavedSchema),
+	})
+	.openapi("RssBootstrapPage");
+const rssRevisionQuerySchema = z.coerce.number().int().min(0).max(2147483647);
+export const rssChangesQuerySchema = z
+	.object({
+		afterRevision: rssRevisionQuerySchema,
+		throughRevision: rssRevisionQuerySchema.optional(),
+		cursor: z
+			.string()
+			.regex(/^\d{1,10}:\d{1,10}$/u)
+			.refine((value) =>
+				value.split(":").every((part) => Number(part) <= 2147483647),
+			)
+			.optional(),
+	})
+	.refine(
+		({ throughRevision, cursor }) =>
+			(throughRevision === undefined) === (cursor === undefined),
+	);
+export const rssChangeSchema = z
+	.object({
+		kind: z.enum([
+			"checkpoint",
+			"unreadUpsert",
+			"savedUpsert",
+			"unreadDelete",
+			"savedDelete",
+			"feedDelete",
+		]),
+		id: z.uuid().optional(),
+		unread: rssUnreadSchema.optional(),
+		saved: rssSavedSchema.optional(),
+	})
+	.openapi("RssChange");
+export const rssChangesSchema = z
+	.object({
+		throughRevision: rssRevisionSchema,
+		nextCursor: z.string().nullable(),
+		reset: z.boolean(),
+		changes: z.array(rssChangeSchema),
+		feeds: z.array(rssFeedSchema),
+	})
+	.openapi("RssChanges");
 export const rssAddedSchema = z
 	.object({ added: z.boolean() })
 	.openapi("RssAdded");

@@ -440,17 +440,18 @@ read. Repeated reads and save intents are deduplicated. Bulk reads/imports yield
 between API batches so interactive article operations can proceed. Successful
 read/save/remove mutations update metadata locally without downloading every page.
 The save API returns the authoritative saved ID and timestamp, including duplicates.
-Deploy the updated backend before installing this iOS version; no database migration
-is required for this change.
+Apply the RSS journal migration and deploy the updated backend before distributing
+the iOS app.
 An ambiguous response is reconciled by reading metadata without resending the write.
 A late response after a connectivity interruption requests reconciliation only
 within the same owner/cache lifetime; it cannot refill a deleted cache or cross
 sign-out/sign-in boundaries.
 
-Unread downloads pin the existing backend `snapshotRevision`, validate returned
-offsets and detect deletion-related page shifts. With a complete cache, iOS checks
-the revision through the DB's feed-only view and fetches article pages when the
-revision changes. Concurrent refresh gestures join one pass. JSON encoding/decoding and SwiftData commits run off the main actor;
+Initial downloads use the RSS keyset endpoint and catch up from the revision
+recorded before the scan. Once the cache is complete, the generated RSS changes
+endpoint returns updates and removals after the last committed revision. Article
+metadata only downloads again as part of a full sync if the change history is
+unavailable. Concurrent refresh gestures join one pass. JSON encoding/decoding and SwiftData commits run off the main actor;
 cache generations are fenced against cancelled writes. Filtering/source lookups
 update with data/filter changes, independently of polling progress. RSS thumbnails
 use four cancellable loaders, a 5 MiB response limit, display-sized ImageIO decoding
@@ -532,10 +533,8 @@ production RSS Schedule before deploying readers that depend on its feed updates
 
 ### RSS infinite scrolling
 
-Unread and saved lists initially render up to 50 entries, then reveal the next
-50 as the list tail appears. The full metadata download and offline cache remain
-unchanged: scrolling reveals cached entries without extra API calls. Normal sync,
-reads and star actions keep the expanded range. Switching lists or subscriptions,
-changing accounts, or accepting new arrivals resets to the first 50 entries and
-the top of the list. Mark-all-read still includes all accepted entries in the
-selected subscription, including entries that have not been revealed yet.
+On a cold cache the reader displays the first 50 unread articles while it fetches
+the remaining unread and saved metadata. The native list scrolls through available
+rows as they arrive, and through the whole cache offline. Switching lists,
+subscriptions, or accounts, or accepting new arrivals returns to the top.
+Mark-all-read includes every accepted entry for the selected subscription.

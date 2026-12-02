@@ -70,6 +70,8 @@ function fixture() {
 		test: vi.fn<PushService["test"]>(),
 	};
 	const rss = {
+		bootstrap: vi.fn<RssService["bootstrap"]>(),
+		changes: vi.fn<RssService["changes"]>(),
 		page: vi.fn<RssService["page"]>(),
 		subscribe: vi.fn<RssService["subscribe"]>(),
 		unsubscribe: vi.fn<RssService["unsubscribe"]>(),

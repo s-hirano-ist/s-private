@@ -313,6 +313,93 @@
 				},
 				"required": ["error"]
 			},
+			"RssBootstrapPage": {
+				"type": "object",
+				"properties": {
+					"nextCursor": {
+						"type": ["string", "null"]
+					},
+					"count": {
+						"type": "integer",
+						"minimum": 0
+					},
+					"unread": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RssUnread"
+						}
+					},
+					"saved": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RssSaved"
+						}
+					}
+				},
+				"required": ["nextCursor", "count", "unread", "saved"]
+			},
+			"RssChanges": {
+				"type": "object",
+				"properties": {
+					"throughRevision": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 2147483647
+					},
+					"nextCursor": {
+						"type": ["string", "null"]
+					},
+					"reset": {
+						"type": "boolean"
+					},
+					"changes": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RssChange"
+						}
+					},
+					"feeds": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RssFeed"
+						}
+					}
+				},
+				"required": [
+					"throughRevision",
+					"nextCursor",
+					"reset",
+					"changes",
+					"feeds"
+				]
+			},
+			"RssChange": {
+				"type": "object",
+				"properties": {
+					"kind": {
+						"type": "string",
+						"enum": [
+							"checkpoint",
+							"unreadUpsert",
+							"savedUpsert",
+							"unreadDelete",
+							"savedDelete",
+							"feedDelete"
+						]
+					},
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"unread": {
+						"$ref": "#/components/schemas/RssUnread"
+					},
+					"saved": {
+						"$ref": "#/components/schemas/RssSaved"
+					}
+				},
+				"required": ["kind"]
+			},
 			"RssAdded": {
 				"type": "object",
 				"properties": {
@@ -1673,6 +1760,209 @@
 							"application/json": {
 								"schema": {
 									"$ref": "#/components/schemas/RssPage"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Authentication required",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError401"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Forbidden",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError403"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation failed",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError422"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError500"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "Service unavailable",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError503"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/rss/bootstrap": {
+			"get": {
+				"operationId": "getRssBootstrap",
+				"tags": ["rss"],
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"sessionCookie": []
+					}
+				],
+				"parameters": [
+					{
+						"schema": {
+							"type": "string",
+							"enum": ["unread", "saved"]
+						},
+						"required": true,
+						"name": "view",
+						"in": "query"
+					},
+					{
+						"schema": {
+							"type": "string",
+							"maxLength": 64
+						},
+						"required": false,
+						"name": "cursor",
+						"in": "query"
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Cursor page of RSS metadata",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/RssBootstrapPage"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Authentication required",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError401"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Forbidden",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError403"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation failed",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError422"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Internal error",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError500"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "Service unavailable",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError503"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/rss/changes": {
+			"get": {
+				"operationId": "getRssChanges",
+				"tags": ["rss"],
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"sessionCookie": []
+					}
+				],
+				"parameters": [
+					{
+						"schema": {
+							"type": ["integer", "null"],
+							"minimum": 0,
+							"maximum": 2147483647
+						},
+						"required": false,
+						"name": "afterRevision",
+						"in": "query"
+					},
+					{
+						"schema": {
+							"type": ["integer", "null"],
+							"minimum": 0,
+							"maximum": 2147483647
+						},
+						"required": false,
+						"name": "throughRevision",
+						"in": "query"
+					},
+					{
+						"schema": {
+							"type": "string",
+							"pattern": "^\\d{1,10}:\\d{1,10}$/u"
+						},
+						"required": false,
+						"name": "cursor",
+						"in": "query"
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Ordered RSS changes through a fixed revision",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/RssChanges"
 								}
 							}
 						}

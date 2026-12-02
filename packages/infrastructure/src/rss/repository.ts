@@ -3,12 +3,19 @@ import type {
 	EntryInput,
 	FeedInput,
 	ParsedEntry,
+	RssChange,
 } from "@s-hirano-ist/s-core/rss/types";
 import type { DatabaseClient } from "@s-hirano-ist/s-infrastructure/database";
 import {
 	withTransactionRetry,
 	type TransactionRetryResult,
 } from "@s-hirano-ist/s-database";
+import {
+	createRssSyncRepository,
+	recordChanges,
+	savedEntry,
+	unreadEntry,
+} from "@s-hirano-ist/s-infrastructure/rss/sync";
 import { needsTitleRepair } from "@s-hirano-ist/s-infrastructure/rss/title-repair";
 import { createHash, randomUUID } from "node:crypto";
 const hash = (identity: string) =>
@@ -32,16 +39,20 @@ export function createRssRepository(
 		userId: string,
 		write: (
 			tx: Pick<DatabaseClient, "rssFeed" | "rssUnread" | "rssSaved">,
-		) => Promise<{ count: number }>,
+		) => Promise<{ changes?: RssChange[]; count: number }>,
 	) =>
 		retry(() =>
 			db.$transaction(async (tx) => {
-				const { count } = await write(tx);
-				if (count > 0) await advanceRevision(tx, userId);
+				const { count, changes = [] } = await write(tx);
+				if (count > 0) {
+					const { revision } = await advanceRevision(tx, userId);
+					await recordChanges(tx, userId, revision, changes);
+				}
 				return count;
 			}),
 		);
 	return {
+		...createRssSyncRepository(db, retry),
 		async page(userId, offset, feedId, requestedView, snapshotRevision) {
 			const view = requestedView ?? "all";
 			return retry(() =>
@@ -184,23 +195,33 @@ export function createRssRepository(
 			return count > 0;
 		},
 		async unsubscribe(userId, id) {
-			await mutate(userId, (tx) =>
-				tx.rssFeed.deleteMany({ where: { userId, id } }),
-			);
+			await mutate(userId, async (tx) => {
+				const { count } = await tx.rssFeed.deleteMany({
+					where: { userId, id },
+				});
+				return { count, changes: [{ kind: "feedDelete", id }] };
+			});
 		},
 		async read(userId, input) {
-			await mutate(userId, (tx) =>
-				tx.rssUnread.deleteMany({
-					where: {
-						userId,
-						...(input.ids ? { id: { in: input.ids } } : {}),
-						feedId: input.feedId,
-						...(input.snapshotRevision === undefined
-							? {}
-							: { revision: { lte: input.snapshotRevision } }),
-					},
-				}),
-			);
+			await mutate(userId, async (tx) => {
+				const where = {
+					userId,
+					...(input.ids ? { id: { in: input.ids } } : {}),
+					feedId: input.feedId,
+					...(input.snapshotRevision === undefined
+						? {}
+						: { revision: { lte: input.snapshotRevision } }),
+				};
+				const rows = await tx.rssUnread.findMany({
+					where,
+					select: { id: true },
+				});
+				const { count } = await tx.rssUnread.deleteMany({ where });
+				return {
+					count,
+					changes: rows.map(({ id }) => ({ kind: "unreadDelete", id })),
+				};
+			});
 		},
 		async save(userId: string, input: EntryInput) {
 			return retry(() =>
@@ -221,21 +242,17 @@ export function createRssRepository(
 						],
 						skipDuplicates: true,
 					});
-					if (count > 0) await advanceRevision(tx, userId);
 					const row = await tx.rssSaved.findFirstOrThrow({
 						where: { userId, url: input.url },
 					});
-					return {
-						added: count > 0,
-						saved: {
-							id: row.id,
-							url: row.url,
-							title: row.title,
-							imageUrl: row.imageUrl,
-							publishedAt: row.publishedAt?.toISOString() ?? null,
-							savedAt: row.savedAt.toISOString(),
-						},
-					};
+					const saved = savedEntry(row);
+					if (count > 0) {
+						const { revision } = await advanceRevision(tx, userId);
+						await recordChanges(tx, userId, revision, [
+							{ kind: "savedUpsert", saved },
+						]);
+					}
+					return { added: count > 0, saved };
 				}),
 			);
 		},
@@ -251,14 +268,34 @@ export function createRssRepository(
 				id: randomUUID(),
 				savedAt: new Date(),
 			}));
-			return mutate(userId, (tx) =>
-				tx.rssSaved.createMany({ data, skipDuplicates: true }),
-			);
+			return mutate(userId, async (tx) => {
+				const { count } = await tx.rssSaved.createMany({
+					data,
+					skipDuplicates: true,
+				});
+				if (count === 0) return { count };
+				const rows =
+					count === data.length
+						? data
+						: await tx.rssSaved.findMany({
+								where: { userId, id: { in: data.map((row) => row.id) } },
+							});
+				return {
+					count,
+					changes: rows.map((row) => ({
+						kind: "savedUpsert",
+						saved: savedEntry(row),
+					})),
+				};
+			});
 		},
 		async unsave(userId, id) {
-			await mutate(userId, (tx) =>
-				tx.rssSaved.deleteMany({ where: { userId, id } }),
-			);
+			await mutate(userId, async (tx) => {
+				const { count } = await tx.rssSaved.deleteMany({
+					where: { userId, id },
+				});
+				return { count, changes: [{ kind: "savedDelete", id }] };
+			});
 		},
 		async claim(userId, id, force) {
 			const now = new Date();
@@ -334,61 +371,9 @@ export function createRssRepository(
 					if (result.notModified) return Boolean(lease.error);
 					const titleChanged =
 						Boolean(result.title) && result.title !== lease.title;
-					let repaired = 0;
-					if (result.repairMetadata) {
-						repaired += await fillMissingImages(
-							tx,
-							userId,
-							lease.id,
-							result.entries,
-						);
-
-						// Repair existing damaged titles only; never recreate read rows or overwrite custom titles.
-						const titles = new Map(
-							result.entries
-								.filter((entry) => !entry.title.includes("\uFFFD"))
-								.map((entry) => [entry.url, entry.title]),
-						);
-						const where = {
-							userId,
-							url: { in: [...titles.keys()] },
-						};
-						const [unread, saved] = await Promise.all([
-							tx.rssUnread.findMany({
-								where: { ...where, feedId: lease.id },
-								select: { id: true, url: true, title: true },
-							}),
-							tx.rssSaved.findMany({
-								where,
-								select: { id: true, url: true, title: true },
-							}),
-						]);
-						for (const row of unread) {
-							const title = titles.get(row.url);
-							if (title === undefined || !needsTitleRepair(row.title, title))
-								continue;
-							const { count } = await tx.rssUnread.updateMany({
-								where: {
-									id: row.id,
-									userId,
-									feedId: lease.id,
-									title: row.title,
-								},
-								data: { title },
-							});
-							repaired += count;
-						}
-						for (const row of saved) {
-							const title = titles.get(row.url);
-							if (title === undefined || !needsTitleRepair(row.title, title))
-								continue;
-							const { count } = await tx.rssSaved.updateMany({
-								where: { id: row.id, userId, title: row.title },
-								data: { title },
-							});
-							repaired += count;
-						}
-					}
+					const changes = result.repairMetadata
+						? await repairArticleMetadata(tx, userId, lease.id, result.entries)
+						: [];
 					const unique = new Map(
 						result.entries.map((entry) => [
 							hash(entry.identity).toString("hex"),
@@ -412,7 +397,10 @@ export function createRssRepository(
 					for (const row of known)
 						unique.delete(Buffer.from(row.hash).toString("hex"));
 					if (unique.size === 0) {
-						if (titleChanged || repaired > 0) await advanceRevision(tx, userId);
+						if (titleChanged || changes.length > 0) {
+							const { revision } = await advanceRevision(tx, userId);
+							await recordChanges(tx, userId, revision, changes);
+						}
 						return (
 							titleChanged ||
 							Boolean(lease.error) ||
@@ -426,21 +414,21 @@ export function createRssRepository(
 						})),
 					});
 					const state = await advanceRevision(tx, userId);
-					await tx.rssUnread.createMany({
-						data: [...unique.values()].map((entry) => ({
-							url: entry.url,
-							title: entry.title,
-							imageUrl: entry.imageUrl ?? null,
-							id: randomUUID(),
-							userId,
-							feedId: lease.id,
-							publishedAt: entry.publishedAt
-								? new Date(entry.publishedAt)
-								: null,
-							receivedAt: now,
-							revision: state.revision,
-						})),
-					});
+					const data = [...unique.values()].map((entry) => ({
+						url: entry.url,
+						title: entry.title,
+						imageUrl: entry.imageUrl ?? null,
+						id: randomUUID(),
+						userId,
+						feedId: lease.id,
+						publishedAt: entry.publishedAt ? new Date(entry.publishedAt) : null,
+						receivedAt: now,
+						revision: state.revision,
+					}));
+					await tx.rssUnread.createMany({ data });
+					for (const row of data)
+						changes.push({ kind: "unreadUpsert", unread: unreadEntry(row) });
+					await recordChanges(tx, userId, state.revision, changes);
 					return true;
 				}),
 			);
@@ -461,11 +449,97 @@ export function createRssRepository(
 	};
 }
 
+async function repairArticleMetadata(
+	tx: Pick<DatabaseClient, "rssUnread" | "rssSaved">,
+	userId: string,
+	feedId: string,
+	entries: ParsedEntry[],
+): Promise<RssChange[]> {
+	const repairedUnread = new Set<string>();
+	const repairedSaved = new Set<string>();
+	await fillMissingImages(
+		tx,
+		userId,
+		feedId,
+		entries,
+		repairedUnread,
+		repairedSaved,
+	);
+
+	// Repair existing damaged titles only; never recreate read rows or overwrite custom titles.
+	const titles = new Map(
+		entries
+			.filter((entry) => !entry.title.includes("\uFFFD"))
+			.map((entry) => [entry.url, entry.title]),
+	);
+	const where = {
+		userId,
+		url: { in: [...titles.keys()] },
+	};
+	const [unread, saved] = await Promise.all([
+		tx.rssUnread.findMany({
+			where: { ...where, feedId },
+			select: { id: true, url: true, title: true },
+		}),
+		tx.rssSaved.findMany({
+			where,
+			select: { id: true, url: true, title: true },
+		}),
+	]);
+	for (const row of unread) {
+		const title = titles.get(row.url);
+		if (title === undefined || !needsTitleRepair(row.title, title)) continue;
+		const { count } = await tx.rssUnread.updateMany({
+			where: {
+				id: row.id,
+				userId,
+				feedId,
+				title: row.title,
+			},
+			data: { title },
+		});
+		if (count > 0) repairedUnread.add(row.id);
+	}
+	for (const row of saved) {
+		const title = titles.get(row.url);
+		if (title === undefined || !needsTitleRepair(row.title, title)) continue;
+		const { count } = await tx.rssSaved.updateMany({
+			where: { id: row.id, userId, title: row.title },
+			data: { title },
+		});
+		if (count > 0) repairedSaved.add(row.id);
+	}
+	const [updatedUnread, updatedSaved] = await Promise.all([
+		repairedUnread.size > 0
+			? tx.rssUnread.findMany({
+					where: { userId, id: { in: [...repairedUnread] } },
+				})
+			: [],
+		repairedSaved.size > 0
+			? tx.rssSaved.findMany({
+					where: { userId, id: { in: [...repairedSaved] } },
+				})
+			: [],
+	]);
+	return [
+		...updatedUnread.map((row): RssChange => ({
+			kind: "unreadUpsert",
+			unread: unreadEntry(row),
+		})),
+		...updatedSaved.map((row): RssChange => ({
+			kind: "savedUpsert",
+			saved: savedEntry(row),
+		})),
+	];
+}
+
 async function fillMissingImages(
 	tx: Pick<DatabaseClient, "rssUnread" | "rssSaved">,
 	userId: string,
 	feedId: string,
 	entries: ParsedEntry[],
+	repairedUnread: Set<string>,
+	repairedSaved: Set<string>,
 ) {
 	const images = new Map(
 		entries
@@ -487,7 +561,6 @@ async function fillMissingImages(
 			select: { id: true, url: true },
 		}),
 	]);
-	let repaired = 0;
 	for (const row of unreadImages) {
 		const imageUrl = images.get(row.url);
 		if (!imageUrl) continue;
@@ -495,7 +568,7 @@ async function fillMissingImages(
 			where: { id: row.id, userId, feedId: feedId, imageUrl: null },
 			data: { imageUrl },
 		});
-		repaired += count;
+		if (count > 0) repairedUnread.add(row.id);
 	}
 	for (const row of savedImages) {
 		const imageUrl = images.get(row.url);
@@ -504,7 +577,6 @@ async function fillMissingImages(
 			where: { id: row.id, userId, imageUrl: null },
 			data: { imageUrl },
 		});
-		repaired += count;
+		if (count > 0) repairedSaved.add(row.id);
 	}
-	return repaired;
 }

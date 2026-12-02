@@ -532,6 +532,36 @@ export const rssPageRoute = createRoute({
 		...queryErrors,
 	},
 });
+export const rssBootstrapRoute = createRoute({
+	method: "get",
+	path: "/rss/bootstrap",
+	operationId: "getRssBootstrap",
+	tags: ["rss"],
+	security,
+	request: { query: rss.rssBootstrapQuerySchema },
+	responses: {
+		200: {
+			description: "Cursor page of RSS metadata",
+			content: jsonContent(rss.rssBootstrapPageSchema),
+		},
+		...queryErrors,
+	},
+});
+export const rssChangesRoute = createRoute({
+	method: "get",
+	path: "/rss/changes",
+	operationId: "getRssChanges",
+	tags: ["rss"],
+	security,
+	request: { query: rss.rssChangesQuerySchema },
+	responses: {
+		200: {
+			description: "Ordered RSS changes through a fixed revision",
+			content: jsonContent(rss.rssChangesSchema),
+		},
+		...queryErrors,
+	},
+});
 export const rssSubscribeRoute = createRoute({
 	method: "post",
 	path: "/rss/feeds",
@@ -634,6 +664,8 @@ export const rssImportRoute = createRoute({
 });
 export const apiRoutes = [
 	rssPageRoute,
+	rssBootstrapRoute,
+	rssChangesRoute,
 	rssSubscribeRoute,
 	rssUnsubscribeRoute,
 	rssReadRoute,

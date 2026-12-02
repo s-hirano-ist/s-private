@@ -3,6 +3,8 @@ import type {
 	Feed,
 	FeedInput,
 	ParsedEntry,
+	RssBootstrapPage,
+	RssChanges,
 	RssPage,
 	RssView,
 	SaveResult,
@@ -21,6 +23,17 @@ export type FeedResult = {
 	title: string;
 };
 export type RssRepository = {
+	bootstrap(
+		owner: string,
+		view: "unread" | "saved",
+		cursor?: string,
+	): Promise<RssBootstrapPage>;
+	changes(
+		owner: string,
+		afterRevision: number,
+		throughRevision?: number,
+		cursor?: string,
+	): Promise<RssChanges>;
 	claim(owner: string, id: string, force: boolean): Promise<FeedLease | null>;
 	complete(
 		owner: string,

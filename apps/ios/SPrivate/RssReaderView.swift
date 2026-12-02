@@ -4,13 +4,6 @@ struct RssReaderView: View {
     private let interpretSavedSearch: RssSavedFilter.Interpreter
     private let suggestArticle: RssArticleIntelligence.Suggest
 
-    private static let displayBatchSize: Int = {
-        #if DEBUG
-        if RssFixtureClient.usesCompactScrollFixture { return 14 }
-        #endif
-        return 50
-    }()
-
     @Environment(RssReaderModel.self) private var rss
     @EnvironmentObject private var navigation: AppNavigationModel
     @Environment(\.openURL) private var openURL
@@ -25,7 +18,6 @@ struct RssReaderView: View {
     @State private var showingSearch = false
     @State private var feedID = ""
     @State private var unreadQuery = ""
-    @State private var visibleLimit = RssReaderView.displayBatchSize
     @State private var acceptedIDs: Set<String> = []
     @State private var initialized = false
     @State private var readAll: (entries: [RssEntry], identityID: UUID)?
@@ -77,7 +69,6 @@ struct RssReaderView: View {
         return presentation.entries
     }
     private var newCount: Int { presentation.newCount }
-    private var visible: [RssEntry] { Array(entries.prefix(visibleLimit)) }
 
     var body: some View {
         NavigationStack {
@@ -99,19 +90,8 @@ struct RssReaderView: View {
                             .accessibilityIdentifier("rss-empty")
                             .appContentRow()
                     }
-                    ForEach(visible) { entry in
+                    ForEach(entries) { entry in
                         entryRow(entry).appContentRow()
-                    }
-                    if visible.count < entries.count {
-                        let limit = visibleLimit
-                        Color.clear.frame(height: 1)
-                            .appContentRow()
-                            .accessibilityHidden(true)
-                            .id(limit)
-                            .task(id: displayedKey) {
-                                guard !Task.isCancelled, presentationIsCurrent, visibleLimit == limit else { return }
-                                visibleLimit += Self.displayBatchSize
-                            }
                     }
                 }
                 .listStyle(.plain)
@@ -180,7 +160,6 @@ struct RssReaderView: View {
                     initialized = false
                     acceptedIDs = []
                     presentation = RssPresentation()
-                    visibleLimit = Self.displayBatchSize
                     proxy.scrollTo("rss-top", anchor: .top)
                 }
                 .onChange(of: list) { _, next in
@@ -189,23 +168,19 @@ struct RssReaderView: View {
                         showingSavedAI = false
                         savedAIRequest = nil
                     }
-                    visibleLimit = Self.displayBatchSize
                     proxy.scrollTo("rss-top", anchor: .top)
                 }
                 .onChange(of: showingSettings) { _, presented in
                     if presented { showingSearch = false }
                 }
                 .onChange(of: savedFilter) { _, _ in
-                    visibleLimit = Self.displayBatchSize
                     proxy.scrollTo("rss-top", anchor: .top)
                 }
                 .onChange(of: acceptanceVersion) { _, _ in proxy.scrollTo("rss-top", anchor: .top) }
                 .onChange(of: feedID) { _, _ in
-                    visibleLimit = Self.displayBatchSize
                     proxy.scrollTo("rss-top", anchor: .top)
                 }
                 .onChange(of: unreadQuery) { _, _ in
-                    visibleLimit = Self.displayBatchSize
                     proxy.scrollTo("rss-top", anchor: .top)
                 }
                 .onChange(of: rss.isOnline) { _, online in
@@ -418,7 +393,6 @@ struct RssReaderView: View {
         Button(String(format: String(localized: "新着 %lld件を表示"), newCount)) {
             initialized = false
             acceptanceVersion += 1
-            visibleLimit = Self.displayBatchSize
         }
         .appTapTarget()
         .buttonStyle(.borderless)
