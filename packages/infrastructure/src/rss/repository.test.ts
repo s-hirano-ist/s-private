@@ -39,12 +39,14 @@ const lease: FeedLease = {
 	lastFetchedAt: null,
 	etag: null,
 	lastModified: null,
+	validatorUrlHash: null,
 };
 const result: FeedResult = {
 	notModified: false,
 	title: "Updated",
 	etag: "v1",
 	lastModified: null,
+	validatorUrlHash: "a".repeat(64),
 	entries: [
 		{
 			identity: "one",

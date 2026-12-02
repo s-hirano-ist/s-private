@@ -351,6 +351,7 @@ model RssFeed {
   lastFetchedAt DateTime? @map("last_fetched_at")
   etag String? @db.String(1024)
   lastModified String? @map("last_modified") @db.String(128)
+  validatorUrlHash String? @map("validator_url_hash") @db.String(64)
   error String? @db.String(64)
   leaseToken String? @map("lease_token") @db.Uuid
   leaseExpiresAt DateTime? @map("lease_expires_at")

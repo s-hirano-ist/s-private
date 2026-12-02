@@ -15,6 +15,7 @@ const lease: FeedLease = {
 	token: "token",
 	etag: null,
 	lastModified: null,
+	validatorUrlHash: null,
 };
 function repository() {
 	return {

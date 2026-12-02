@@ -326,6 +326,7 @@ export function createRssRepository(
 								: {
 										etag: result.etag,
 										lastModified: result.lastModified,
+										validatorUrlHash: result.validatorUrlHash,
 										title: result.title || lease.title,
 									}),
 						},
