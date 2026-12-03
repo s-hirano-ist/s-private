@@ -1,4 +1,5 @@
 import type { RssService } from "@s-hirano-ist/s-application/rss/service";
+import type { WidgetRepository } from "@s-hirano-ist/s-application/widget/dashboard";
 import type { PushService } from "s-private-backend/api/push-service";
 import type { ReadService } from "s-private-backend/api/read-service";
 import type { ApiAuth } from "s-private-backend/api/types";
@@ -6,6 +7,7 @@ import type { UploadService } from "s-private-backend/api/upload-service";
 import type { WriteService } from "s-private-backend/api/write-service";
 import { apiRoutes } from "@s-hirano-ist/s-api-contracts/routes";
 import { tenantContext } from "@s-hirano-ist/s-infrastructure/shared/tenant-context";
+import { createHash } from "node:crypto";
 import { createApiApp } from "s-private-backend/api/app";
 import { ApiError } from "s-private-backend/api/error";
 import { describe, expect, test, vi } from "vitest";
@@ -81,13 +83,20 @@ function fixture() {
 		refresh: vi.fn<RssService["refresh"]>(),
 		import: vi.fn<RssService["import"]>(),
 	};
+	const widget = {
+		register: vi.fn<WidgetRepository["register"]>(),
+		revoke: vi.fn<WidgetRepository["revoke"]>(),
+		findOwner: vi.fn<WidgetRepository["findOwner"]>(),
+		counts: vi.fn<WidgetRepository["counts"]>(),
+	};
 	return {
+		widget,
 		push,
 		auth,
 		reads,
 		writes,
 		uploads,
-		app: createApiApp(auth, reads, { writes, uploads, push, rss }),
+		app: createApiApp(auth, reads, { writes, uploads, push, rss, widget }),
 	};
 }
 describe("Shared Hono API boundary", () => {
@@ -541,4 +550,94 @@ test("returns media streams without JSON validation", async () => {
 	expect(new Uint8Array(await response.arrayBuffer())).toEqual(
 		new Uint8Array([1, 2, 3]),
 	);
+});
+
+describe("Dashboard widget boundary", () => {
+	const token = `mdw_${"a".repeat(64)}`;
+	const tokenHash = createHash("sha256").update(token).digest("hex");
+	const path = "/api/v1/widget/counts";
+	const registration =
+		"/api/v1/widget/registrations/758bc249-1104-4fa2-a293-b15556aef9dc";
+
+	test("only the widget bearer can read the two counts in its owner's tenant", async () => {
+		const { app, auth, widget } = fixture();
+		widget.findOwner.mockResolvedValueOnce("widget-owner");
+		widget.counts.mockImplementation(async (owner) => {
+			expect(tenantContext.getStore()?.userId).toBe(owner);
+			return { unreadRssCount: 0, unexportedArticleCount: 3 };
+		});
+		const counted = await app.request(path, {
+			headers: { authorization: `Bearer ${token}` },
+		});
+		expect(counted.status).toBe(200);
+		expect(counted.headers.get("cache-control")).toBe("private, no-store");
+		expect(await counted.json()).toEqual({
+			unreadRssCount: 0,
+			unexportedArticleCount: 3,
+		});
+		expect(widget.findOwner).toHaveBeenCalledWith(tokenHash, expect.any(Date));
+		expect(widget.counts).toHaveBeenCalledExactlyOnceWith("widget-owner");
+
+		for (const headers of [
+			{},
+			{ authorization: "Bearer access-token" },
+			{ authorization: `Bearer ${token}` },
+		]) {
+			expect((await app.request(path, { headers })).status).toBe(401);
+		}
+		expect(
+			(
+				await app.request("/api/v1/articles", {
+					headers: { authorization: `Bearer ${token}` },
+				})
+			).status,
+		).toBe(401);
+		expect(auth.authenticateBearer).not.toHaveBeenCalled();
+	});
+
+	test("only an authenticated mobile owner can register and revoke their installation", async () => {
+		const { app, widget } = fixture();
+		const headers = {
+			authorization: "Bearer access-token",
+			"content-type": "application/json",
+		};
+		const body = JSON.stringify({ tokenHash });
+		const put = await app.request(registration, {
+			method: "PUT",
+			headers,
+			body,
+		});
+		expect(put.status).toBe(200);
+		const { expiresAt } = (await put.json()) as { expiresAt: string };
+		expect(widget.register).toHaveBeenCalledExactlyOnceWith(
+			"bearer-owner",
+			registration.split("/").at(-1),
+			tokenHash,
+			new Date(expiresAt),
+		);
+		expect(Date.parse(expiresAt) - Date.now()).toBeGreaterThan(
+			29 * 24 * 60 * 60 * 1000,
+		);
+		expect(
+			(await app.request(registration, { method: "DELETE", headers })).status,
+		).toBe(204);
+		expect(widget.revoke).toHaveBeenCalledExactlyOnceWith(
+			"bearer-owner",
+			registration.split("/").at(-1),
+		);
+		for (const credentials of [
+			{ origin: "https://web.example" },
+			{ authorization: `Bearer ${token}` },
+		]) {
+			expect(
+				(
+					await app.request(registration, {
+						method: "PUT",
+						headers: { "content-type": "application/json", ...credentials },
+						body,
+					})
+				).status,
+			).toBe(401);
+		}
+	});
 });

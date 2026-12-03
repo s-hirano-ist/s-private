@@ -21,6 +21,11 @@
 				"type": "apiKey",
 				"in": "cookie",
 				"name": "__Secure-better-auth.session_token"
+			},
+			"widgetBearerAuth": {
+				"type": "http",
+				"scheme": "bearer",
+				"bearerFormat": "Memdex Widget"
 			}
 		},
 		"schemas": {
@@ -1694,6 +1699,30 @@
 				},
 				"required": ["endpoint"],
 				"additionalProperties": false
+			},
+			"WidgetCounts": {
+				"type": "object",
+				"properties": {
+					"unreadRssCount": {
+						"type": "integer",
+						"minimum": 0
+					},
+					"unexportedArticleCount": {
+						"type": "integer",
+						"minimum": 0
+					}
+				},
+				"required": ["unreadRssCount", "unexportedArticleCount"]
+			},
+			"WidgetRegistration": {
+				"type": "object",
+				"properties": {
+					"expiresAt": {
+						"type": "string",
+						"format": "date-time"
+					}
+				},
+				"required": ["expiresAt"]
 			}
 		},
 		"parameters": {}
@@ -6407,6 +6436,185 @@
 							"application/json": {
 								"schema": {
 									"$ref": "#/components/schemas/ApiError503"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/widget/counts": {
+			"get": {
+				"operationId": "getWidgetCounts",
+				"tags": ["widget"],
+				"security": [
+					{
+						"widgetBearerAuth": []
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Dashboard totals for the registered owner",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/WidgetCounts"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Authentication required",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError401"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/widget/registrations/{installationId}": {
+			"put": {
+				"operationId": "putWidgetRegistration",
+				"tags": ["widget"],
+				"security": [
+					{
+						"bearerAuth": []
+					}
+				],
+				"parameters": [
+					{
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						},
+						"required": true,
+						"name": "installationId",
+						"in": "path"
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"tokenHash": {
+										"type": "string",
+										"pattern": "^[a-f0-9]{64}$/u"
+									}
+								},
+								"required": ["tokenHash"]
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Registered widget credential",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/WidgetRegistration"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Authentication required",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError401"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Forbidden",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError403"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError409"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation failed",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError422"
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteWidgetRegistration",
+				"tags": ["widget"],
+				"security": [
+					{
+						"bearerAuth": []
+					}
+				],
+				"parameters": [
+					{
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						},
+						"required": true,
+						"name": "installationId",
+						"in": "path"
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "Widget credential revoked"
+					},
+					"401": {
+						"description": "Authentication required",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError401"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Forbidden",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError403"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation failed",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError422"
 								}
 							}
 						}

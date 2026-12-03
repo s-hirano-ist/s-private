@@ -72,6 +72,7 @@ model Article {
   exportedAt DateTime? @map("exported_at")
 
   @@unique([url, userId])
+  @@index([userId, status])
   @@map("articles")
 }
 
@@ -237,11 +238,24 @@ model User {
   Sessions          Session[]
   Accounts          Account[]
   PushSubscriptions PushSubscription[]
+  WidgetRegistrations WidgetRegistration[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("user")
+}
+
+model WidgetRegistration {
+  userId String @map("user_id") @db.String(64)
+  installationId String @map("installation_id") @db.Uuid
+  tokenHash String @unique @map("token_hash") @db.String(64)
+  expiresAt DateTime @map("expires_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([userId, installationId])
+  @@map("widget_registrations")
 }
 
 model PushSubscription {

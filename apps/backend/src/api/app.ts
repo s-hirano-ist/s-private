@@ -1,4 +1,5 @@
 import type { RssService } from "@s-hirano-ist/s-application/rss/service";
+import type { WidgetRepository } from "@s-hirano-ist/s-application/widget/dashboard";
 import type { PushService } from "s-private-backend/api/push-service";
 import type { ReadService } from "s-private-backend/api/read-service";
 import type { ApiAuth, ApiEnvironment } from "s-private-backend/api/types";
@@ -11,6 +12,10 @@ import { registerApiMiddleware } from "s-private-backend/api/middleware";
 import { registerReadRoutes } from "s-private-backend/api/read-routes";
 import { registerRssRoutes } from "s-private-backend/api/rss-routes";
 import { registerUploadRoutes } from "s-private-backend/api/upload-routes";
+import {
+	registerWidgetCountsRoute,
+	registerWidgetRegistrationRoutes,
+} from "s-private-backend/api/widget-routes";
 import { registerWriteRoutes } from "s-private-backend/api/write-routes";
 export function createApiApp(
 	auth: ApiAuth,
@@ -19,6 +24,7 @@ export function createApiApp(
 		push: PushService;
 		rss: RssService;
 		uploads: UploadService;
+		widget: WidgetRepository;
 		writes: WriteService;
 	},
 ) {
@@ -28,7 +34,10 @@ export function createApiApp(
 				? undefined
 				: c.json({ error: { code: "VALIDATION_ERROR" as const } }, 422),
 	}).basePath("/api/v1");
+	// The counts endpoint has its own bearer credential and tenant resolver.
+	registerWidgetCountsRoute(app, mutations.widget);
 	registerApiMiddleware(app, auth);
+	registerWidgetRegistrationRoutes(app, mutations.widget);
 	app.onError((error) =>
 		apiErrorResponse(error, (cause) => auth.reportError(cause)),
 	);

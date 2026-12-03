@@ -18,6 +18,11 @@ export function createApiDocument(): ReturnType<
 		in: "cookie",
 		name: "__Secure-better-auth.session_token",
 	});
+	app.openAPIRegistry.registerComponent("securitySchemes", "widgetBearerAuth", {
+		type: "http",
+		scheme: "bearer",
+		bearerFormat: "Memdex Widget",
+	});
 	for (const route of apiRoutes) app.openAPIRegistry.registerPath(route);
 	return app.getOpenAPI31Document({
 		openapi: "3.1.0",

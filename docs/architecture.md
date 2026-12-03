@@ -719,6 +719,15 @@ iOS本体とShare Extensionは`group.ist.s-hirano.s-private`のApp Groupだけ�
 
 Auth0のNative Application設定はWeb用Applicationと分離する。iOSはAuth0.swiftのAuthorization Code + PKCEを使用し、資格情報をKeychainへ保存する。無料Personal Teamを前提とする段階ではUniversal Linksを使わず、`ist.s-hirano.s-private` URL schemeでコールバックを受ける。Team ID、Auth0 client ID、domain、audience、API接続先はGit管理外の`apps/ios/Config/Local.xcconfig`から生成済みInfo.plistへ注入し、クライアントシークレットは使用しない。
 
+### iOSホーム画面のダッシュボード
+
+WidgetKit拡張はホーム画面にRSS未読件数と `UNEXPORTED` の記事件数を表示する。
+iOS本体がAuth0で認証して端末を登録する。サーバーは所有者・端末ID・専用トークンのハッシュ・30日間の有効期限を管理する。
+拡張は専用Keychainアクセスグループからトークンを読み、`GET /api/v1/widget/counts` を呼ぶ。
+トークンの権限はこのAPIに限定し、Auth0資格情報はiOS本体のKeychainに保持する。
+通信障害時は同じ登録の直近の件数を取得時刻とともに表示する。
+ログアウトや接続先の変更時は端末の資格情報と件数を消去する。
+
 ### iOSの表示と操作の共通ルール
 
 iOSは標準のツールバー・フォーム・文字スタイルを使い、余白は共有の`AppLayout`（4・8・12・16・24pt）を基準にする。独自の操作要素は44×44pt以上のタップ領域を確保し、処理中もサイズを変えない。閲覧用の一覧は行の区切り線を使わず、左右16pt・上下12ptの余白で区別する。設定と入力フォームは標準のグループ構造を維持する。空状態は一覧の行に入れず、利用可能領域に`AppEmptyState`を表示する。登録可能な空の一覧には登録への操作を設け、読込・失敗・空状態を重ねない。

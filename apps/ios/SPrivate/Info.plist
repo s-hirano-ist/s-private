@@ -49,5 +49,7 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>MobileAPIBaseURL</key>
 	<string>$(MOBILE_API_BASE_URL)</string>
+	<key>WidgetKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)ist.s-hirano.s-private.widget.shared</string>
 </dict>
 </plist>

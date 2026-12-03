@@ -18,6 +18,7 @@ final class AuthenticationModel: ObservableObject {
     @Published private(set) var isLoggingOut = false
 
     let configuration: Auth0Configuration
+    let dashboardWidget = DashboardWidgetRegistration()
     private let credentialsManager: CredentialsManager?
 
     init(configuration: Auth0Configuration = Auth0Configuration()) {
@@ -96,6 +97,9 @@ final class AuthenticationModel: ObservableObject {
             try await Auth0
                 .webAuth(clientId: configuration.clientID, domain: configuration.domain)
                 .logout()
+            await dashboardWidget.signOut {
+                try await self.credentials(from: credentialsManager).accessToken
+            }
             try credentialsManager.clear()
             status = .signedOut
         } catch {
@@ -108,11 +112,7 @@ final class AuthenticationModel: ObservableObject {
     func accessToken() async throws -> String {
         guard let credentialsManager else { throw MobileClientError.authenticationRequired }
         do {
-            let credentials = try await withCheckedThrowingContinuation { continuation in
-                credentialsManager.credentials { result in
-                    continuation.resume(with: result)
-                }
-            }
+            let credentials = try await credentials(from: credentialsManager)
             rememberOwner(from: credentials.idToken)
             status = .authenticated
             return credentials.accessToken
@@ -120,12 +120,32 @@ final class AuthenticationModel: ObservableObject {
             if MobileOperationError.isCancellation(error, taskIsCancelled: Task.isCancelled) {
                 throw CancellationError()
             }
-            status = .signedOut
+            requireLogin()
             throw MobileClientError.authenticationRequired
         }
     }
 
-    func requireLogin() { status = .signedOut }
+    func widgetAccessToken() async throws -> String {
+        guard let credentialsManager else { throw MobileClientError.authenticationRequired }
+        let credentials = try await credentials(from: credentialsManager)
+        try Task.checkCancellation()
+        guard status == .authenticated && !isLoggingOut else { throw MobileClientError.authenticationRequired }
+        rememberOwner(from: credentials.idToken)
+        return credentials.accessToken
+    }
+
+    func requireLogin() {
+        dashboardWidget.invalidate()
+        status = .signedOut
+    }
+
+    private func credentials(from manager: CredentialsManager) async throws -> Credentials {
+        try await withCheckedThrowingContinuation { continuation in
+            manager.credentials { result in
+                continuation.resume(with: result)
+            }
+        }
+    }
 
     private func rememberOwner(from token: String) {
         let parts = token.split(separator: ".")

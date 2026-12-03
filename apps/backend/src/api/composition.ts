@@ -38,6 +38,7 @@ import { fetchFeed } from "@s-hirano-ist/s-infrastructure/rss/fetch-feed";
 import { createRssRepository } from "@s-hirano-ist/s-infrastructure/rss/repository";
 import { createSearchIndex } from "@s-hirano-ist/s-infrastructure/search/search-index";
 import { createTransactionalDatabase } from "@s-hirano-ist/s-infrastructure/transaction";
+import { createWidgetRepository } from "@s-hirano-ist/s-infrastructure/widget/repository";
 import { createPushService } from "s-private-backend/api/push-service";
 import { createReadService } from "s-private-backend/api/read-service";
 import { createUploadService } from "s-private-backend/api/upload-service";
@@ -161,6 +162,7 @@ export function createApiServices(config: ApiServicesConfig) {
 			}),
 		),
 		mutations: {
+			widget: createWidgetRepository(database),
 			rss: createRssService(
 				createRssRepository(config.database, config.rssRetryComplete),
 				fetchFeed,

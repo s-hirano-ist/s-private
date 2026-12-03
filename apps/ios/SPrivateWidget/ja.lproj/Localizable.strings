@@ -1,0 +1,7 @@
+"widget-name" = "ダッシュボード";
+"widget-description" = "RSSの未読数とMemdexの未公開記事数を表示します。";
+"unread-rss" = "未読RSS";
+"unexported-articles" = "未公開記事";
+"open-app" = "Memdexを開いて件数を表示";
+"counts-unavailable" = "件数を取得できません";
+"last-updated %@" = "最終取得 %@";
