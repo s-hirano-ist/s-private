@@ -4,6 +4,7 @@ import SPrivateAPI
 @MainActor
 protocol RssClient: Sendable {
     func rssFeedStatus() async throws -> (feeds: [RssFeed], snapshotRevision: Int)
+    func rssHasUnread(at revision: Int) async throws -> Bool
     func rssBootstrap(_ list: RssList, cursor: String?) async throws -> RssBootstrapPage
     func rssChanges(after: Int, through: Int?, cursor: String?) async throws -> RssChangePage
     func rssSubscribe(url: String, title: String, folder: String) async throws
@@ -23,6 +24,15 @@ extension MobileClient {
         try await performRss { client in
             let page = try await client.getRssPage(.init(query: .init(view: .feeds))).ok.body.json
             return (page.feeds.map(RssFeed.init), page.snapshotRevision)
+        }
+    }
+    func rssHasUnread(at revision: Int) async throws -> Bool {
+        try await performRss { client in
+            let page = try await client.getRssPage(
+                .init(query: .init(snapshotRevision: revision, view: .unread))
+            ).ok.body.json
+            guard page.snapshotRevision == revision else { throw RssError.changingPages }
+            return page.unreadCount > 0
         }
     }
     func rssBootstrap(_ list: RssList, cursor: String?) async throws -> RssBootstrapPage {

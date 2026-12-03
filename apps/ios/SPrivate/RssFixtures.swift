@@ -34,6 +34,7 @@
     @Observable
     final class RssFixtureClient: RssClient {
         static let usesScrollFixture = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-infinite-scroll")
+        static let usesMissingUnreadFixture = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-missing-unread")
 
         static var snapshot: RssSnapshot {
             var value = RssSnapshot(
@@ -118,20 +119,25 @@
                     .init(id: "fixture-third", feedID: "fixture-feed", url: "https://example.com/third", title: "Third unread article"),
                 ]
             }
-            if controlledPages && !arguments.contains("-ui-testing-rss-bootstrap") {
+            if controlledPages && !arguments.contains("-ui-testing-rss-bootstrap") && !Self.usesMissingUnreadFixture {
                 data.unread += (0..<118).map {
                     .init(id: "fixture-extra-\($0)", feedID: "fixture-feed", url: "https://example.com/extra/\($0)", title: "Extra article \($0)")
                 }
             }
-            if delayed || controlledPages {
+            if (delayed || controlledPages) && !Self.usesMissingUnreadFixture {
                 data.unread = Self.withOrderedDates(data.unread)
                 revision = 1
             }
-            holdsRemainingPages = arguments.contains("-ui-testing-rss-bootstrap")
+            holdsRemainingPages = arguments.contains("-ui-testing-rss-bootstrap") || Self.usesMissingUnreadFixture
         }
         func rssFeedStatus() async throws -> (feeds: [RssFeed], snapshotRevision: Int) {
             try failMetadataIfNeeded()
             return (data.feeds, revision)
+        }
+
+        func rssHasUnread(at revision: Int) async throws -> Bool {
+            try failMetadataIfNeeded()
+            return !(history.snapshots[revision]?.unread ?? []).isEmpty
         }
 
         func rssBootstrap(_ list: RssList, cursor: String?) async throws -> RssBootstrapPage {
@@ -150,7 +156,7 @@
             else if delayed { try await Task.sleep(for: .milliseconds(150)) }
             history.snapshots[revision] = data
             return history.changes(from: after, through: through ?? revision, cursor: cursor,
-                                   pageSize: 100, forceContinuation: holdsRemainingPages)
+                                   pageSize: 100, forceContinuation: holdsRemainingPages && !Self.usesMissingUnreadFixture)
         }
 
         private func failMetadataIfNeeded() throws {

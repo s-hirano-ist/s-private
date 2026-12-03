@@ -487,6 +487,22 @@ final class RssUITests: XCTestCase {
     }
 
     @MainActor
+    func testRebuiltUnreadRowsAppearWithoutAcceptingNewArrivals() {
+        let app = launch(controlledPages: true, infiniteScroll: true, extraArguments: ["-ui-testing-rss-missing-unread"])
+        waitForHeldPage(app)
+        let toggle = app.buttons["rss-status-filter"]
+        XCTAssertEqual(toggle.label, "未読 (0)")
+        toggle.tap()
+        XCTAssertTrue(app.buttons["rss-entry-fixture-saved"].waitForExistence(timeout: 5))
+        toggle.tap()
+        releaseRemainingPages(app)
+        XCTAssertTrue(app.buttons["rss-entry-fixture-unread"].waitForExistence(timeout: 10))
+        XCTAssertEqual(toggle.label, "未読 (55)")
+        XCTAssertFalse(app.buttons["rss-show-new"].exists)
+        attach(app, name: "rss-recovered-unread")
+    }
+
+    @MainActor
     func testUnreadScrollContinuesWhenBootstrapPassesFifty() {
         let app = launch(controlledPages: true, infiniteScroll: true, extraArguments: ["-ui-testing-rss-bootstrap"])
         waitForHeldPage(app)
