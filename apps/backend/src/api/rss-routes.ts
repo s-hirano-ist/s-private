@@ -20,6 +20,24 @@ export function registerRssRoutes(app: ApiApp, rss: RssService) {
 			200,
 		);
 	});
+	app.openapi(routes.rssBootstrapRoute, async (c) => {
+		const { view, cursor } = c.req.valid("query");
+		return jsonResponse(
+			c,
+			schemas.rssBootstrapPageSchema,
+			await rss.bootstrap(c.get("owner"), view, cursor),
+			200,
+		);
+	});
+	app.openapi(routes.rssChangesRoute, async (c) => {
+		const { afterRevision, throughRevision, cursor } = c.req.valid("query");
+		return jsonResponse(
+			c,
+			schemas.rssChangesSchema,
+			await rss.changes(c.get("owner"), afterRevision, throughRevision, cursor),
+			200,
+		);
+	});
 	app.openapi(routes.rssSubscribeRoute, async (c) =>
 		jsonResponse(
 			c,

@@ -76,12 +76,26 @@ struct RssEntry: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
-struct RssPage: Sendable {
-    var feeds: [RssFeed]
-    var entries: [RssEntry]
-    var count: Int
-    var offset: Int = 0
-    var snapshotRevision: Int = 0
+struct RssBootstrapPage: Sendable {
+    let entries: [RssEntry]
+    let count: Int
+    let nextCursor: String?
+}
+
+enum RssChange: Sendable {
+    case unread(RssEntry)
+    case saved(RssEntry)
+    case removeUnread(String)
+    case removeSaved(String)
+    case removeFeed(String)
+}
+
+struct RssChangePage: Sendable {
+    let through: Int
+    let nextCursor: String?
+    let reset: Bool
+    let feeds: [RssFeed]
+    let changes: [RssChange]
 }
 
 enum RssList: String, CaseIterable, Identifiable, Hashable, Sendable {
@@ -96,6 +110,37 @@ struct RssSnapshot: Codable, Equatable, Sendable {
     var saved: [RssEntry] = []
     var fetchedAt: Date?
     var snapshotRevision: Int?
+}
+
+extension RssSnapshot {
+    static func newestFirst(_ first: RssEntry, _ second: RssEntry) -> Bool {
+        if first.receivedAt != second.receivedAt { return first.receivedAt > second.receivedAt }
+        return first.id > second.id
+    }
+
+    func applying(_ changes: [RssChange], feeds: [RssFeed], revision: Int) -> RssSnapshot {
+        var unread = Dictionary(self.unread.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        var saved = Dictionary(self.saved.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        var removedFeeds: Set<String> = []
+        for change in changes {
+            switch change {
+            case let .unread(entry): unread[entry.id] = entry
+            case let .saved(entry): saved[entry.id] = entry
+            case let .removeUnread(id): unread[id] = nil
+            case let .removeSaved(id): saved[id] = nil
+            case let .removeFeed(id): removedFeeds.insert(id)
+            }
+        }
+        let stars = Dictionary(saved.values.map { ($0.url, $0.id) }, uniquingKeysWith: { _, last in last })
+        let sortedUnread = unread.values.compactMap { entry -> RssEntry? in
+            if let feedID = entry.feedID, removedFeeds.contains(feedID) { return nil }
+            var entry = entry
+            entry.savedID = stars[entry.url]
+            return entry
+        }.sorted(by: Self.newestFirst)
+        return RssSnapshot(feeds: feeds, unread: sortedUnread, saved: saved.values.sorted(by: Self.newestFirst),
+                           fetchedAt: .now, snapshotRevision: revision)
+    }
 }
 
 @Model

@@ -4,7 +4,8 @@ import SPrivateAPI
 @MainActor
 protocol RssClient: Sendable {
     func rssFeedStatus() async throws -> (feeds: [RssFeed], snapshotRevision: Int)
-    func rssPage(_ list: RssList, offset: Int, snapshotRevision: Int?) async throws -> RssPage
+    func rssBootstrap(_ list: RssList, cursor: String?) async throws -> RssBootstrapPage
+    func rssChanges(after: Int, through: Int?, cursor: String?) async throws -> RssChangePage
     func rssSubscribe(url: String, title: String, folder: String) async throws
     func rssUnsubscribe(id: String) async throws
     func rssRead(ids: [String]) async throws
@@ -24,17 +25,36 @@ extension MobileClient {
             return (page.feeds.map(RssFeed.init), page.snapshotRevision)
         }
     }
-    func rssPage(_ list: RssList, offset: Int, snapshotRevision: Int?) async throws -> RssPage {
+    func rssBootstrap(_ list: RssList, cursor: String?) async throws -> RssBootstrapPage {
         try await performRss { client in
-            let page = try await client.getRssPage(
-                .init(query: .init(snapshotRevision: snapshotRevision, view: list == .unread ? .unread : .saved, offset: offset))
+            let page = try await client.getRssBootstrap(
+                .init(query: .init(view: list == .unread ? .unread : .saved, cursor: cursor))
             ).ok.body.json
-            return RssPage(
-                feeds: page.feeds.map(RssFeed.init),
-                entries: list == .unread ? page.unread.map(RssEntry.init) : page.saved.map(RssEntry.init),
-                count: list == .unread ? page.unreadCount : page.savedCount,
-                offset: page.offset, snapshotRevision: page.snapshotRevision)
+            return .init(entries: list == .unread ? page.unread.map(RssEntry.init) : page.saved.map(RssEntry.init),
+                         count: page.count, nextCursor: page.nextCursor)
         }
+    }
+    func rssChanges(after: Int, through: Int?, cursor: String?) async throws -> RssChangePage {
+        try await performRss { client in
+            let page = try await client.getRssChanges(
+                .init(query: .init(afterRevision: after, throughRevision: through, cursor: cursor))
+            ).ok.body.json
+            return .init(through: page.throughRevision, nextCursor: page.nextCursor, reset: page.reset,
+                         feeds: page.feeds.map(RssFeed.init), changes: try page.changes.compactMap { event in
+                switch event.kind {
+                case .checkpoint: return nil
+                case .unreadUpsert: return .unread(RssEntry(try Self.requireChangeValue(event.unread)))
+                case .savedUpsert: return .saved(RssEntry(try Self.requireChangeValue(event.saved)))
+                case .unreadDelete: return .removeUnread(try Self.requireChangeValue(event.id))
+                case .savedDelete: return .removeSaved(try Self.requireChangeValue(event.id))
+                case .feedDelete: return .removeFeed(try Self.requireChangeValue(event.id))
+                }
+            })
+        }
+    }
+    private static func requireChangeValue<T>(_ value: T?) throws -> T {
+        guard let value else { throw RssError.changingPages }
+        return value
     }
     func rssSubscribe(url: String, title: String, folder: String) async throws {
         try await performRss {

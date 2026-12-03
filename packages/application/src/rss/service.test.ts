@@ -20,6 +20,8 @@ const lease: FeedLease = {
 function repository() {
 	return {
 		due: vi.fn(),
+		bootstrap: vi.fn(),
+		changes: vi.fn(),
 		page: vi.fn(),
 		subscribe: vi.fn(),
 		unsubscribe: vi.fn(),

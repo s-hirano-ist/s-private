@@ -100,9 +100,36 @@ test("stops starting feeds with 30 seconds left and leaves unprocessed feeds for
 		now = 211000;
 		return [{ id: "feed", status: "updated" }];
 	});
+	const pruneChanges = vi.fn();
 	const response = await createRssRefreshCron(config, {
 		...deps,
 		now: () => now,
+		pruneChanges,
 	})(request());
 	expect(await response.json()).toMatchObject({ processed: 1, deferred: 9 });
+	expect(pruneChanges).not.toHaveBeenCalled();
+});
+
+test("uses the remaining cron budget to prune RSS journal history", async () => {
+	const deps = fixture();
+	const pruneChanges = vi.fn();
+	const response = await createRssRefreshCron(config, {
+		...deps,
+		pruneChanges,
+		now: () => 0,
+	})(request());
+	expect(response.ok).toBe(true);
+	expect(pruneChanges).toHaveBeenCalledExactlyOnceWith(new Date(0));
+});
+
+test("returns the refresh summary even if cleanup and error reporting both fail", async () => {
+	const deps = fixture();
+	const error = new Error("pruning unavailable");
+	const response = await createRssRefreshCron(config, {
+		...deps,
+		pruneChanges: vi.fn().mockRejectedValue(error),
+		report: deps.report.mockRejectedValue(new Error("reporting unavailable")),
+	})(request());
+	expect(deps.report).toHaveBeenCalledExactlyOnceWith(error);
+	expect(await response.json()).toMatchObject({ processed: 0, failed: 0 });
 });

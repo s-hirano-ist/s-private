@@ -137,20 +137,26 @@ struct BackendClientTests {
     }
     @Test("RSS uses the generated contracts for list, save, read, subscriptions and import")
     func rssContracts() async throws {
-        let page = Data(#"{"snapshotRevision":7,"newerCount":2,"offset":50,"feeds":[{"id":"feed","url":"https://example.com/rss","title":"News","folder":"Tech","lastFetchedAt":null,"error":null}],"unread":[{"id":"entry","feedId":"feed","url":"https://example.com/entry","title":"Article","publishedAt":null,"receivedAt":"2026-11-17T00:00:00.000Z","imageUrl":"https://example.com/image.jpg","savedId":"saved"}],"saved":[],"unreadCount":51,"savedCount":0}"#.utf8)
+        let page = Data(#"{"nextCursor":null,"count":51,"unread":[{"id":"entry","feedId":"feed","url":"https://example.com/entry","title":"Article","publishedAt":null,"receivedAt":"2026-11-17T00:00:00.000Z","imageUrl":"https://example.com/image.jpg","savedId":"saved"}],"saved":[]}"#.utf8)
+        let delta = Data(#"{"throughRevision":7,"nextCursor":null,"reset":false,"changes":[{"kind":"unreadDelete","id":"gone"}],"feeds":[{"id":"feed","url":"https://example.com/rss","title":"News","folder":"Tech","lastFetchedAt":null,"error":null}]}"#.utf8)
         let added = Data(#"{"added":true}"#.utf8)
         let saveResult = Data(#"{"added":true,"saved":{"id":"saved","url":"https://example.com/entry","title":"Article","publishedAt":null,"savedAt":"2026-11-18T00:00:00Z"}}"#.utf8)
-        let stub = APIStub([(200, page), (200, saveResult), (204, Data()), (204, Data()), (200, added), (204, Data()), (200, Data(#"{"added":1,"duplicates":2,"invalid":3}"#.utf8))])
+        let stub = APIStub([(200, page), (200, delta), (200, saveResult), (204, Data()), (204, Data()), (200, added), (204, Data()), (200, Data(#"{"added":1,"duplicates":2,"invalid":3}"#.utf8))])
         let api = client(stub)
-        let result = try await api.rssPage(.unread, offset: 50, snapshotRevision: 7)
+        let result = try await api.rssBootstrap(.unread, cursor: "anchor")
         #expect(result.count == 51)
-        #expect(result.feeds.first?.folder == "Tech")
+        #expect(result.nextCursor == nil)
+        let updates = try await api.rssChanges(after: 3, through: 7, cursor: "5:1")
+        #expect(updates.feeds.first?.folder == "Tech")
+        #expect(updates.through == 7)
+        guard case .removeUnread("gone") = updates.changes.first else {
+            Issue.record("Expected an unread deletion")
+            return
+        }
         let entry = try #require(result.entries.first)
         #expect(entry.savedID == "saved")
         let stored = try await api.rssSave(entry)
         #expect(stored.savedID == "saved")
-        #expect(result.snapshotRevision == 7)
-        #expect(result.offset == 50)
         try await api.rssRead(ids: [entry.id])
         try await api.rssUnsave(id: "saved")
         try await api.rssSubscribe(url: "https://example.com/rss", title: "News", folder: "Tech")
@@ -159,12 +165,13 @@ struct BackendClientTests {
         #expect(imported.duplicates == 2)
         let requests = await stub.requests
         #expect(requests[0].path?.contains("view=unread") == true)
-        #expect(requests[0].path?.contains("offset=50") == true)
-        #expect(requests[0].path?.contains("snapshotRevision=7") == true)
-        #expect(requests.dropFirst().map(\.path) == ["/rss/saved", "/rss/read", "/rss/saved/saved", "/rss/feeds", "/rss/feeds/feed", "/rss/import"])
-        let saved = try JSONDecoder().decode(Components.Schemas.RssEntryInput.self, from: requests[1].body)
+        #expect(requests[0].path?.contains("cursor=anchor") == true)
+        #expect(requests[1].path?.contains("afterRevision=3") == true)
+        #expect(requests[1].path?.contains("throughRevision=7") == true)
+        #expect(requests.dropFirst(2).map(\.path) == ["/rss/saved", "/rss/read", "/rss/saved/saved", "/rss/feeds", "/rss/feeds/feed", "/rss/import"])
+        let saved = try JSONDecoder().decode(Components.Schemas.RssEntryInput.self, from: requests[2].body)
         #expect(saved.imageUrl == "https://example.com/image.jpg")
-        let read = try JSONDecoder().decode(Components.Schemas.RssReadInput.self, from: requests[2].body)
+        let read = try JSONDecoder().decode(Components.Schemas.RssReadInput.self, from: requests[3].body)
         #expect(read.ids == ["entry"])
     }
 

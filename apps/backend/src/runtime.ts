@@ -8,6 +8,7 @@ import { createMobileChunkStore } from "@s-hirano-ist/s-infrastructure/mobile/s3
 import { createBackendNotificationService } from "@s-hirano-ist/s-infrastructure/notifications/pushover-service";
 import { ServerLogger } from "@s-hirano-ist/s-infrastructure/observability/server-logger";
 import { createRssRepository } from "@s-hirano-ist/s-infrastructure/rss/repository";
+import { pruneRssChanges } from "@s-hirano-ist/s-infrastructure/rss/sync";
 import { createVectorSearch } from "@s-hirano-ist/s-infrastructure/search/vector-search";
 import { createBooksStorageService } from "@s-hirano-ist/s-infrastructure/shared/books-storage-service";
 import { createImagesStorageService } from "@s-hirano-ist/s-infrastructure/shared/images-storage-service";
@@ -173,6 +174,10 @@ export function createBackendRuntime(env: BackendEnv) {
 			})(request),
 		cleanupMedia: createMediaCleanupCron(env, services.cleanupMedia),
 		refreshRss: createRssRefreshCron(env, {
+			pruneChanges: (now) =>
+				tenantContext.run({ userId: "rss-cron", system: true }, () =>
+					pruneRssChanges(database, now),
+				),
 			due: (now, limit) =>
 				tenantContext.run({ userId: "rss-cron", system: true }, () =>
 					createRssRepository(database, rssRetryComplete).due(now, limit),

@@ -74,6 +74,10 @@ export function createRssService(
 		}
 	}
 	return {
+		bootstrap: (...args: Parameters<RssRepository["bootstrap"]>) =>
+			repository.bootstrap(...args),
+		changes: (...args: Parameters<RssRepository["changes"]>) =>
+			repository.changes(...args),
 		page: (
 			owner: string,
 			offset: number,

@@ -159,7 +159,7 @@ final class RssReaderModel {
         await startSynchronization(bypassThrottle: true)?.value
     }
 
-    // Pull-to-refresh waits for the first DB page of the selected list, not the offline copy.
+    // Pull-to-refresh releases after the first page of a background download.
     func refresh(_ list: RssList) async {
         let current = session
         await restoreCache()
@@ -254,94 +254,148 @@ final class RssReaderModel {
     private func loadAll(_ current: RssSession, version: UUID) async throws {
         let fence = RssSession()
         metadataFence = fence
-        if isComplete, let cachedRevision = snapshot.snapshotRevision {
-            let status = try await client.rssFeedStatus()
-            try checkRead(current, version)
-            if status.snapshotRevision == cachedRevision {
-                discardUnreadPreview()
-                // Timestamps and fetch errors can change independently of the article lists.
-                if snapshot.feeds != status.feeds { snapshot.feeds = status.feeds }
-                receivedFirstPage(.unread)
-                receivedFirstPage(.saved)
-                return
-            }
+        if isComplete, let revision = snapshot.snapshotRevision,
+            let complete = try await catchUp(snapshot, after: revision, preview: true, session: current, version: version) {
+            try await commit(complete, fence: fence, session: current, version: version)
+            return
         }
         for attempt in 0..<2 {
             do {
-                let firstUnread = try await client.rssPage(.unread, offset: 0, snapshotRevision: nil)
+                let status = try await client.rssFeedStatus()
                 try checkRead(current, version)
-                try validateFirstPage(firstUnread)
-                firstPageCounts[.unread] = firstUnread.count
-                if isComplete {
-                    let additions = firstUnread.entries.filter { !unreadIDs.contains($0.id) }
-                    let feeds = additions.isEmpty ? nil : firstUnread.feeds
-                    if additions != newUnreadEntries || previewFeeds != feeds {
-                        newUnreadEntries = additions
-                        previewFeeds = feeds
-                        dataRevision += 1
-                    }
-                } else {
-                    snapshot.feeds = firstUnread.feeds
-                    snapshot.unread = firstUnread.entries
-                    changed()
+                let unread = try await client.rssBootstrap(.unread, cursor: nil)
+                try checkRead(current, version)
+                try publishFirstPage(unread, list: .unread, feeds: status.feeds)
+                let saved = try await client.rssBootstrap(.saved, cursor: nil)
+                try checkRead(current, version)
+                try publishFirstPage(saved, list: .saved, feeds: status.feeds)
+                let unreadEntries = try await download(.unread, first: unread, session: current, version: version)
+                let savedEntries = try await download(.saved, first: saved, session: current, version: version)
+                let initial = RssSnapshot(feeds: status.feeds, unread: unreadEntries, saved: savedEntries)
+                // The keyset scan may overlap server writes. Replay from before its first page.
+                guard let complete = try await catchUp(initial, after: status.snapshotRevision,
+                                                       preview: false, session: current, version: version) else {
+                    throw RssError.changingPages
                 }
-                receivedFirstPage(.unread)
-                let firstSaved = try await client.rssPage(.saved, offset: 0, snapshotRevision: nil)
-                try checkRead(current, version)
-                try validateFirstPage(firstSaved)
-                guard firstSaved.snapshotRevision == firstUnread.snapshotRevision else { throw RssError.changingPages }
-                firstPageCounts[.saved] = firstSaved.count
-                receivedFirstPage(.saved)
-                if !isComplete { snapshot.saved = firstSaved.entries; changed() }
-                let unread = try await download(.unread, first: firstUnread, session: current, version: version)
-                let saved = try await download(.saved, first: firstSaved, session: current, version: version)
-                try checkRead(current, version)
-                let complete = RssSnapshot(feeds: saved.feeds, unread: unread.entries, saved: saved.entries,
-                                           fetchedAt: .now, snapshotRevision: firstUnread.snapshotRevision)
-                try await cache.save(complete, scope: scope, session: fence)
-                try checkRead(current, version)
-                snapshot = complete
-                newUnreadEntries = []
-                previewFeeds = nil
-                isComplete = true
-                cacheDirty = false
-                changed()
+                try await commit(complete, fence: fence, session: current, version: version)
                 return
-            } catch RssError.changingPages { if attempt == 1 { throw RssError.changingPages } }
+            } catch RssError.changingPages {
+                if attempt == 1 { throw RssError.changingPages }
+            }
         }
     }
 
-    private func validateFirstPage(_ page: RssPage) throws {
-        guard page.count >= 0, page.count <= 1_000_050, page.offset == 0,
-            page.entries.count <= min(50, page.count), Set(page.entries.map(\.id)).count == page.entries.count else { throw RssError.changingPages }
+    private func publishFirstPage(_ page: RssBootstrapPage, list: RssList, feeds: [RssFeed]) throws {
+        guard page.count >= page.entries.count, page.entries.count <= 50,
+            (page.nextCursor != nil) == (page.count > page.entries.count),
+            Set(page.entries.map(\.id)).count == page.entries.count else { throw RssError.changingPages }
+        firstPageCounts[list] = page.count
+        if !isComplete {
+            snapshot.feeds = feeds
+            if list == .unread { snapshot.unread = page.entries } else { snapshot.saved = page.entries }
+            changed()
+        }
+        receivedFirstPage(list)
     }
 
-    private func download(_ list: RssList, first: RssPage, session current: RssSession, version: UUID) async throws -> RssPage {
+    private func download(_ list: RssList, first: RssBootstrapPage, session current: RssSession, version: UUID) async throws -> [RssEntry] {
         var entries = first.entries
         var ids = Set(entries.map(\.id))
-        var offset = 50
+        var cursor = first.nextCursor
+        var visited: Set<String> = []
         var lastPublication = ContinuousClock.now
-        while entries.count < first.count {
-            let page = try await client.rssPage(list, offset: offset, snapshotRevision: list == .unread ? first.snapshotRevision : nil)
+        while let requested = cursor {
+            guard visited.insert(requested).inserted else { throw RssError.changingPages }
+            let page = try await client.rssBootstrap(list, cursor: requested)
             try checkRead(current, version)
-            guard page.offset == offset, page.count == first.count, !page.entries.isEmpty, page.entries.count <= 50,
-                page.snapshotRevision == first.snapshotRevision else { throw RssError.changingPages }
+            guard page.entries.count <= 50, page.nextCursor == nil || !page.entries.isEmpty else { throw RssError.changingPages }
             for entry in page.entries {
                 guard ids.insert(entry.id).inserted else { throw RssError.changingPages }
                 entries.append(entry)
             }
-            offset += 50
-            if !isComplete && (entries.count == 100 || lastPublication.duration(to: .now) >= .milliseconds(250)) {
+            cursor = page.nextCursor
+            if !isComplete && (entries.count <= 100 || cursor == nil || lastPublication.duration(to: .now) >= .milliseconds(250)) {
                 if list == .unread { snapshot.unread = entries } else { snapshot.saved = entries }
                 changed()
                 lastPublication = .now
             }
         }
-        let verification = try await client.rssPage(list, offset: 0, snapshotRevision: nil)
+        return entries
+    }
+
+    private func catchUp(_ base: RssSnapshot, after revision: Int, preview: Bool,
+                         session current: RssSession, version: UUID) async throws -> RssSnapshot? {
+        var page = try await client.rssChanges(after: revision, through: nil, cursor: nil)
         try checkRead(current, version)
-        guard entries.count == first.count, verification.offset == 0, verification.count == first.count,
-            verification.snapshotRevision == first.snapshotRevision, verification.entries == first.entries else { throw RssError.changingPages }
-        return .init(feeds: verification.feeds, entries: entries, count: entries.count, snapshotRevision: first.snapshotRevision)
+        guard !page.reset else { return nil }
+        let through = page.through
+        let feeds = page.feeds
+        guard through >= revision else { throw RssError.changingPages }
+        if preview {
+            if page.nextCursor != nil {
+                publishUnreadPreview(page.changes, feeds: feeds, baseCount: base.unread.count)
+                receivedFirstPage(.unread)
+                receivedFirstPage(.saved)
+            }
+            if through == revision && page.nextCursor == nil && page.changes.isEmpty {
+                var unchanged = base
+                unchanged.feeds = feeds
+                return unchanged
+            }
+        }
+        var changes = page.changes
+        var visited: Set<String> = []
+        while let cursor = page.nextCursor {
+            guard visited.insert(cursor).inserted else { throw RssError.changingPages }
+            page = try await client.rssChanges(after: revision, through: through, cursor: cursor)
+            try checkRead(current, version)
+            guard !page.reset else { return nil }
+            guard page.through == through else { throw RssError.changingPages }
+            changes.append(contentsOf: page.changes)
+        }
+        let events = changes
+        return await Task.detached(priority: .userInitiated) {
+            base.applying(events, feeds: feeds, revision: through)
+        }.value
+    }
+
+    private func publishUnreadPreview(_ changes: [RssChange], feeds: [RssFeed], baseCount: Int) {
+        var byID: [String: RssEntry] = [:]
+        let feedIDs = Set(feeds.map(\.id))
+        for change in changes {
+            switch change {
+            case let .unread(entry):
+                if !unreadIDs.contains(entry.id), let id = entry.feedID, feedIDs.contains(id) {
+                    byID[entry.id] = entry
+                }
+            case let .removeUnread(id): byID[id] = nil
+            default: break
+            }
+        }
+        guard !byID.isEmpty else { discardUnreadPreview(); return }
+        newUnreadEntries = byID.values.sorted(by: RssSnapshot.newestFirst)
+        previewFeeds = feeds
+        firstPageCounts[.unread] = baseCount + newUnreadEntries.count
+        dataRevision += 1
+    }
+
+    private func commit(_ complete: RssSnapshot, fence: RssSession,
+                        session current: RssSession, version: UUID) async throws {
+        try checkRead(current, version)
+        if isComplete && snapshot == complete {
+            discardUnreadPreview()
+        } else {
+            try await cache.save(complete, scope: scope, session: fence)
+            try checkRead(current, version)
+            snapshot = complete
+            newUnreadEntries = []
+            previewFeeds = nil
+            isComplete = true
+            cacheDirty = false
+            changed()
+        }
+        receivedFirstPage(.unread)
+        receivedFirstPage(.saved)
     }
 
     func markRead(_ entries: [RssEntry], sessionID expected: UUID? = nil) async {
@@ -642,12 +696,13 @@ final class RssReaderModel {
     }
 
     #if DEBUG
-    func useFixtures(offline: Bool = false, live: Bool = false) {
+    func useFixtures(offline: Bool = false, live: Bool = false, bootstrap: Bool = false) {
         invalidateSession()
         fixtureMode = !live
         isOnline = !offline
-        snapshot = RssFixtureClient.snapshot
-        isComplete = true
+        snapshot = bootstrap ? RssSnapshot() : RssFixtureClient.snapshot
+        if live && !bootstrap { snapshot.snapshotRevision = 0 }
+        isComplete = !bootstrap
         changed()
     }
     #endif
