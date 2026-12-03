@@ -30,19 +30,31 @@ public enum BackendAPI {
         ])
     }
 
+    public static func widgetClient(serverURL: URL, accessToken: String) -> Client {
+        authenticatedClient(serverURL: serverURL, accessToken: accessToken,
+                            transport: URLSessionTransport(configuration: .init(session: widgetSession)))
+    }
+
     private static func transport() -> URLSessionTransport {
         URLSessionTransport(configuration: .init(session: session))
     }
 
     // Native API calls must not inherit Web cookies, cached owner data, or follow redirects.
-    private static let session: URLSession = {
+    private static let session = makeSession()
+    private static let widgetSession = makeSession(timeout: 8)
+
+    private static func makeSession(timeout: TimeInterval? = nil) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
+        if let timeout {
+            configuration.timeoutIntervalForRequest = timeout
+            configuration.timeoutIntervalForResource = timeout
+        }
         configuration.httpShouldSetCookies = false
         configuration.httpCookieStorage = nil
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: configuration, delegate: RejectRedirects(), delegateQueue: nil)
-    }()
+    }
 }
 
 private struct BearerMiddleware: ClientMiddleware {

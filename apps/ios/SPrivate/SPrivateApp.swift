@@ -174,6 +174,11 @@ struct SPrivateApp: App {
                     await localIntelligence.activateCurrentOwner()
                     if authentication.status == .authenticated { await sync.synchronize() }
                 }
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    if phase == .active && !useListFixtures {
+                        authentication.dashboardWidget.update(authentication: authentication)
+                    }
+                }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active && !useListFixtures {
                         sharedInbox.reload()
@@ -182,6 +187,7 @@ struct SPrivateApp: App {
                     }
                 }
                 .onChange(of: authentication.status) { _, status in
+                    if !useListFixtures { authentication.dashboardWidget.update(authentication: authentication) }
                     configureRss()
                     if status == .signedOut || status == .unavailable {
                         try? SharedCategoryStore().clear()
@@ -190,6 +196,7 @@ struct SPrivateApp: App {
                     if status == .authenticated && !useListFixtures { Task { await sync.synchronize(force: true) } }
                 }
                 .onChange(of: authentication.ownerKey) { _, _ in
+                    if !useListFixtures { authentication.dashboardWidget.update(authentication: authentication) }
                     configureRss()
                     try? SharedCategoryStore().clear()
                     Task { await localIntelligence.activateCurrentOwner() }

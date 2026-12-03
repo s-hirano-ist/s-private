@@ -6,5 +6,10 @@
 	<array>
 		<string>group.ist.s-hirano.s-private</string>
 	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)ist.s-hirano.s-private</string>
+		<string>$(AppIdentifierPrefix)ist.s-hirano.s-private.widget.shared</string>
+	</array>
 </dict>
 </plist>

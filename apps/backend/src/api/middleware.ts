@@ -23,6 +23,8 @@ export function registerApiMiddleware(app: ApiApp, auth: ApiAuth) {
 					throw new ApiError("FORBIDDEN");
 			}
 		} else {
+			if (authorization.startsWith("Bearer mdw_"))
+				throw new ApiError("UNAUTHORIZED");
 			owner = await auth.authenticateBearer(c.req.raw);
 		}
 		c.set("owner", owner);

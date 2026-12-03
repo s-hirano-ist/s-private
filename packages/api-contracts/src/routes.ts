@@ -662,6 +662,79 @@ export const rssImportRoute = createRoute({
 		...createErrors,
 	},
 });
+const widgetRegistrationParams = z.object({ installationId: z.uuid() });
+const widgetRegistrationPath = "/widget/registrations/{installationId}";
+
+export const putWidgetRegistrationRoute = createRoute({
+	method: "put",
+	path: widgetRegistrationPath,
+	operationId: "putWidgetRegistration",
+	tags: ["widget"],
+	security: [{ bearerAuth: [] }],
+	request: {
+		params: widgetRegistrationParams,
+		body: {
+			required: true,
+			content: jsonContent(
+				z.object({ tokenHash: z.string().regex(/^[a-f0-9]{64}$/u) }),
+			),
+		},
+	},
+	responses: {
+		200: {
+			description: "Registered widget credential",
+			content: jsonContent(
+				z
+					.object({
+						expiresAt: z.iso.datetime().openapi({ format: "date-time" }),
+					})
+					.openapi("WidgetRegistration"),
+			),
+		},
+		401: errorResponses[401],
+		403: errorResponses[403],
+		409: errorResponses[409],
+		422: errorResponses[422],
+	},
+});
+
+export const deleteWidgetRegistrationRoute = createRoute({
+	method: "delete",
+	path: widgetRegistrationPath,
+	operationId: "deleteWidgetRegistration",
+	tags: ["widget"],
+	security: [{ bearerAuth: [] }],
+	request: { params: widgetRegistrationParams },
+	responses: {
+		204: { description: "Widget credential revoked" },
+		401: errorResponses[401],
+		403: errorResponses[403],
+		422: errorResponses[422],
+	},
+});
+
+export const widgetCountsRoute = createRoute({
+	method: "get",
+	path: "/widget/counts",
+	operationId: "getWidgetCounts",
+	tags: ["widget"],
+	security: [{ widgetBearerAuth: [] }],
+	responses: {
+		200: {
+			description: "Dashboard totals for the registered owner",
+			content: jsonContent(
+				z
+					.object({
+						unreadRssCount: z.number().int().nonnegative(),
+						unexportedArticleCount: z.number().int().nonnegative(),
+					})
+					.openapi("WidgetCounts"),
+			),
+		},
+		401: errorResponses[401],
+	},
+});
+
 export const apiRoutes = [
 	rssPageRoute,
 	rssBootstrapRoute,
@@ -697,4 +770,7 @@ export const apiRoutes = [
 	subscribeRoute,
 	unsubscribeRoute,
 	testPushRoute,
+	widgetCountsRoute,
+	putWidgetRegistrationRoute,
+	deleteWidgetRegistrationRoute,
 ];

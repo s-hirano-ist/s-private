@@ -39,6 +39,7 @@ targets:
     sources:
       - path: SPrivate
       - path: Shared
+      - path: DashboardWidgetShared
     dependencies:
       - sdk: CoreSpotlight.framework
       - sdk: FoundationModels.framework
@@ -48,6 +49,8 @@ targets:
       - target: SPrivateShareExtension
         embed: true
       - target: SPrivateSpotlightExtension
+        embed: true
+      - target: SPrivateWidget
         embed: true
     settings:
       base:
@@ -66,6 +69,7 @@ targets:
         Auth0Domain: $(AUTH0_DOMAIN)
         Auth0Audience: $(AUTH0_AUDIENCE)
         MobileAPIBaseURL: $(MOBILE_API_BASE_URL)
+        WidgetKeychainGroup: $(AppIdentifierPrefix)ist.s-hirano.s-private.widget.shared
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleURLTypes:
@@ -127,6 +131,31 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.spotlight.index
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SpotlightIndexRequestHandler
+  SPrivateWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: SPrivateWidget
+      - path: DashboardWidgetShared
+    dependencies:
+      - package: SPrivateAPI
+    settings:
+      base:
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_ENTITLEMENTS: SPrivateWidget/SPrivateWidget.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: ist.s-hirano.s-private.widget
+        SKIP_INSTALL: YES
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+    info:
+      path: SPrivateWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Memdex
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WidgetKeychainGroup: $(AppIdentifierPrefix)ist.s-hirano.s-private.widget.shared
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
   SPrivateTests:
     type: bundle.unit-test
     platform: iOS

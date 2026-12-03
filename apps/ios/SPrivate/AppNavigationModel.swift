@@ -58,7 +58,12 @@ final class AppNavigationModel: ObservableObject, @unchecked Sendable {
     }
 
     func open(url: URL) {
-        guard url.scheme == "memdex", url.host == "content" else { return }
+        guard url.scheme == "memdex" else { return }
+        if url.host == "widget", url.path == "/rss" {
+            selectedTab = .rss
+            return
+        }
+        guard url.host == "content" else { return }
         let components = url.pathComponents.filter { $0 != "/" }
         guard components.count >= 2, let domain = MobileDomain(rawValue: components[0]) else { return }
         open(domain: domain, recordID: components.dropFirst().joined(separator: "/"))

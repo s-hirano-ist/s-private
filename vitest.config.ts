@@ -4,7 +4,10 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite-plus/test/config";
 
 const sourceAliases = ["application", "infrastructure"].map((name) => ({
-	find: new RegExp(`^@s-hirano-ist/s-${name}/(rss|notifications)/(.*)$`, "u"),
+	find: new RegExp(
+		`^@s-hirano-ist/s-${name}/(rss|notifications|widget)/(.*)$`,
+		"u",
+	),
 	replacement: fileURLToPath(
 		new URL(`./packages/${name}/src/$1/$2`, import.meta.url),
 	),
