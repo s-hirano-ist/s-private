@@ -487,17 +487,24 @@ final class RssUITests: XCTestCase {
     }
 
     @MainActor
-    func testRebuiltUnreadRowsAppearWithoutAcceptingNewArrivals() {
+    func testRebuiltUnreadRowsAppearBeforeTheCacheIsComplete() {
         let app = launch(controlledPages: true, infiniteScroll: true, extraArguments: ["-ui-testing-rss-missing-unread"])
         waitForHeldPage(app)
         let toggle = app.buttons["rss-status-filter"]
-        XCTAssertEqual(toggle.label, "未読 (0)")
+        let unread = app.buttons["rss-entry-fixture-unread"]
+        let readAll = app.buttons["rss-read-all"]
+        XCTAssertTrue(unread.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.label.replacingOccurrences(of: ",", with: ""), "未読 (1785)")
+        XCTAssertFalse(readAll.isEnabled)
+        XCTAssertFalse(app.buttons["rss-show-new"].exists)
+        attach(app, name: "rss-recovery-first-page")
         toggle.tap()
         XCTAssertTrue(app.buttons["rss-entry-fixture-saved"].waitForExistence(timeout: 5))
         toggle.tap()
         releaseRemainingPages(app)
-        XCTAssertTrue(app.buttons["rss-entry-fixture-unread"].waitForExistence(timeout: 10))
-        XCTAssertEqual(toggle.label, "未読 (55)")
+        XCTAssertTrue(readAll.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        XCTAssertTrue(unread.exists)
+        XCTAssertEqual(toggle.label.replacingOccurrences(of: ",", with: ""), "未読 (1785)")
         XCTAssertFalse(app.buttons["rss-show-new"].exists)
         attach(app, name: "rss-recovered-unread")
     }

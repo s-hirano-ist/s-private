@@ -476,7 +476,8 @@ struct RssReaderView: View {
         let newEntries = rss.newUnreadEntries
         let feeds = rss.displayFeeds
         let accepted = acceptedIDs
-        let wasInitialized = initialized && presentationIdentity == key.identity && displayedKey?.unreadBaseline == key.unreadBaseline
+        let wasInitialized = initialized && !rss.isRecoveringUnread
+            && presentationIdentity == key.identity && displayedKey?.unreadBaseline == key.unreadBaseline
         let complete = rss.isComplete
         // Capture value inputs on the UI actor, then build the full-list projection off it.
         let work = Task.detached(priority: .userInitiated) {

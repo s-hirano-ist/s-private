@@ -54,7 +54,8 @@
                         savedID: "fixture-saved")
                 ], fetchedAt: .now)
             if usesScrollFixture {
-                value.unread += (1..<55).map {
+                let unreadCount = usesMissingUnreadFixture ? 1_785 : 55
+                value.unread += (1..<unreadCount).map {
                     .init(id: "fixture-large-unread-\($0)", feedID: "fixture-feed", url: "https://example.com/large/\($0)", title: "Unread article \($0)")
                 }
                 value.saved += (1..<55).map {

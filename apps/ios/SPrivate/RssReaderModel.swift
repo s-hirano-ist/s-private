@@ -8,6 +8,7 @@ import SPrivateAPI
 final class RssReaderModel {
     private(set) var snapshot = RssSnapshot()
     private(set) var newUnreadEntries: [RssEntry] = []
+    private(set) var isRecoveringUnread = false
     private var previewFeeds: [RssFeed]?
     var displayFeeds: [RssFeed] { previewFeeds ?? snapshot.feeds }
     private(set) var isLoading = false
@@ -306,6 +307,16 @@ final class RssReaderModel {
             snapshot.feeds = feeds
             if list == .unread { snapshot.unread = page.entries } else { snapshot.saved = page.entries }
             changed()
+        } else if list == .unread && snapshot.unread.isEmpty {
+            if page.entries.isEmpty {
+                discardUnreadPreview()
+            } else {
+                // Keep the committed cache intact while displaying the recovered prefix.
+                isRecoveringUnread = true
+                newUnreadEntries = page.entries
+                previewFeeds = feeds
+                dataRevision += 1
+            }
         }
         receivedFirstPage(list)
     }
@@ -316,6 +327,7 @@ final class RssReaderModel {
         var cursor = first.nextCursor
         var visited: Set<String> = []
         var lastPublication = ContinuousClock.now
+        let publishRecovery = list == .unread && isRecoveringUnread
         while let requested = cursor {
             guard visited.insert(requested).inserted else { throw RssError.changingPages }
             let page = try await client.rssBootstrap(list, cursor: requested)
@@ -326,9 +338,15 @@ final class RssReaderModel {
                 entries.append(entry)
             }
             cursor = page.nextCursor
-            if !isComplete && (entries.count <= 100 || cursor == nil || lastPublication.duration(to: .now) >= .milliseconds(250)) {
-                if list == .unread { snapshot.unread = entries } else { snapshot.saved = entries }
-                changed()
+            if (!isComplete || publishRecovery)
+                && (entries.count <= 100 || cursor == nil || lastPublication.duration(to: .now) >= .milliseconds(250)) {
+                if publishRecovery {
+                    newUnreadEntries = entries
+                    dataRevision += 1
+                } else {
+                    if list == .unread { snapshot.unread = entries } else { snapshot.saved = entries }
+                    changed()
+                }
                 lastPublication = .now
             }
         }
@@ -401,6 +419,7 @@ final class RssReaderModel {
             try checkRead(current, version)
             snapshot = complete
             if replacingEmptyUnread && !complete.unread.isEmpty { unreadBaseline += 1 }
+            isRecoveringUnread = false
             newUnreadEntries = []
             previewFeeds = nil
             isComplete = true
@@ -662,6 +681,7 @@ final class RssReaderModel {
     }
     private func discardUnreadPreview() {
         guard previewFeeds != nil else { return }
+        isRecoveringUnread = false
         newUnreadEntries = []
         previewFeeds = nil
         dataRevision += 1
@@ -715,7 +735,7 @@ final class RssReaderModel {
         isOnline = !offline
         snapshot = bootstrap ? RssSnapshot() : RssFixtureClient.snapshot
         if RssFixtureClient.usesMissingUnreadFixture { snapshot.unread = [] }
-        if live && !bootstrap { snapshot.snapshotRevision = 0 }
+        if live && !bootstrap && !RssFixtureClient.usesMissingUnreadFixture { snapshot.snapshotRevision = 0 }
         isComplete = !bootstrap
         changed()
     }
