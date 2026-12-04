@@ -20,6 +20,7 @@ final class RssReaderModel {
     private(set) var sessionID = UUID()
     private(set) var identityID = UUID()
     private(set) var dataRevision = 0
+    private(set) var unreadBaseline = 0
     private(set) var pendingKeys: Set<String> = []
     private(set) var isClearingCache = false
     private var operationError: String?
@@ -254,10 +255,20 @@ final class RssReaderModel {
     private func loadAll(_ current: RssSession, version: UUID) async throws {
         let fence = RssSession()
         metadataFence = fence
+        let replacingEmptyUnread = isComplete && snapshot.unread.isEmpty
         if isComplete, let revision = snapshot.snapshotRevision,
             let complete = try await catchUp(snapshot, after: revision, preview: true, session: current, version: version) {
-            try await commit(complete, fence: fence, session: current, version: version)
-            return
+            try checkRead(current, version)
+            var needsBootstrap = false
+            if replacingEmptyUnread, complete.unread.isEmpty, let through = complete.snapshotRevision {
+                // The journal can advance an incomplete local list without detecting missing rows.
+                needsBootstrap = try await client.rssHasUnread(at: through)
+                try checkRead(current, version)
+            }
+            if !needsBootstrap {
+                try await commit(complete, fence: fence, session: current, version: version)
+                return
+            }
         }
         for attempt in 0..<2 {
             do {
@@ -277,7 +288,8 @@ final class RssReaderModel {
                                                        preview: false, session: current, version: version) else {
                     throw RssError.changingPages
                 }
-                try await commit(complete, fence: fence, session: current, version: version)
+                try await commit(complete, fence: fence, session: current, version: version,
+                                 replacingEmptyUnread: replacingEmptyUnread)
                 return
             } catch RssError.changingPages {
                 if attempt == 1 { throw RssError.changingPages }
@@ -380,7 +392,7 @@ final class RssReaderModel {
     }
 
     private func commit(_ complete: RssSnapshot, fence: RssSession,
-                        session current: RssSession, version: UUID) async throws {
+                        session current: RssSession, version: UUID, replacingEmptyUnread: Bool = false) async throws {
         try checkRead(current, version)
         if isComplete && snapshot == complete {
             discardUnreadPreview()
@@ -388,6 +400,7 @@ final class RssReaderModel {
             try await cache.save(complete, scope: scope, session: fence)
             try checkRead(current, version)
             snapshot = complete
+            if replacingEmptyUnread && !complete.unread.isEmpty { unreadBaseline += 1 }
             newUnreadEntries = []
             previewFeeds = nil
             isComplete = true
@@ -701,6 +714,7 @@ final class RssReaderModel {
         fixtureMode = !live
         isOnline = !offline
         snapshot = bootstrap ? RssSnapshot() : RssFixtureClient.snapshot
+        if RssFixtureClient.usesMissingUnreadFixture { snapshot.unread = [] }
         if live && !bootstrap { snapshot.snapshotRevision = 0 }
         isComplete = !bootstrap
         changed()

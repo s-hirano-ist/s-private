@@ -46,6 +46,7 @@ struct RssReaderView: View {
     private struct PresentationKey: Hashable {
         let identity: UUID
         let revision: Int
+        let unreadBaseline: Int
         let list: RssList
         let feedID: String
         let acceptance: Int
@@ -53,7 +54,7 @@ struct RssReaderView: View {
         let savedFilter: RssSavedFilter
     }
     private var presentationKey: PresentationKey {
-        .init(identity: rss.identityID, revision: rss.dataRevision, list: list, feedID: feedID,
+        .init(identity: rss.identityID, revision: rss.dataRevision, unreadBaseline: rss.unreadBaseline, list: list, feedID: feedID,
               acceptance: acceptanceVersion, unreadQuery: list == .unread ? RssSavedFilter.trim(unreadQuery) : "",
               savedFilter: list == .saved ? savedFilter : .init())
     }
@@ -475,7 +476,7 @@ struct RssReaderView: View {
         let newEntries = rss.newUnreadEntries
         let feeds = rss.displayFeeds
         let accepted = acceptedIDs
-        let wasInitialized = initialized && presentationIdentity == key.identity
+        let wasInitialized = initialized && presentationIdentity == key.identity && displayedKey?.unreadBaseline == key.unreadBaseline
         let complete = rss.isComplete
         // Capture value inputs on the UI actor, then build the full-list projection off it.
         let work = Task.detached(priority: .userInitiated) {

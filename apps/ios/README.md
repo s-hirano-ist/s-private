@@ -461,8 +461,9 @@ sign-out/sign-in boundaries.
 Initial downloads use the RSS keyset endpoint and catch up from the revision
 recorded before the scan. Once the cache is complete, the generated RSS changes
 endpoint returns updates and removals after the last committed revision. Article
-metadata only downloads again as part of a full sync if the change history is
-unavailable. Concurrent refresh gestures join one pass. JSON encoding/decoding and SwiftData commits run off the main actor;
+metadata downloads again as part of a full sync if the change history is
+unavailable or the server still has unread articles at the revision of an empty
+local unread list. Concurrent refresh gestures join one pass. JSON encoding/decoding and SwiftData commits run off the main actor;
 cache generations are fenced against cancelled writes. Filtering/source lookups
 update with data/filter changes, independently of polling progress. RSS thumbnails
 use four cancellable loaders, a 5 MiB response limit, display-sized ImageIO decoding

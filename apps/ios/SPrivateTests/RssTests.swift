@@ -22,6 +22,7 @@ private final class RssTestClient: RssClient {
     var pageDelay: Duration?
     var requests: [(RssList, Int)] = []
     var feedStatusRequests = 0
+    var unreadChecks: [Int] = []
     var feedStatusError: URLError?
     var reads: [[String]] = []
     var refreshes = 0
@@ -54,6 +55,10 @@ private final class RssTestClient: RssClient {
         bootstrapSnapshot = RssSnapshot(feeds: feeds, unread: unread, saved: saved)
         history.snapshots[revision] = bootstrapSnapshot
         return (feeds, revision)
+    }
+    func rssHasUnread(at revision: Int) async throws -> Bool {
+        unreadChecks.append(revision)
+        return !(history.snapshots[revision]?.unread ?? []).isEmpty
     }
     func rssBootstrap(_ list: RssList, cursor: String?) async throws -> RssBootstrapPage {
         let offset = cursor.flatMap(Int.init) ?? 0
@@ -1021,6 +1026,60 @@ extension RssTests {
         await restored.synchronize(manual: true)
         #expect(client.requests.filter { $0.0 == .unread }.map(\.1) == [0, 50])
         #expect(restored.snapshot.snapshotRevision == client.revision)
+    }
+
+    @Test("An empty unread cache is rebuilt when the server has unread rows at the same revision",
+          arguments: [false, true])
+    func recoversMissingUnread(failFirstDownload: Bool) async throws {
+        let client = RssTestClient()
+        client.saved = [entry(200, saved: true)]
+        let store = try container()
+        let initial = model(client, container: store)
+        await initial.synchronize()
+        let revision = try #require(initial.snapshot.snapshotRevision)
+        // Simulate a complete local cache that is missing unread rows at an otherwise valid cursor.
+        client.unread = (0..<55).reversed().map { entry($0) }
+        client.revision = revision
+        let restored = model(client, container: store)
+        if failFirstDownload { client.failOffset = 50 }
+        await restored.synchronize()
+        if failFirstDownload {
+            #expect(restored.snapshot == initial.snapshot)
+            #expect(restored.unreadBaseline == 0)
+            #expect(restored.errorMessage != nil)
+            let afterFailure = model(client, container: store)
+            await afterFailure.restoreCache()
+            #expect(afterFailure.snapshot == initial.snapshot)
+            client.failOffset = nil
+            await restored.synchronize(manual: true)
+        }
+        #expect(client.unreadChecks == (failFirstDownload ? [revision, revision] : [revision]))
+        #expect(restored.errorMessage == nil)
+        #expect(restored.snapshot.unread == client.unread)
+        #expect(restored.snapshot.saved == client.saved)
+        #expect(restored.unreadBaseline == 1)
+        let relaunched = model(client, container: store)
+        await relaunched.restoreCache()
+        #expect(relaunched.snapshot == restored.snapshot)
+    }
+
+    @Test("A verified empty unread cache skips bootstrap and later arrivals keep the baseline")
+    func verifiedEmptyUnread() async throws {
+        let client = RssTestClient()
+        let rss = model(client, container: try container())
+        await rss.synchronize()
+        let revision = try #require(rss.snapshot.snapshotRevision)
+        client.requests = []
+        await rss.synchronize(manual: true)
+        #expect(client.unreadChecks == [revision])
+        #expect(client.requests.isEmpty)
+        #expect(rss.totalCount(for: .unread) == 0)
+        client.unread = [entry(1)]
+        await rss.synchronize(manual: true)
+        #expect(rss.snapshot.unread == client.unread)
+        #expect(rss.unreadBaseline == 0)
+        #expect(client.unreadChecks == [revision])
+        #expect(client.requests.isEmpty)
     }
 
     @Test("Cache deletion fences an uncooperative metadata response and remains empty after relaunch")

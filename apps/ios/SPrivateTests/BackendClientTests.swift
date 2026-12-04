@@ -135,6 +135,20 @@ struct BackendClientTests {
         #expect(deleted.domain == "notes")
         #expect(deleted.record == nil)
     }
+    @Test("RSS checks the unread count at the committed delta revision")
+    func rssUnreadCount() async throws {
+        let page = Data(#"{"snapshotRevision":7,"newerCount":4,"offset":0,"feeds":[],"unread":[],"saved":[],"unreadCount":3,"savedCount":0}"#.utf8)
+        let stub = APIStub([(200, page), (200, page)])
+        let api = client(stub)
+        #expect(try await api.rssHasUnread(at: 7))
+        await #expect(throws: RssError.self) { try await api.rssHasUnread(at: 8) }
+        let path = try #require(await stub.requests.first?.path)
+        let url = try #require(URLComponents(string: path))
+        #expect(url.path == "/rss")
+        #expect(url.queryItems?.contains(URLQueryItem(name: "snapshotRevision", value: "7")) == true)
+        #expect(url.queryItems?.contains(URLQueryItem(name: "view", value: "unread")) == true)
+    }
+
     @Test("RSS uses the generated contracts for list, save, read, subscriptions and import")
     func rssContracts() async throws {
         let page = Data(#"{"nextCursor":null,"count":51,"unread":[{"id":"entry","feedId":"feed","url":"https://example.com/entry","title":"Article","publishedAt":null,"receivedAt":"2026-11-17T00:00:00.000Z","imageUrl":"https://example.com/image.jpg","savedId":"saved"}],"saved":[]}"#.utf8)

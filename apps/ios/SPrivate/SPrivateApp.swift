@@ -81,7 +81,8 @@ struct SPrivateApp: App {
             if ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-fixtures") {
                 let bootstrap = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-bootstrap")
                 rss.useFixtures(offline: ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-offline"),
-                                live: bootstrap || ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-delayed"),
+                                live: bootstrap || RssFixtureClient.usesMissingUnreadFixture
+                                    || ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-delayed"),
                                 bootstrap: bootstrap)
                 if ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-search-shortcut") {
                     navigation.showSavedRss("Saved article", readerIdentity: rss.identityID)
