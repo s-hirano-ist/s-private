@@ -215,8 +215,8 @@ final class RecordPagingUITests: XCTestCase {
         toggle.tap()
         let search = app.textFields["article-search-field"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.tap()
-        search.typeText("Cross-domain\n")
+        app.enterText("Cross-domain", into: search)
+        search.typeText("\n")
         let row = app.buttons["domain-record-page-00"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["domain-record-page-01"].exists)
