@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.16.0](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.15.0...s-private-v4.16.0) (2026-12-05)
+
+
+### Features
+
+* **ios:** show anniversary day counts in the dashboard widget ([4a0751e](https://github.com/s-hirano-ist/s-private/commit/4a0751e777de5b9b8874aecb33ec6000672b148c))
+* **rss:** add article sorting to web and iOS ([dc7ce78](https://github.com/s-hirano-ist/s-private/commit/dc7ce7850b0b18f4b0f8bce08657cd66193e329e))
+
+
+### Bug Fixes
+
+* **ios:** shorten English anniversary widget labels ([e5d3391](https://github.com/s-hirano-ist/s-private/commit/e5d33911e015a6854e2c254745a1e96e4f48dda0))
+
+
+### Documentation
+
+* **ios:** stabilize UI checks and require passing CI ([da4b3c7](https://github.com/s-hirano-ist/s-private/commit/da4b3c7ff169e00f0f4efe0df13bc80698ef8a48))
+
 ## [4.15.0](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.14.0...s-private-v4.15.0) (2026-12-05)
 
 
