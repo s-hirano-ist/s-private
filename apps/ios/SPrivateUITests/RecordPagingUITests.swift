@@ -185,11 +185,12 @@ final class RecordPagingUITests: XCTestCase {
         XCTAssertTrue(row.isHittable)
         row.tap()
         assertPage(app, "notes", "page-28")
+        let pager = app.descendants(matching: .any)["record-pager"].firstMatch
         for index in 29...31 {
-            app.descendants(matching: .any)["record-detail-notes"].firstMatch.swipeLeft()
+            pager.swipeLeft(velocity: .slow)
             assertPage(app, "notes", String(format: "page-%02d", index))
         }
-        app.descendants(matching: .any)["record-detail-notes"].firstMatch.swipeLeft()
+        pager.swipeLeft(velocity: .slow)
         assertPage(app, "notes", "page-31")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(row.isHittable)

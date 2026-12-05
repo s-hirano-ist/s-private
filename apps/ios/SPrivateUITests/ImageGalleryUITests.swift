@@ -98,7 +98,9 @@ final class ImageGalleryUITests: XCTestCase {
 
     @MainActor
     func testSearchOpensSingleImageAndRefreshesAfterDeletion() {
-        let app = launch()
+        // This search fixture is ASCII. Use the matching keyboard language so
+        // the test exercises search and deletion without an IME composition step.
+        let app = launch(language: "en")
         app.buttons["search-button"].tap()
         let search = app.searchFields.firstMatch
         app.enterText("Gallery 0", into: search)
@@ -108,7 +110,7 @@ final class ImageGalleryUITests: XCTestCase {
         result.tap()
         XCTAssertTrue(app.galleryPosition("1 / 1").waitForExistence(timeout: 5))
         XCTAssertTrue(app.images["media-preview-image"].waitForExistence(timeout: 5))
-        confirmDelete(app)
+        confirmDelete(app, title: "Delete")
         XCTAssertTrue(app.buttons["gallery-delete"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         XCTAssertEqual(search.value as? String, "Gallery 0")
@@ -116,19 +118,19 @@ final class ImageGalleryUITests: XCTestCase {
     }
 
     @MainActor
-    private func confirmDelete(_ app: XCUIApplication) {
+    private func confirmDelete(_ app: XCUIApplication, title: String = "削除") {
         let button = app.buttons["gallery-delete"]
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         button.tap()
-        let confirmation = app.sheets.buttons["削除"].firstMatch
+        let confirmation = app.sheets.buttons[title].firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: 3))
         confirmation.tap()
     }
 
     @MainActor
-    private func launch(_ arguments: [String] = []) -> XCUIApplication {
+    private func launch(_ arguments: [String] = [], language: String = "ja") -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing-authenticated", "-ui-testing-list-fixtures", "-ui-testing-gallery", "-AppleLanguages", "(ja)"] + arguments
+        app.launchArguments = ["-ui-testing-authenticated", "-ui-testing-list-fixtures", "-ui-testing-gallery", "-AppleLanguages", "(\(language))"] + arguments
         app.launch()
         XCTAssertTrue(app.buttons["media-cell-gallery-00"].waitForExistence(timeout: 10))
         return app
