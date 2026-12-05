@@ -1,7 +1,11 @@
 "widget-name" = "Dashboard";
-"widget-description" = "Shows unread RSS and unpublished Memdex article counts.";
+"widget-description" = "Shows unread RSS, unpublished articles, and days since your anniversaries.";
 "unread-rss" = "Unread RSS";
 "unexported-articles" = "Unpublished articles";
 "open-app" = "Open Memdex to show counts";
 "counts-unavailable" = "Counts unavailable";
 "last-updated %@" = "Last updated %@";
+"anniversary-setup" = "Add anniversaries in Settings";
+"anniversary-since %@" = "Since %@";
+"anniversary-one-day" = "1 day";
+"anniversary-days %@" = "%@ days";

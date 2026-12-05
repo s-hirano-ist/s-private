@@ -1,7 +1,11 @@
 "widget-name" = "ダッシュボード";
-"widget-description" = "RSSの未読数とMemdexの未公開記事数を表示します。";
+"widget-description" = "未読RSS数、未公開記事数、記念日からの経過日数を表示します。";
 "unread-rss" = "未読RSS";
 "unexported-articles" = "未公開記事";
 "open-app" = "Memdexを開いて件数を表示";
 "counts-unavailable" = "件数を取得できません";
 "last-updated %@" = "最終取得 %@";
+"anniversary-setup" = "設定で記念日を登録";
+"anniversary-since %@" = "%@から";
+"anniversary-one-day" = "1日";
+"anniversary-days %@" = "%@日";

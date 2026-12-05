@@ -191,12 +191,16 @@ persistent sync queue and sends it when a connection and valid login exist.
 ## Dashboard widget smoke test
 
 Install the app against a backend with the dashboard migration applied. Add the
-small Memdex Dashboard widget to the Home Screen. Open Memdex while signed in
+medium Memdex Dashboard widget to the Home Screen. If upgrading from the small
+widget, add the medium size from the widget gallery. Open Memdex while signed in
 once to register it. Verify the two counts and the last fetch time, then change
 a count on the server and leave Memdex out of the foreground. WidgetKit
 schedules the fetch, with a 30-minute requested interval. Tapping the widget
-opens the RSS tab. Sign out and confirm the widget switches to setup, then sign
-in again to verify a fresh registration. Check the app and widget use the same
+opens the RSS tab. In Settings → Widget Anniversaries, add two names and start
+dates, and verify that each appears on its own row on the right. Edit and delete
+an entry to verify that the widget updates. Sign out and confirm the counts switch
+to setup while the anniversaries remain visible, then sign in again to verify a
+fresh registration. Check that the app and widget share the App Group and the
 dedicated Keychain access group in the Personal Team build.
 
 ## Offline data and synchronization
