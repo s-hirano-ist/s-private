@@ -31,6 +31,33 @@ final class RssUITests: XCTestCase {
     }
 
     @MainActor
+    func testSortPreferencesAreIndependentAndRestoredOffline() {
+        let app = launch(offline: true, language: "en")
+        let sort = app.buttons["rss-sort"]
+        let toggle = app.buttons["rss-status-filter"]
+        XCTAssertTrue(sort.waitForExistence(timeout: 5))
+        sort.tap()
+        app.buttons["By subscription · Oldest first"].tap()
+        XCTAssertTrue(app.staticTexts["News / Example Feed"].waitForExistence(timeout: 5))
+
+        toggle.tap()
+        XCTAssertEqual(sort.value as? String, "Newest first")
+        sort.tap()
+        app.buttons["Oldest first"].tap()
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(sort.waitForExistence(timeout: 5))
+        XCTAssertEqual(sort.value as? String, "By subscription · Oldest first")
+        sort.tap()
+        app.buttons["Newest first"].tap()
+        toggle.tap()
+        XCTAssertEqual(sort.value as? String, "Oldest first")
+        sort.tap()
+        app.buttons["Newest first"].tap()
+    }
+
+    @MainActor
     private func openSavedArticleMove(_ app: XCUIApplication) {
         let toggle = app.buttons["rss-status-filter"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))

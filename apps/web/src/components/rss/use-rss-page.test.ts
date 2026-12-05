@@ -96,6 +96,49 @@ test("SSR data is reused without a hydration GET", () => {
 	expect(result.current.reloading).toBe(false);
 	expect(readPage).not.toHaveBeenCalled();
 });
+test("an append rebuilds the sorted prefix if the subscriptions change order", async () => {
+	const feed = {
+		id: "a",
+		url: "https://example.com/a",
+		title: "Alpha",
+		folder: "",
+		lastFetchedAt: null,
+		error: null,
+	};
+	const other = { ...feed, id: "b", title: "Beta" };
+	const first = { ...initial, unreadCount: 60, feeds: [feed, other] };
+	const renamed = { ...first, feeds: [other, { ...feed, title: "Gamma" }] };
+	const readPage = vi
+		.fn()
+		.mockResolvedValueOnce({ ...renamed, offset: 50 })
+		.mockResolvedValueOnce(renamed)
+		.mockResolvedValueOnce({ ...renamed, offset: 50 });
+	const setError = vi.fn();
+	const { result, rerender } = renderHook(
+		({ offset }) =>
+			useRssPage(
+				first,
+				readPage,
+				offset,
+				"",
+				0,
+				setError,
+				"unread",
+				0,
+				false,
+				undefined,
+				"feed-oldest",
+				"feed-oldest",
+			),
+		{ initialProps: { offset: 0 } },
+	);
+	expect(readPage).not.toHaveBeenCalled();
+	rerender({ offset: 50 });
+	await waitFor(() => expect(result.current.reloading).toBe(false));
+	expect(readPage.mock.calls.map(([offset]) => offset)).toEqual([50, 0, 50]);
+	expect(result.current.data.feeds).toEqual(renamed.feeds);
+	expect(setError).not.toHaveBeenCalled();
+});
 test("coalesces revisions during a slow background read into one follow-up", async () => {
 	const background = Promise.withResolvers<RssPage>();
 	const readPage = vi

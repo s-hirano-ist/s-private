@@ -32,6 +32,7 @@ export type RssPage = {
 };
 
 export type RssView = "all" | "unread" | "saved" | "feeds";
+export type RssSort = "newest" | "oldest" | "feed-newest" | "feed-oldest";
 
 export type RssBootstrapPage = {
 	count: number;

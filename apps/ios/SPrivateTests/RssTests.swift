@@ -1275,6 +1275,40 @@ extension RssTests {
         #expect(empty.unreadCount == 0 && empty.unreadCounts.isEmpty)
     }
 
+    @Test("Subscription sorting groups accepted unread articles and preserves saved search")
+    func sortedPresentation() {
+        let date = Date(timeIntervalSince1970: 100)
+        let url = "https://example.com/article"
+        let snapshot = RssSnapshot(feeds: [
+            .init(id: "z", url: url, title: "First", folder: "News"),
+            .init(id: "a", url: url, title: "Second"),
+        ], unread: [
+            .init(id: "pending", feedID: "z", url: url, title: "RSS", receivedAt: date.addingTimeInterval(2)),
+            .init(id: "second", feedID: "a", url: url, title: "RSS", receivedAt: date.addingTimeInterval(1)),
+            .init(id: "tie-b", feedID: "z", url: url, title: "RSS", receivedAt: date),
+            .init(id: "tie-a", feedID: "z", url: url, title: "RSS", receivedAt: date),
+        ], saved: [
+            .init(id: "latest", url: url, title: "RSS", receivedAt: date.addingTimeInterval(1)),
+            .init(id: "old", url: url, title: "RSS", receivedAt: date),
+            .init(id: "excluded", url: url, title: "Other", receivedAt: date),
+        ])
+        let accepted: Set<String> = ["tie-a", "tie-b", "second"]
+        let grouped = RssPresentation(snapshot: snapshot, list: .unread, feedID: "", acceptedIDs: accepted,
+                                      initialized: true, unreadQuery: "rss", sort: .feedOldest)
+        #expect(grouped.entries.map(\.id) == ["tie-a", "tie-b", "second"])
+        #expect(grouped.feedHeadings == ["tie-a": "News / First", "second": "Second"])
+        #expect(grouped.newCount == 1)
+        let filtered = RssPresentation(snapshot: snapshot, list: .unread, feedID: "z", acceptedIDs: accepted,
+                                       initialized: true, sort: .feedNewest)
+        #expect(filtered.entries.map(\.id) == ["tie-b", "tie-a"])
+        #expect(filtered.feedHeadings.isEmpty)
+        var filter = RssSavedFilter()
+        filter.query = "rss"
+        let saved = RssPresentation(snapshot: snapshot, list: .saved, feedID: "", acceptedIDs: [],
+                                    initialized: true, savedFilter: filter, sort: .oldest)
+        #expect(saved.entries.map(\.id) == ["old", "latest"])
+    }
+
     @Test("Unread search combines with the feed filter while keeping subscription counts")
     func unreadSearchPresentation() {
         let snapshot = RssSnapshot(unread: [

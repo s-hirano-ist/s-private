@@ -15,6 +15,8 @@ struct RssReaderView: View {
     @State private var wasBackgrounded = false
     @Binding private var showingSettings: Bool
     @State private var list: RssList
+    @AppStorage("rss-sort-unread") private var unreadSort = RssSort.newest
+    @AppStorage("rss-sort-saved") private var savedSort = RssSort.newest
     @State private var showingSearch = false
     @State private var feedID = ""
     @State private var unreadQuery = ""
@@ -52,11 +54,13 @@ struct RssReaderView: View {
         let acceptance: Int
         let unreadQuery: String
         let savedFilter: RssSavedFilter
+        let sort: RssSort
     }
+    private var sort: RssSort { list == .unread ? unreadSort : savedSort }
     private var presentationKey: PresentationKey {
         .init(identity: rss.identityID, revision: rss.dataRevision, unreadBaseline: rss.unreadBaseline, list: list, feedID: feedID,
               acceptance: acceptanceVersion, unreadQuery: list == .unread ? RssSavedFilter.trim(unreadQuery) : "",
-              savedFilter: list == .saved ? savedFilter : .init())
+              savedFilter: list == .saved ? savedFilter : .init(), sort: sort)
     }
 
     private var presentationIsCurrent: Bool { displayedKey == presentationKey }
@@ -92,6 +96,12 @@ struct RssReaderView: View {
                             .appContentRow()
                     }
                     ForEach(entries) { entry in
+                        if let label = presentation.feedHeadings[entry.id] {
+                            Text(label)
+                                .font(.subheadline.weight(.semibold))
+                                .accessibilityAddTraits(.isHeader)
+                                .appContentRow()
+                        }
                         entryRow(entry).appContentRow()
                     }
                 }
@@ -184,6 +194,7 @@ struct RssReaderView: View {
                 .onChange(of: unreadQuery) { _, _ in
                     proxy.scrollTo("rss-top", anchor: .top)
                 }
+                .onChange(of: sort) { _, _ in proxy.scrollTo("rss-top", anchor: .top) }
                 .onChange(of: rss.isOnline) { _, online in
                     if online && scenePhase == .active { Task { await rss.synchronize() } }
                 }
@@ -292,10 +303,26 @@ struct RssReaderView: View {
                 .disabled(!presentationIsCurrent || !rss.canMutate || !rss.isComplete || !rss.newUnreadEntries.isEmpty || entries.isEmpty || rss.pendingKeys.contains(where: { $0.hasPrefix("read-") }))
                 .accessibilityIdentifier("rss-read-all")
             }
+            sortMenu
         }
         .font(.body)
         .labelStyle(.iconOnly)
         .foregroundStyle(AppColors.primary)
+    }
+
+    private var sortMenu: some View {
+        Menu {
+            Picker("並び替え", selection: list == .unread ? $unreadSort : $savedSort) {
+                ForEach(RssSort.options(for: list), id: \.self) { choice in
+                    Text(choice.title).tag(choice)
+                }
+            }
+        } label: {
+            Label("並び替え", systemImage: "arrow.up.arrow.down").appTapTarget()
+        }
+        .accessibilityLabel(Text("並び替え"))
+        .accessibilityValue(Text(sort.title))
+        .accessibilityIdentifier("rss-sort")
     }
 
     private var settingsButton: some View {
@@ -489,7 +516,7 @@ struct RssReaderView: View {
             let ids = wasInitialized ? accepted : Set(snapshot.unread.map(\.id))
             let value = RssPresentation(snapshot: snapshot, list: key.list, feedID: key.feedID,
                                         acceptedIDs: ids, initialized: true,
-                                        unreadQuery: key.unreadQuery, savedFilter: key.savedFilter)
+                                        unreadQuery: key.unreadQuery, savedFilter: key.savedFilter, sort: key.sort)
             return (value, ids)
         }
         let (value, ids) = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }

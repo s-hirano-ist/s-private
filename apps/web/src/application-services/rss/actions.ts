@@ -1,5 +1,6 @@
 "use server";
 import "server-only";
+import type { RssSort } from "@/application-services/rss/sort";
 import type {
 	RssEntryInput,
 	RssFeedInput,
@@ -11,6 +12,7 @@ export async function loadRss(
 	feedId?: string,
 	view: "unread" | "saved" | "feeds" = "unread",
 	snapshotRevision?: number,
+	sort?: RssSort,
 ) {
 	return (
 		await (
@@ -20,6 +22,7 @@ export async function loadRss(
 			feedId,
 			view,
 			...(snapshotRevision === undefined ? {} : { snapshotRevision }),
+			...(sort === undefined ? {} : { sort }),
 		})
 	).data;
 }

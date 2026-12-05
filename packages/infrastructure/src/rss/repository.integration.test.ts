@@ -9,6 +9,7 @@ import { createRssRepository } from "@s-hirano-ist/s-infrastructure/rss/reposito
 import { pruneRssChanges } from "@s-hirano-ist/s-infrastructure/rss/sync";
 import { tenantContext } from "@s-hirano-ist/s-infrastructure/shared/tenant-context";
 import { applyTenantFilter } from "@s-hirano-ist/s-infrastructure/shared/tenant-filter";
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 const connectionString = process.env.RSS_TEST_DATABASE_URL;
 const client = new PrismaClient({
@@ -72,6 +73,85 @@ describe.skipIf(!connectionString)("RSS CockroachDB integration", () => {
 		await client.rssFeed.deleteMany({ where: { userId: owner } });
 		await client.rssSaved.deleteMany({ where: { userId: owner } });
 		await client.$disconnect();
+	});
+	test("orders RSS across page boundaries with a deterministic date tie-breaker", async () => {
+		const userId = `rss-sort-${randomUUID()}`;
+		const firstFeed = randomUUID();
+		const secondFeed = randomUUID();
+		const feedIds = Array.from({ length: 4 }, () => [
+			secondFeed,
+			...Array.from({ length: 14 }, () => firstFeed),
+		]).flat();
+		const items = feedIds.map((feedId, index) => ({
+			id: randomUUID(),
+			userId,
+			feedId,
+			url: `https://example.com/${index}`,
+			title: `Article ${index}`,
+			receivedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, Math.floor(index / 2))),
+		}));
+		const oldest = items
+			.toSorted((a, b) => a.id.localeCompare(b.id))
+			.toSorted((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime());
+		const read = (
+			offset: number,
+			sort: "oldest" | "feed-oldest" | "feed-newest",
+			feedId?: string,
+		) =>
+			tenantContext.run({ userId }, () =>
+				rss.page(userId, offset, feedId, "all", 0, sort),
+			);
+		try {
+			await client.rssFeed.createMany({
+				data: [
+					{
+						id: firstFeed,
+						folder: "A",
+						title: "Z",
+						userId,
+						url: "https://example.com/first",
+					},
+					{
+						id: secondFeed,
+						folder: "B",
+						title: "A",
+						userId,
+						url: "https://example.com/second",
+					},
+				],
+			});
+			await client.rssUnread.createMany({ data: items });
+			await client.rssSaved.createMany({
+				data: items.map(({ id, title, url, receivedAt }) => ({
+					id,
+					userId,
+					title,
+					url,
+					savedAt: receivedAt,
+				})),
+			});
+			const first = await read(0, "feed-oldest");
+			const second = await read(50, "feed-oldest");
+			const groupA = oldest.filter(({ feedId }) => feedId === firstFeed);
+			const groupB = oldest.filter(({ feedId }) => feedId === secondFeed);
+			const ids = (entries: { id: string }[]) => entries.map(({ id }) => id);
+			expect(ids([...first.unread, ...second.unread])).toEqual(
+				ids([...groupA, ...groupB]),
+			);
+			expect(ids([...first.saved, ...second.saved])).toEqual(ids(oldest));
+			const newest = await read(0, "feed-newest");
+			expect(ids(newest.unread)).toEqual(ids(groupA.toReversed().slice(0, 50)));
+			expect(ids(newest.saved)).toEqual(ids(oldest.toReversed().slice(0, 50)));
+			expect(ids((await read(0, "feed-newest", secondFeed)).unread)).toEqual(
+				ids(groupB.toReversed()),
+			);
+			expect(ids((await read(0, "oldest")).unread)).toEqual(
+				ids(oldest.slice(0, 50)),
+			);
+		} finally {
+			await client.rssFeed.deleteMany({ where: { userId } });
+			await client.rssSaved.deleteMany({ where: { userId } });
+		}
 	});
 	test("bulk imports skip existing and intra-file duplicates and can be repeated without overwriting", async () => {
 		const userId = "rss-bulk-integration-owner";
