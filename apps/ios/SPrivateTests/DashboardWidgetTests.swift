@@ -14,6 +14,77 @@ struct DashboardWidgetTests {
 
     private struct Offline: Error {}
 
+    @Test("Anniversaries count calendar days across midnight and daylight saving time")
+    func anniversaryDays() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 7, hour: 23)))
+        let midnight = try #require(calendar.dateInterval(of: .day, for: start)?.end)
+        let afterClockChange = try #require(calendar.dateInterval(of: .day, for: midnight)?.end)
+        let april = try #require(calendar.date(from: DateComponents(year: 2026, month: 4, day: 1)))
+        let anniversary = try #require(DashboardAnniversary(name: "  Work  ", startDate: start, now: midnight, calendar: calendar))
+
+        #expect(anniversary.name == "Work")
+        #expect(anniversary.elapsedDays(on: start, calendar: calendar) == 0)
+        #expect(anniversary.elapsedDays(on: midnight, calendar: calendar) == 1)
+        #expect(anniversary.elapsedDays(on: afterClockChange, calendar: calendar) == 2)
+        #expect(anniversary.elapsedDays(on: april, calendar: calendar) == 25)
+        #expect(DashboardAnniversary(name: "Work", startDate: april, now: midnight, calendar: calendar) == nil)
+        #expect(DashboardAnniversary(name: "   ", startDate: start, now: midnight, calendar: calendar) == nil)
+
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let sameDayInTokyo = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 7)))
+        #expect(anniversary.startDate(in: calendar) == sameDayInTokyo)
+    }
+
+    @Test("Both anniversary slots persist in order and can be independently removed")
+    func anniversaryStore() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DashboardAnniversaryStore(containerURL: directory)
+        var anniversaries = try store.load()
+        #expect(anniversaries.registered.isEmpty)
+
+        let first = try #require(DashboardAnniversary(name: "First", startDate: .now))
+        let second = try #require(DashboardAnniversary(name: "Second", startDate: .now))
+        anniversaries[.second] = second
+        anniversaries[.first] = first
+        try store.save(anniversaries)
+        let reloaded = try DashboardAnniversaryStore(containerURL: directory).load()
+        #expect(reloaded == anniversaries)
+        #expect(reloaded.registered == [first, second])
+
+        anniversaries[.first] = nil
+        try store.save(anniversaries)
+        let afterRemoval = try store.load()
+        #expect(afterRemoval[.first] == nil)
+        #expect(afterRemoval[.second] == second)
+    }
+
+    @Test("Midnight entries keep anniversaries current after the counts expire and before setup")
+    func anniversarySchedule() throws {
+        let calendar = DashboardAnniversary.calendar
+        let now = Date.now
+        let midnight = try #require(calendar.dateInterval(of: .day, for: now)?.end)
+        let nextMidnight = try #require(calendar.dateInterval(of: .day, for: midnight)?.end)
+        let counts = DashboardWidgetCounts(unreadRssCount: 1, unexportedArticleCount: 2, fetchedAt: now)
+        let state = DashboardWidgetState.counts(counts, expiresAt: midnight)
+        let schedule = DashboardWidgetSchedule(now: now, state: state, hasAnniversaries: true, calendar: calendar)
+        #expect(Array(schedule.dates.prefix(3)) == [now, midnight, nextMidnight])
+        #expect(schedule.state(at: now) == state)
+        #expect(schedule.state(at: midnight) == .setup)
+        #expect(schedule.state(at: nextMidnight) == .setup)
+        #expect(schedule.reloadAfter == now.addingTimeInterval(30 * 60))
+
+        let setup = DashboardWidgetSchedule(now: now, state: .setup, hasAnniversaries: true, calendar: calendar)
+        #expect(setup.dates == schedule.dates)
+        #expect(setup.reloadAfter == setup.dates.last)
+        let empty = DashboardWidgetSchedule(now: now, state: .setup, hasAnniversaries: false, calendar: calendar)
+        #expect(empty.dates == [now])
+        #expect(empty.reloadAfter == nil)
+    }
+
     @Test("First launch, zero counts and the last successful fetch are distinct")
     func currentAndCachedCounts() async throws {
         let store = makeStore()

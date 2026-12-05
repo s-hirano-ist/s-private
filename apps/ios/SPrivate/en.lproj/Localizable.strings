@@ -43,6 +43,13 @@
 "端末に保存してから同期します。通信が切れても同じ操作として再送されます。" = "The item is saved on this device before syncing and safely retried after a connection loss.";
 "キャンセル" = "Cancel";
 "保存" = "Save";
+"ウィジェットの記念日" = "Widget Anniversaries";
+"記念日 %lld" = "Anniversary %lld";
+"未登録" = "Not set";
+"記念日の名前" = "Anniversary name";
+"開始日" = "Start date";
+"記念日を読み込めませんでした。" = "Couldn't load anniversaries.";
+"記念日の変更を保存できませんでした。" = "Couldn't save anniversary changes.";
 "同期" = "Sync";
 "ログインしてから再試行してください" = "Sign in, then try again.";
 "通信環境を確認し、下に引いて再試行してください" = "Check your connection, then pull down to try again.";

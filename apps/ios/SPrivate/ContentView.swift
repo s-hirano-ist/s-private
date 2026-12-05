@@ -86,6 +86,10 @@ struct SettingsView: View {
                     .accessibilityIdentifier("rss-subscriptions-link")
             }
             Section {
+                NavigationLink("ウィジェットの記念日") { DashboardAnniversarySettingsView() }
+                    .accessibilityIdentifier("widget-anniversaries-link")
+            }
+            Section {
                 Toggle(
                     String(localized: "Apple IntelligenceとSpotlightを使用"),
                     isOn: Binding(

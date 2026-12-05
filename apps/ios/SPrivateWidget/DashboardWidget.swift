@@ -4,6 +4,7 @@ import WidgetKit
 private struct DashboardEntry: TimelineEntry {
     let date: Date
     let state: DashboardWidgetState
+    var anniversaries: [DashboardAnniversary] = []
 }
 
 private struct DashboardProvider: TimelineProvider {
@@ -17,20 +18,34 @@ private struct DashboardProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping @Sendable (DashboardEntry) -> Void) {
-        completion(context.isPreview ? placeholder(in: context) : DashboardEntry(date: .now, state: loader.snapshot()))
+        let anniversaries = loadAnniversaries()
+        if context.isPreview {
+            var entry = placeholder(in: context)
+            entry.anniversaries = anniversaries
+            completion(entry)
+        } else {
+            completion(DashboardEntry(date: .now, state: loader.snapshot(), anniversaries: anniversaries))
+        }
     }
 
     func getTimeline(in context: Context, completion: @escaping @Sendable (Timeline<DashboardEntry>) -> Void) {
         Task {
             let state = await loader.refresh()
             let now = Date.now
-            var entries = [DashboardEntry(date: now, state: state)]
-            if case .counts(_, let expiresAt) = state {
-                entries.append(DashboardEntry(date: expiresAt, state: .setup))
+            let anniversaries = loadAnniversaries()
+            let schedule = DashboardWidgetSchedule(
+                now: now, state: state, hasAnniversaries: !anniversaries.isEmpty, calendar: DashboardAnniversary.calendar
+            )
+            let entries = schedule.dates.map { date in
+                DashboardEntry(date: date, state: schedule.state(at: date), anniversaries: anniversaries)
             }
-            let policy: TimelineReloadPolicy = state == .setup ? .never : .after(now.addingTimeInterval(30 * 60))
+            let policy: TimelineReloadPolicy = schedule.reloadAfter.map { .after($0) } ?? .never
             completion(Timeline(entries: entries, policy: policy))
         }
+    }
+
+    private func loadAnniversaries() -> [DashboardAnniversary] {
+        (try? DashboardAnniversaryStore().load())?.registered ?? []
     }
 }
 
@@ -38,6 +53,17 @@ private struct DashboardView: View {
     let entry: DashboardEntry
 
     var body: some View {
+        HStack(spacing: 12) {
+            counts.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            Divider()
+            anniversaries.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .containerBackground(.background, for: .widget)
+        .widgetURL(URL(string: "memdex://widget/rss"))
+    }
+
+    private var counts: some View {
         VStack(alignment: .leading, spacing: 7) {
             switch entry.state {
             case .counts(let counts, _):
@@ -57,9 +83,34 @@ private struct DashboardView: View {
                     .font(.subheadline)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .containerBackground(.background, for: .widget)
-        .widgetURL(URL(string: "memdex://widget/rss"))
+    }
+
+    private var anniversaries: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if entry.anniversaries.isEmpty {
+                Text("anniversary-setup")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(Array(entry.anniversaries.enumerated()), id: \.offset) { _, anniversary in
+                    let days = anniversary.elapsedDays(on: entry.date, calendar: DashboardAnniversary.calendar)
+                    let daysLabel: LocalizedStringKey = days == 1 ? "anniversary-one-day" : "anniversary-days \(days.formatted())"
+                    HStack(spacing: 4) {
+                        Text("anniversary-since \(anniversary.name)")
+                            .font(.caption)
+                            .truncationMode(.middle)
+                        Text(daysLabel)
+                            .font(.caption.bold())
+                            .monospacedDigit()
+                            .minimumScaleFactor(0.75)
+                            .layoutPriority(1)
+                    }
+                    .lineLimit(1)
+                    .privacySensitive()
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
     }
 
     private func metric(_ title: LocalizedStringKey, count: Int) -> some View {
@@ -89,7 +140,7 @@ struct DashboardWidget: Widget {
         }
         .configurationDisplayName("widget-name")
         .description("widget-description")
-        .supportedFamilies([.systemSmall])
-        .disfavoredLocations([.lockScreen, .standBy, .iPhoneWidgetsOnMac, .carPlay], for: [.systemSmall])
+        .supportedFamilies([.systemMedium])
+        .disfavoredLocations([.lockScreen, .standBy, .iPhoneWidgetsOnMac, .carPlay], for: [.systemMedium])
     }
 }
