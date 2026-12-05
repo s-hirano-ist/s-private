@@ -6,6 +6,6 @@
 "counts-unavailable" = "Counts unavailable";
 "last-updated %@" = "Last updated %@";
 "anniversary-setup" = "Add anniversaries in Settings";
-"anniversary-since %@" = "Since %@";
+"anniversary-since %@" = "%@ ·";
 "anniversary-one-day" = "1 day";
 "anniversary-days %@" = "%@ days";
