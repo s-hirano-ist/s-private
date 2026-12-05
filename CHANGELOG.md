@@ -2,6 +2,36 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.15.0](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.14.0...s-private-v4.15.0) (2026-12-05)
+
+
+### Features
+
+* **harness:** add application security review skill ([ee2f0ae](https://github.com/s-hirano-ist/s-private/commit/ee2f0ae7bdb0225eb8ec82ca523676c690a463c0))
+* **ios:** add Memdex dashboard widget ([cfd8b9b](https://github.com/s-hirano-ist/s-private/commit/cfd8b9be2e34929f40cf3e0e83e96670aa26b5b2))
+
+
+### Bug Fixes
+
+* **ci:** restore TypeDoc and cover security boundaries ([7154ee0](https://github.com/s-hirano-ist/s-private/commit/7154ee0c7a9c27e9fbc92fe2e233e4896fd5de22))
+* **ios:** isolate article and image pagination tests ([1f2402c](https://github.com/s-hirano-ist/s-private/commit/1f2402c443a638fb81c47ed2a36d87fa06b7062d))
+* **ios:** recover missing unread RSS from cache ([8cadf66](https://github.com/s-hirano-ist/s-private/commit/8cadf66483b4aa06ad37c2e334405432b2370f2a))
+* **ios:** recover RSS sync when returning to foreground ([8534921](https://github.com/s-hirano-ist/s-private/commit/853492174a78bd3f098ad9d646a52ea0d00ef32f))
+* **ios:** show unread RSS during cache recovery ([5b28e90](https://github.com/s-hirano-ist/s-private/commit/5b28e90bb13de4aa7d507b4e6a9b710b5fb6d211))
+* **ios:** stack RSS reader row actions ([17be884](https://github.com/s-hirano-ist/s-private/commit/17be884973350fc67c65d050c3faafffee553ee8))
+* **ios:** surface RSS arrivals during sync ([ebbfc5d](https://github.com/s-hirano-ist/s-private/commit/ebbfc5d00d10cbaa3d0a7b10962dfbeba3f85bef))
+* **ios:** sync RSS changes and restore infinite scrolling ([cead807](https://github.com/s-hirano-ist/s-private/commit/cead80773f2e5407a52a40a46d2a3ec69b7a9a1b))
+* **ios:** wait for UI state in RSS and article tests ([18e698e](https://github.com/s-hirano-ist/s-private/commit/18e698e1fdad645fb81fc03bc1bfcd33842723e4))
+* **security:** address application audit findings ([0ebe0f2](https://github.com/s-hirano-ist/s-private/commit/0ebe0f23e4d98d3428360ebf9f4e67f2d021a385))
+* **security:** harden request boundaries and update vulnerable dependencies ([68a8548](https://github.com/s-hirano-ist/s-private/commit/68a8548dac8a5cfce7f9115ffb20ca6d7383565d))
+
+
+### Documentation
+
+* cover dashboard widget persistence in CI ([6419fbf](https://github.com/s-hirano-ist/s-private/commit/6419fbf0f97ee8fae12ee8c4974573efe88ecc7f))
+* **ios:** wait for keyboard before typing article search ([9482055](https://github.com/s-hirano-ist/s-private/commit/9482055a2277e7b35361edd06a1faefc890d51c7))
+* **rss:** cover cursor sync and journal retention ([2c89dfe](https://github.com/s-hirano-ist/s-private/commit/2c89dfe88446b1f17093a4a925e2e8fcf045194b))
+
 ## [4.14.0](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.13.0...s-private-v4.14.0) (2026-11-30)
 
 
