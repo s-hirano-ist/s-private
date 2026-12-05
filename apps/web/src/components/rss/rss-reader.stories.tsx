@@ -90,6 +90,64 @@ export const Unread: Story = {
 		});
 	},
 };
+const secondFeed = {
+	...page.feeds[0],
+	id: "another-feed",
+	title: "Science",
+	folder: "",
+};
+const olderArticle = {
+	...page.unread[0],
+	id: "old-article",
+	title: "APIの変更履歴",
+	receivedAt: "2026-11-11T00:00:00.000Z",
+};
+const scienceArticle = {
+	...page.unread[0],
+	id: "science-article",
+	feedId: secondFeed.id,
+	url: "https://example.com/science",
+	title: "今週の科学ニュース",
+};
+const multipleFeeds = {
+	...page,
+	feeds: [secondFeed, page.feeds[0]],
+	unread: [page.unread[0], scienceArticle, olderArticle],
+	unreadCount: 3,
+};
+export const SortBySubscription: Story = {
+	args: {
+		initialData: multipleFeeds,
+		services: {
+			...services,
+			loadRss: fn(async () => ({
+				...multipleFeeds,
+				unread: [scienceArticle, olderArticle, page.unread[0]],
+			})),
+		},
+	},
+	play: async ({ args, canvas }) => {
+		const sort = canvas.getByRole("combobox", { name: "並び替え" });
+		await userEvent.selectOptions(sort, "feed-oldest");
+		await expect(
+			await canvas.findByRole("heading", { name: "Science" }),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("heading", { name: "Technology / Engineering" }),
+		).toBeVisible();
+		await expect(
+			canvas.getAllByRole("link").map((article) => article.textContent),
+		).toEqual(["今週の科学ニュース", "APIの変更履歴", "RSSを軽量に読む"]);
+		await expect(args.services.loadRss).toHaveBeenCalledWith(
+			0,
+			undefined,
+			"unread",
+			expect.any(AbortSignal),
+			0,
+			"feed-oldest",
+		);
+	},
+};
 const empty = {
 	snapshotRevision: 0,
 	newerCount: 0,
@@ -389,6 +447,7 @@ export const NarrowFeedFilter: Story = {
 				"unread",
 				expect.any(AbortSignal),
 				0,
+				"newest",
 			),
 		);
 		await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);

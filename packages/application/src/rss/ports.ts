@@ -6,6 +6,7 @@ import type {
 	RssBootstrapPage,
 	RssChanges,
 	RssPage,
+	RssSort,
 	RssView,
 	SaveResult,
 } from "@s-hirano-ist/s-core/rss/types";
@@ -50,6 +51,7 @@ export type RssRepository = {
 		feedId?: string,
 		view?: RssView,
 		snapshotRevision?: number,
+		sort?: RssSort,
 	): Promise<RssPage>;
 	read(
 		owner: string,

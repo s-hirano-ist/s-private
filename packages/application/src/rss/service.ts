@@ -7,11 +7,7 @@ import type {
 	RssImport,
 	RssRepository,
 } from "@s-hirano-ist/s-application/rss/ports";
-import type {
-	EntryInput,
-	FeedInput,
-	RssView,
-} from "@s-hirano-ist/s-core/rss/types";
+import type { EntryInput, FeedInput } from "@s-hirano-ist/s-core/rss/types";
 import { RssFetchError } from "@s-hirano-ist/s-application/rss/failure";
 export function createRssService(
 	repository: RssRepository,
@@ -78,16 +74,8 @@ export function createRssService(
 			repository.bootstrap(...args),
 		changes: (...args: Parameters<RssRepository["changes"]>) =>
 			repository.changes(...args),
-		page: (
-			owner: string,
-			offset: number,
-			feedId?: string,
-			view?: RssView,
-			snapshotRevision?: number,
-		) =>
-			measure("page", () =>
-				repository.page(owner, offset, feedId, view, snapshotRevision),
-			),
+		page: (...args: Parameters<RssRepository["page"]>) =>
+			measure("page", () => repository.page(...args)),
 		subscribe: (owner: string, input: FeedInput) =>
 			repository.subscribe(owner, input),
 		unsubscribe: (owner: string, id: string) =>

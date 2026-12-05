@@ -1,11 +1,13 @@
 "use client";
 import type * as actions from "@/application-services/rss/actions";
+import type { RssArticleView, RssSort } from "@/application-services/rss/sort";
 import type {
 	RssPage,
 	RssUnread,
 	RssSaved,
 } from "@s-hirano-ist/s-api-client/models";
 import { loadRss } from "@/application-services/rss/client";
+import { parseRssSort, rssSortCookie } from "@/application-services/rss/sort";
 import { ViewerCountSync } from "@/components/common/layouts/nav/viewer-count-context";
 import { useRssPage } from "@/components/rss/use-rss-page";
 import { Button } from "@s-hirano-ist/s-ui/button";
@@ -15,6 +17,7 @@ import { RefreshCw, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
 import NextImage from "next/image";
 import {
+	Fragment,
 	useCallback,
 	useEffect,
 	useRef,
@@ -322,16 +325,90 @@ function RssLoadMore({
 	);
 }
 
+function useRssSort(
+	view: RssArticleView | "feeds",
+	initialSort: RssSort | undefined,
+) {
+	const sortCookie =
+		initialSort !== undefined && view !== "feeds"
+			? rssSortCookie(view)
+			: undefined;
+	const storedSort = useSyncExternalStore(
+		subscribeToHydration,
+		() => {
+			if (!sortCookie || view === "feeds") return initialSort;
+			const prefix = `${sortCookie}=`;
+			const value = document.cookie
+				.split(/;\s*/u)
+				.find((cookie) => cookie.startsWith(prefix));
+			return value === undefined
+				? initialSort
+				: parseRssSort(value.slice(prefix.length), view);
+		},
+		() => initialSort,
+	);
+	const [selectedSort, setSelectedSort] = useState<RssSort>();
+	const sort = selectedSort ?? storedSort ?? "newest";
+
+	function setSort(choice: RssSort) {
+		if (sortCookie) {
+			const secure = location.protocol === "https:" ? "; Secure" : "";
+			document.cookie = `${sortCookie}=${choice}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+		}
+		setSelectedSort(choice);
+	}
+
+	return [sort, setSort] as const;
+}
+
+function RssSortControl({
+	disabled,
+	onChange,
+	sort,
+	view,
+}: {
+	disabled: boolean;
+	onChange: (choice: RssSort) => void;
+	sort: RssSort;
+	view: RssArticleView | "feeds";
+}) {
+	const t = useTranslations("rss");
+	if (view === "feeds") return null;
+	return (
+		<label className="order-first col-span-2 block min-w-0 sm:order-none">
+			<span className="sr-only">{t("sort")}</span>
+			<select
+				className="h-9 w-full min-w-0 rounded-md border bg-background px-3 text-sm"
+				value={sort}
+				disabled={disabled}
+				onChange={(event) => onChange(parseRssSort(event.target.value, view))}
+			>
+				<option value="newest">{t("sortNewest")}</option>
+				<option value="oldest">{t("sortOldest")}</option>
+				{view === "unread" ? (
+					<>
+						<option value="feed-newest">{t("sortFeedNewest")}</option>
+						<option value="feed-oldest">{t("sortFeedOldest")}</option>
+					</>
+				) : null}
+			</select>
+		</label>
+	);
+}
+
 export function RssReader({
 	initialData,
+	initialSort,
 	view = "unread",
 	services,
 }: {
 	initialData: RssPage;
+	initialSort?: RssSort;
 	services: RssActions;
 	view?: "unread" | "saved" | "feeds";
 }) {
 	const t = useTranslations("rss");
+	const [sort, setSort] = useRssSort(view, initialSort);
 	const [feedId, setFeedId] = useState("");
 	const [offset, setOffset] = useState(0);
 	const [revision, setRevision] = useState(0);
@@ -357,6 +434,7 @@ export function RssReader({
 	const {
 		data,
 		loading,
+		grouped,
 		reloading,
 		loadingMore,
 		loadMoreError,
@@ -373,6 +451,8 @@ export function RssReader({
 		view === "unread" ? snapshotRevision : undefined,
 		busy,
 		onLoaded,
+		sort,
+		initialSort,
 	);
 	const [importResult, setImportResult] = useState<{
 		added: number;
@@ -422,7 +502,7 @@ export function RssReader({
 	}
 
 	const { entries } = entriesForView(data, view);
-	const sources = new Map(data.feeds.map((feed) => [feed.id, feed.title]));
+	const sources = new Map(data.feeds.map((feed) => [feed.id, feed]));
 
 	function retry() {
 		setError(false);
@@ -484,6 +564,17 @@ export function RssReader({
 						}}
 					/>
 				) : null}
+				<RssSortControl
+					view={view}
+					sort={sort}
+					disabled={!interactive}
+					onChange={(choice) => {
+						setSort(choice);
+						setOffset(0);
+						setPageError(false);
+						window.scrollTo({ top: 0 });
+					}}
+				/>
 				{view === "unread" ? (
 					<RssNewArrivals
 						count={data.newerCount}
@@ -626,20 +717,37 @@ export function RssReader({
 				<section className="space-y-4" aria-label={t(view)}>
 					{entries.length > 0 ? (
 						<ul className="grid grid-cols-1 items-stretch gap-2 sm:grid-cols-2 sm:gap-4">
-							{entries.map((entry) => (
-								<RssEntryCard
-									key={entry.id}
-									entry={entry}
-									busy={controlsBusy || loading}
-									loading={controlsLoading}
-									source={
-										("feedId" in entry ? sources.get(entry.feedId) : null) ??
-										new URL(entry.url).hostname
-									}
-									savedId={savedIdFor(entry)}
-									onToggle={() => toggleSaved(entry)}
-								/>
-							))}
+							{entries.map((entry, index) => {
+								const previous = entries[index - 1];
+								const source =
+									"feedId" in entry ? sources.get(entry.feedId) : undefined;
+								const showHeading =
+									grouped &&
+									source &&
+									(index === 0 ||
+										!("feedId" in previous) ||
+										previous.feedId !== source.id);
+								return (
+									<Fragment key={entry.id}>
+										{showHeading ? (
+											<li className="col-span-full mt-2">
+												<h2 className="text-sm font-semibold">
+													{source.folder ? `${source.folder} / ` : ""}
+													{source.title}
+												</h2>
+											</li>
+										) : null}
+										<RssEntryCard
+											entry={entry}
+											busy={controlsBusy || loading}
+											loading={controlsLoading}
+											source={source?.title ?? new URL(entry.url).hostname}
+											savedId={savedIdFor(entry)}
+											onToggle={() => toggleSaved(entry)}
+										/>
+									</Fragment>
+								);
+							})}
 						</ul>
 					) : (
 						<p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">

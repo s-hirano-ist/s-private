@@ -1,5 +1,7 @@
 import * as services from "@/application-services/rss/actions";
+import { parseRssSort, rssSortCookie } from "@/application-services/rss/sort";
 import { RssReader } from "@/components/rss/rss-reader";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 export async function RssReaderLoader({
 	view = "unread",
@@ -7,10 +9,21 @@ export async function RssReaderLoader({
 	view?: "unread" | "saved" | "feeds";
 }) {
 	await connection();
-	const initialData = await services.loadRss(0, undefined, view);
+	const initialSort =
+		view === "feeds"
+			? undefined
+			: parseRssSort((await cookies()).get(rssSortCookie(view))?.value, view);
+	const initialData = await services.loadRss(
+		0,
+		undefined,
+		view,
+		undefined,
+		initialSort,
+	);
 	return (
 		<RssReader
 			initialData={initialData}
+			initialSort={initialSort}
 			view={view}
 			key={view}
 			services={{

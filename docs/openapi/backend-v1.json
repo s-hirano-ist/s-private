@@ -1780,6 +1780,15 @@
 						"required": false,
 						"name": "feedId",
 						"in": "query"
+					},
+					{
+						"schema": {
+							"type": "string",
+							"enum": ["newest", "oldest", "feed-newest", "feed-oldest"]
+						},
+						"required": false,
+						"name": "sort",
+						"in": "query"
 					}
 				],
 				"responses": {

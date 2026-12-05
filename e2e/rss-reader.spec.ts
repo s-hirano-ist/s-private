@@ -96,7 +96,31 @@ test.describe("RSS reader", () => {
 			expect(new URL(reads[1]).searchParams.get("feedId")).toBe(feedIds[1]);
 			expect(new URL(reads[1]).searchParams.get("offset")).toBe("0");
 			expect(refreshes).toHaveLength(0);
+			const sort = page.getByRole("combobox", { name: "並び替え" });
+			await sort.selectOption("feed-oldest");
+			const articleLinks = page
+				.getByRole("region", { name: "未読" })
+				.getByRole("link");
+			await expect(articleLinks).toHaveText(["Performance article 60"]);
+			await page.reload();
+			await expect(sort).toHaveValue("feed-oldest");
+			await expect(articleLinks.first()).toHaveText("Performance article 59");
+			await expect(
+				page.getByRole("heading", { name: "Performance feed 0" }),
+			).toHaveCount(1);
+			await page
+				.getByRole("link", { name: "Performance article 10", exact: true })
+				.scrollIntoViewIfNeeded();
+			await expect(articleLinks).toHaveCount(61);
+			await expect(articleLinks.last()).toHaveText("Performance article 60");
+			await expect(
+				page.getByRole("heading", { name: "Performance feed 0" }),
+			).toHaveCount(1);
+			await expect(
+				page.getByRole("heading", { name: "Performance feed 1" }),
+			).toHaveCount(1);
 			await page.locator('header a[href="/ja/rss/saved"]').click();
+			await expect(sort).toHaveValue("newest");
 			await expect(
 				page.getByRole("link", { name: "Performance saved article" }),
 			).toBeVisible();
@@ -170,6 +194,16 @@ test.describe("RSS reader", () => {
 			await expect(
 				page.getByRole("region", { name: "保存済み" }).getByRole("link"),
 			).toHaveCount(120);
+			const sort = page.getByRole("combobox", { name: "並び替え" });
+			await sort.selectOption("oldest");
+			const firstArticle = page
+				.getByRole("region", { name: "保存済み" })
+				.getByRole("link")
+				.first();
+			await expect(firstArticle).toHaveText("Infinite saved 119");
+			await page.reload();
+			await expect(sort).toHaveValue("oldest");
+			await expect(firstArticle).toHaveText("Infinite saved 119");
 		} finally {
 			await db.rssSaved.deleteMany({
 				where: { userId: owner.id, url: { startsWith: prefix } },

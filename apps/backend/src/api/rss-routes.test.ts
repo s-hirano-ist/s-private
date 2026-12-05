@@ -76,6 +76,7 @@ test("RSS pages use the authenticated owner and never cache private metadata", a
 		undefined,
 		"all",
 		undefined,
+		undefined,
 	);
 });
 test("RSS sync validates cursors and scopes changes to the authenticated owner", async () => {
@@ -265,7 +266,7 @@ test("snapshot query and mark-all boundary are forwarded only for the authentica
 	expect(
 		(
 			await app.request(
-				"https://web.example/api/v1/rss?view=unread&snapshotRevision=7",
+				"https://web.example/api/v1/rss?view=unread&snapshotRevision=7&sort=feed-oldest",
 				{ headers },
 			)
 		).status,
@@ -276,7 +277,15 @@ test("snapshot query and mark-all boundary are forwarded only for the authentica
 		undefined,
 		"unread",
 		7,
+		"feed-oldest",
 	);
+	expect(
+		(
+			await app.request("https://web.example/api/v1/rss?sort=unknown", {
+				headers,
+			})
+		).status,
+	).toBe(422);
 	expect(
 		(
 			await app.request("https://web.example/api/v1/rss/read", {

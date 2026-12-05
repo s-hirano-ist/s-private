@@ -16,6 +16,7 @@ export function registerRssRoutes(app: ApiApp, rss: RssService) {
 				query.feedId,
 				query.view,
 				query.snapshotRevision,
+				query.sort,
 			),
 			200,
 		);

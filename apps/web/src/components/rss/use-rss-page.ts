@@ -1,4 +1,5 @@
 import type { loadRss } from "@/application-services/rss/client";
+import type { RssSort } from "@/application-services/rss/sort";
 import type { RssPage } from "@s-hirano-ist/s-api-client/models";
 import { useEffect, useRef, useState } from "react";
 
@@ -19,18 +20,22 @@ export function useRssPage(
 	snapshotRevision?: number,
 	paused = false,
 	onLoaded?: (page: RssPage) => void,
+	sort: RssSort = "newest",
+	initialSort: RssSort = "newest",
 ) {
 	const [data, setData] = useState(initialData);
 	const [displayed, setDisplayed] = useState({
 		offset: 0,
 		feedId: "",
 		view,
+		sort: initialSort,
 		snapshotRevision,
 	});
 	const [settled, setSettled] = useState({
 		offset: 0,
 		feedId: "",
 		view,
+		sort: initialSort,
 		readPage,
 		revision: 0,
 		snapshotRevision,
@@ -44,11 +49,13 @@ export function useRssPage(
 		offset: number;
 		readPage: typeof loadRss;
 		snapshotRevision?: number;
+		sort: RssSort;
 		view: string;
 	} | null>(null);
 	const sameQuery = (query: typeof displayed) =>
 		query.feedId === feedId &&
 		query.view === view &&
+		query.sort === sort &&
 		query.snapshotRevision === snapshotRevision;
 	const loading = !sameQuery(displayed);
 	const reloading =
@@ -68,6 +75,7 @@ export function useRssPage(
 				pending.offset === offset &&
 				pending.feedId === feedId &&
 				pending.view === view &&
+				pending.sort === sort &&
 				pending.readPage === readPage &&
 				pending.snapshotRevision === snapshotRevision &&
 				!paused
@@ -81,6 +89,7 @@ export function useRssPage(
 			offset,
 			feedId,
 			view,
+			sort,
 			readPage,
 			controller: new AbortController(),
 			snapshotRevision,
@@ -98,7 +107,14 @@ export function useRssPage(
 				view,
 				request.controller.signal,
 				boundary,
+				sort,
 			);
+		const sameFeedOrder = (first: RssPage, next: RssPage) =>
+			view !== "unread" ||
+			Boolean(feedId) ||
+			!sort.startsWith("feed-") ||
+			(first.feeds.length === next.feeds.length &&
+				first.feeds.every((feed, index) => feed.id === next.feeds[index]?.id));
 		const check = () => {
 			if (active.current !== request)
 				throw new DOMException("Superseded", "AbortError");
@@ -120,6 +136,7 @@ export function useRssPage(
 					check();
 					if (
 						page.offset !== at ||
+						!sameFeedOrder(first, page) ||
 						totalFor(page, view) !== total ||
 						(view === "unread" &&
 							page.snapshotRevision !== first.snapshotRevision)
@@ -146,6 +163,7 @@ export function useRssPage(
 					check();
 					page =
 						next.offset === offset &&
+						sameFeedOrder(data, next) &&
 						totalFor(next, view) === totalFor(data, view) &&
 						(view !== "unread" ||
 							next.snapshotRevision === data.snapshotRevision)
@@ -164,6 +182,7 @@ export function useRssPage(
 					offset: page.offset,
 					feedId,
 					view,
+					sort,
 					snapshotRevision:
 						view === "unread" && onLoaded
 							? page.snapshotRevision
@@ -173,7 +192,7 @@ export function useRssPage(
 			} catch {
 				if (active.current !== request) return;
 				if (loadingMore)
-					setFailedAppend({ offset, feedId, view, snapshotRevision });
+					setFailedAppend({ offset, feedId, view, sort, snapshotRevision });
 				else setError(true);
 			} finally {
 				if (active.current === request) {
@@ -182,6 +201,7 @@ export function useRssPage(
 						offset: completedPage?.offset ?? offset,
 						feedId,
 						view,
+						sort,
 						readPage,
 						revision,
 						snapshotRevision:
@@ -198,6 +218,7 @@ export function useRssPage(
 		offset,
 		feedId,
 		view,
+		sort,
 		revision,
 		setError,
 		reloading,
@@ -221,6 +242,10 @@ export function useRssPage(
 	return {
 		data,
 		loading,
+		grouped:
+			displayed.view === "unread" &&
+			!displayed.feedId &&
+			displayed.sort.startsWith("feed-"),
 		reloading,
 		loadingMore,
 		loadMoreError,

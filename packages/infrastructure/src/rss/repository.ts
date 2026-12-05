@@ -53,8 +53,17 @@ export function createRssRepository(
 		);
 	return {
 		...createRssSyncRepository(db, retry),
-		async page(userId, offset, feedId, requestedView, snapshotRevision) {
+		async page(
+			userId,
+			offset,
+			feedId,
+			requestedView,
+			snapshotRevision,
+			sort = "newest",
+		) {
 			const view = requestedView ?? "all";
+			const direction = sort.endsWith("oldest") ? "asc" : "desc";
+			const groupByFeed = !feedId && sort.startsWith("feed-");
 			return retry(() =>
 				db.$transaction(async (tx) => {
 					const current =
@@ -89,7 +98,17 @@ export function createRssRepository(
 						includeUnread
 							? tx.rssUnread.findMany({
 									where: unreadWhere,
-									orderBy: [{ receivedAt: "desc" }, { id: "desc" }],
+									orderBy: [
+										...(groupByFeed
+											? ([
+													{ feed: { folder: "asc" } },
+													{ feed: { title: "asc" } },
+													{ feedId: "asc" },
+												] as const)
+											: []),
+										{ receivedAt: direction },
+										{ id: direction },
+									],
 									skip: effectiveOffset,
 									take: 50,
 								})
@@ -97,7 +116,7 @@ export function createRssRepository(
 						includeSaved
 							? tx.rssSaved.findMany({
 									where: { userId },
-									orderBy: [{ savedAt: "desc" }, { id: "desc" }],
+									orderBy: [{ savedAt: direction }, { id: direction }],
 									skip: effectiveOffset,
 									take: 50,
 								})

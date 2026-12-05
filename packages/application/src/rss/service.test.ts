@@ -140,15 +140,16 @@ test("owner-scoped operations forward filters and mutations", async () => {
 	const repo = repository();
 	const service = createRssService(repo, vi.fn(), vi.fn());
 	await service.page("owner", 50, "feed");
-	expect(repo.page).toHaveBeenCalledWith(
+	expect(repo.page).toHaveBeenCalledWith("owner", 50, "feed");
+	await service.page("owner", 0, "feed", "unread", 7, "oldest");
+	expect(repo.page).toHaveBeenLastCalledWith(
 		"owner",
-		50,
+		0,
 		"feed",
-		undefined,
-		undefined,
+		"unread",
+		7,
+		"oldest",
 	);
-	await service.page("owner", 0, "feed", "unread", 7);
-	expect(repo.page).toHaveBeenLastCalledWith("owner", 0, "feed", "unread", 7);
 	await service.subscribe("owner", lease);
 	expect(repo.subscribe).toHaveBeenCalledWith("owner", lease);
 	await service.unsubscribe("owner", "feed");

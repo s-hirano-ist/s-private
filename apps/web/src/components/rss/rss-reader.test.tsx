@@ -69,6 +69,41 @@ function setup(
 const click = (name: string | RegExp) =>
 	fireEvent.click(screen.getByRole("button", { name }));
 
+test("switching sort aborts the old append and keeps the unread snapshot", async () => {
+	const append = Promise.withResolvers<RssPage>();
+	const loadRss = vi
+		.fn()
+		.mockReturnValueOnce(append.promise)
+		.mockResolvedValueOnce({
+			...initial,
+			unread: [entry("oldest"), entry("newer")],
+		});
+	setup({ loadRss });
+	click("さらに読み込む");
+	await waitFor(() => expect(loadRss).toHaveBeenCalledTimes(1));
+	const oldSignal = loadRss.mock.calls[0][3] as AbortSignal;
+	fireEvent.change(screen.getByRole("combobox", { name: "並び替え" }), {
+		target: { value: "feed-oldest" },
+	});
+	await screen.findByRole("heading", { name: "Feed" });
+	expect(oldSignal.aborted).toBe(true);
+	expect(loadRss).toHaveBeenLastCalledWith(
+		0,
+		undefined,
+		"unread",
+		expect.any(AbortSignal),
+		3,
+		"feed-oldest",
+	);
+	await act(async () =>
+		append.resolve({ ...initial, offset: 50, unread: [entry("stale")] }),
+	);
+	expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+		"oldest",
+		"newer",
+	]);
+});
+
 test("refreshing the loaded prefix keeps its snapshot and cards until the user shows new arrivals", async () => {
 	const loadRss = vi
 		.fn()
@@ -110,6 +145,7 @@ test("refreshing the loaded prefix keeps its snapshot and cards until the user s
 		"unread",
 		expect.any(AbortSignal),
 		3,
+		"newest",
 	);
 	click("新着2件を表示");
 	await screen.findByRole("link", { name: "new" });
@@ -122,6 +158,7 @@ test("refreshing the loaded prefix keeps its snapshot and cards until the user s
 		"unread",
 		expect.any(AbortSignal),
 		undefined,
+		"newest",
 	);
 });
 
@@ -198,7 +235,9 @@ test("changing filter while a mutation is pending waits and reloads the current 
 	const read = Promise.withResolvers<undefined>();
 	const { services } = setup({ markRssRead: vi.fn(() => read.promise) });
 	click("すべて既読にする");
-	fireEvent.change(screen.getByRole("combobox"), { target: { value: "feed" } });
+	fireEvent.change(screen.getByRole("combobox", { name: "購読で絞り込み" }), {
+		target: { value: "feed" },
+	});
 	expect(services.loadRss).not.toHaveBeenCalled();
 	await act(async () => read.resolve(undefined));
 	await waitFor(() =>
@@ -208,6 +247,7 @@ test("changing filter while a mutation is pending waits and reloads the current 
 			"unread",
 			expect.any(AbortSignal),
 			3,
+			"newest",
 		),
 	);
 	click("すべて既読にする");
@@ -364,6 +404,7 @@ test("returning to the window reloads DB metadata without moving the read bounda
 			"unread",
 			expect.any(AbortSignal),
 			3,
+			"newest",
 		),
 	);
 });
@@ -432,7 +473,9 @@ test("changing the filter aborts an append and discards its late failure", async
 	setup({ loadRss });
 	click("さらに読み込む");
 	await waitFor(() => expect(loadRss).toHaveBeenCalledTimes(1));
-	fireEvent.change(screen.getByRole("combobox"), { target: { value: "feed" } });
+	fireEvent.change(screen.getByRole("combobox", { name: "購読で絞り込み" }), {
+		target: { value: "feed" },
+	});
 	await screen.findByRole("link", { name: "filtered" });
 	expect(loadRss.mock.calls[0][3].aborted).toBe(true);
 	await act(async () => pending.reject(new Error("Stale batch")));

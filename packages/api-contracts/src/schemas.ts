@@ -430,6 +430,7 @@ export const rssListQuerySchema = z.object({
 	view: z.enum(["all", "unread", "saved", "feeds"]).default("all"),
 	offset: z.coerce.number().int().min(0).max(1000000).default(0),
 	feedId: z.uuid().optional(),
+	sort: z.enum(["newest", "oldest", "feed-newest", "feed-oldest"]).optional(),
 });
 export const rssBootstrapQuerySchema = z.object({
 	view: z.enum(["unread", "saved"]),
