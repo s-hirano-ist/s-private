@@ -3,6 +3,7 @@ import SwiftUI
 struct RssReaderView: View {
     private let interpretSavedSearch: RssSavedFilter.Interpreter
     private let suggestArticle: RssArticleIntelligence.Suggest
+    private let showArticles: (() -> Void)?
 
     @Environment(RssReaderModel.self) private var rss
     @EnvironmentObject private var navigation: AppNavigationModel
@@ -37,10 +38,12 @@ struct RssReaderView: View {
         initialList: RssList = .unread,
         showingSettings: Binding<Bool>,
         interpretSavedSearch: @escaping RssSavedFilter.Interpreter = RssSavedIntelligence.interpret,
-        suggestArticle: @escaping RssArticleIntelligence.Suggest = RssArticleIntelligence.suggest
+        suggestArticle: @escaping RssArticleIntelligence.Suggest = RssArticleIntelligence.suggest,
+        showArticles: (() -> Void)? = nil
     ) {
         self.interpretSavedSearch = interpretSavedSearch
         self.suggestArticle = suggestArticle
+        self.showArticles = showArticles
         _list = State(initialValue: initialList)
         _showingSettings = showingSettings
     }
@@ -228,8 +231,8 @@ struct RssReaderView: View {
             guard let request = savedAIRequest else { return }
             await applySavedAISearch(request)
         }
-        .onChange(of: navigation.selectedTab) { _, tab in
-            if tab != .rss {
+        .onChange(of: navigation.isShowingRss) { _, isShowingRss in
+            if !isShowingRss {
                 showingSearch = false
                 savedAIRequest = nil
                 showingSavedAI = false
@@ -282,6 +285,9 @@ struct RssReaderView: View {
 
     private var readingControls: some View {
         HStack(spacing: 0) {
+            if let showArticles {
+                ReadingModeButton(destination: .articles, action: showArticles)
+            }
             ContentStatusToggle(
                 title: list.title,
                 nextTitle: list == .unread ? String(localized: "保存済みに切り替え") : String(localized: "未読に切り替え"),
@@ -471,7 +477,7 @@ struct RssReaderView: View {
     private func applySavedAISearch(_ request: SavedRssNavigationRequest) async {
         guard let result = try? await RssSavedFilter.resolve(request.query, interpret: interpretSavedSearch),
               !Task.isCancelled, savedAIRequest?.id == request.id, rss.identityID == request.readerIdentity,
-              list == .saved, navigation.selectedTab == .rss else { return }
+              list == .saved, navigation.isShowingRss else { return }
         savedFilter = result.filter
         usedManualSearch = result.usedManualSearch
         savedAIRequest = nil

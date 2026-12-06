@@ -84,8 +84,9 @@ function getNavigationState(pathname: string) {
 		noteDetailDomain;
 	const isContent = route === "book" || route === "note";
 	const isExported = isContent || segments[2] !== "unexported";
+	const isSavedRss = route === "rss" && segments[2] === "saved";
 	const title = route === "rss" ? "rss" : "settings";
-	return { route, domain, isExported, isContent, title };
+	return { route, domain, isExported, isContent, isSavedRss, title };
 }
 
 function displayedViewerCount(
@@ -210,8 +211,12 @@ export function AppNavigation({ forms, search, draftOwner }: Props) {
 	const [createPending, setCreatePending] = useState(false);
 	const createPendingRef = useRef(false);
 	const [searchOpen, setSearchOpen] = useState(false);
-	const { route, domain, isExported, isContent, title } =
+	const { route, domain, isExported, isContent, isSavedRss, title } =
 		getNavigationState(pathname);
+	const isRss = route === "rss";
+	const isReading = isRss || domain === "articles";
+	const rssHref = isSavedRss ? "/rss/saved" : "/rss";
+	const ReadingModeIcon = isRss ? FileTextIcon : RssIcon;
 	const activeDomain = domains.find((item) => item.key === domain);
 	const viewerCount = useViewerCount();
 	const count = displayedViewerCount(isExported, domain, viewerCount);
@@ -260,8 +265,8 @@ export function AppNavigation({ forms, search, draftOwner }: Props) {
 	};
 
 	let headerControls: ReactNode;
-	if (route === "rss") {
-		headerControls = <RssStatus saved={pathname.split("/")[3] === "saved"} />;
+	if (isRss) {
+		headerControls = <RssStatus saved={isSavedRss} />;
 	} else if (activeDomain) {
 		headerControls = (
 			<>
@@ -312,6 +317,17 @@ export function AppNavigation({ forms, search, draftOwner }: Props) {
 					route === "settings" && "mr-3 ml-auto min-h-0 w-fit sm:mr-0",
 				)}
 			>
+				{isReading && (
+					<Link
+						aria-label={t("switchReadingMode", {
+							next: t(isRss ? "articles" : "rss"),
+						})}
+						className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-foreground transition-colors duration-200 hover:bg-primary/20"
+						href={isRss ? "/articles" : "/rss"}
+					>
+						<ReadingModeIcon aria-hidden="true" className="size-5" />
+					</Link>
+				)}
 				{headerControls}
 				<Button
 					aria-label={t("search")}
@@ -336,27 +352,20 @@ export function AppNavigation({ forms, search, draftOwner }: Props) {
 			<footer className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 rounded-full border border-nav-border/10 bg-nav-surface/70 shadow-lg backdrop-blur-xl">
 				<nav
 					aria-label={t("contentTypes")}
-					className="grid h-14 grid-cols-5 gap-0.5 p-1"
+					className="grid h-14 grid-cols-4 gap-0.5 p-1"
 				>
-					<Link
-						aria-current={route === "rss" ? "page" : undefined}
-						aria-label={t("rss")}
-						className={navigationTabClassName(route === "rss")}
-						href="/rss"
-					>
-						<RssIcon
-							aria-hidden="true"
-							className={cn("size-5", route === "rss" && "text-primary")}
-						/>
-						<span>{t("rss")}</span>
-					</Link>
 					{domains.map((item) => {
-						const Icon = item.icon;
+						const isReadingTab = item.key === "articles";
+						const active = isReadingTab ? isReading : domain === item.key;
+						const Icon = isReadingTab ? RssIcon : item.icon;
+						const contentHref = isExported ? item.href : item.unexportedHref;
+						const href =
+							isReadingTab && domain !== "articles" ? rssHref : contentHref;
 						return (
 							<Link
-								aria-current={domain === item.key ? "page" : undefined}
-								className={navigationTabClassName(domain === item.key)}
-								href={isExported ? item.href : item.unexportedHref}
+								aria-current={active ? "page" : undefined}
+								className={navigationTabClassName(active)}
+								href={href}
 								key={item.key}
 								onClick={() => {
 									flushDraft();
@@ -365,12 +374,9 @@ export function AppNavigation({ forms, search, draftOwner }: Props) {
 							>
 								<Icon
 									aria-hidden="true"
-									className={cn(
-										"size-5",
-										domain === item.key && "text-primary",
-									)}
+									className={cn("size-5", active && "text-primary")}
 								/>
-								<span>{t(item.key)}</span>
+								<span>{t(isReadingTab ? "reading" : item.key)}</span>
 							</Link>
 						);
 					})}

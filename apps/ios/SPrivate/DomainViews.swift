@@ -19,6 +19,7 @@ struct DomainListView: View {
     var reduceMotionOverride: Bool?
     var galleryLoadMedia: (@MainActor (String) async throws -> Data)?
     var galleryDeleteRecord: (@MainActor (String) async throws -> Void)?
+    var showRss: (() -> Void)?
     @EnvironmentObject private var authentication: AuthenticationModel
     @EnvironmentObject private var sync: SyncCoordinator
     @EnvironmentObject private var navigation: AppNavigationModel
@@ -169,8 +170,8 @@ struct DomainListView: View {
             .onChange(of: articleSearchConditions) { _, _ in
                 loadLocal(limit: Self.pageSize)
             }
-            .onChange(of: navigation.selectedTab) { _, tab in
-                if tab != .domain(.articles) { showingArticleSearch = false }
+            .onChange(of: navigation.isShowingArticles) { _, isShowingArticles in
+                if !isShowingArticles { showingArticleSearch = false }
             }
             .onChange(of: navigation.searchRequest) { _, request in
                 handleSearchRequest(request)
@@ -374,9 +375,14 @@ struct DomainListView: View {
                 }
             }
         ) {
-            statusToggle
-                .padding(.horizontal, AppLayout.medium)
-                .frame(minHeight: AppLayout.minimumTarget)
+            HStack(spacing: 0) {
+                if let showRss {
+                    ReadingModeButton(destination: .rss, action: showRss)
+                }
+                statusToggle
+                    .padding(.horizontal, AppLayout.medium)
+                    .frame(minHeight: AppLayout.minimumTarget)
+            }
         } actions: {
             HStack(spacing: 0) {
                 createButton

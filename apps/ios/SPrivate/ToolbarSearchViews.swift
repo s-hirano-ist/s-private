@@ -1,6 +1,20 @@
 import SwiftUI
 import UIKit
 
+struct ReadingModeButton: View {
+    let destination: ReadingMode
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: destination == .rss ? "dot.radiowaves.left.and.right" : MobileDomain.articles.symbol)
+                .appTapTarget()
+        }
+        .accessibilityLabel(destination == .rss ? Text("RSSに切り替え") : Text("記事に切り替え"))
+        .accessibilityIdentifier("reading-mode-toggle")
+    }
+}
+
 struct ExpandableSearchToolbar<Leading: View, Actions: View, Search: View>: View {
     let width: CGFloat
     let showingSearch: Bool

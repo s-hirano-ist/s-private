@@ -127,6 +127,17 @@ createServer(async (request, response) => {
 			});
 		if (path === "/api/v1/categories")
 			return send({ data: [{ id: "category", name: "Tech" }] });
+		if (path === "/api/v1/rss")
+			return send({
+				snapshotRevision: 0,
+				newerCount: 0,
+				offset: 0,
+				feeds: [],
+				unread: [],
+				saved: [],
+				unreadCount: 0,
+				savedCount: 0,
+			});
 		if (path === "/api/v1/uploads") {
 			const input = await jsonBody(request);
 			uploads.set(input.operationId, { ...input, user });

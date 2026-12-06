@@ -1,8 +1,13 @@
 import Foundation
 
 enum AppTab: Hashable {
-    case rss
+    case reading
     case domain(MobileDomain)
+}
+
+enum ReadingMode {
+    case rss
+    case articles
 }
 
 struct SearchNavigationRequest: Equatable, Sendable {
@@ -25,14 +30,23 @@ struct SavedRssNavigationRequest: Equatable, Sendable {
 
 @MainActor
 final class AppNavigationModel: ObservableObject, @unchecked Sendable {
-    @Published var selectedTab: AppTab = .rss
+    @Published var selectedTab: AppTab = .reading
+    @Published private(set) var readingMode: ReadingMode = .rss
     @Published private(set) var searchRequest: SearchNavigationRequest?
     @Published private(set) var recordRequest: RecordNavigationRequest?
     @Published private(set) var savedRssRequest: SavedRssNavigationRequest?
 
+    var isShowingRss: Bool { selectedTab == .reading && readingMode == .rss }
+    var isShowingArticles: Bool { selectedTab == .reading && readingMode == .articles }
+
+    func showReading(_ mode: ReadingMode) {
+        readingMode = mode
+        selectedTab = .reading
+    }
+
     func showSavedRss(_ query: String, readerIdentity: UUID) {
         savedRssRequest = SavedRssNavigationRequest(query: query, readerIdentity: readerIdentity)
-        selectedTab = .rss
+        showReading(.rss)
     }
 
     func consumeSavedRssRequest(id: UUID) {
@@ -40,13 +54,21 @@ final class AppNavigationModel: ObservableObject, @unchecked Sendable {
     }
 
     func showSearch(_ query: String, domain: MobileDomain = .notes) {
-        selectedTab = .domain(domain)
+        select(domain: domain)
         searchRequest = SearchNavigationRequest(domain: domain, query: query)
     }
 
     func open(domain: MobileDomain, recordID: String) {
-        selectedTab = .domain(domain)
+        select(domain: domain)
         recordRequest = RecordNavigationRequest(domain: domain, recordID: recordID)
+    }
+
+    private func select(domain: MobileDomain) {
+        if domain == .articles {
+            showReading(.articles)
+        } else {
+            selectedTab = .domain(domain)
+        }
     }
 
     func consumeSearchRequest(id: UUID) {
@@ -60,7 +82,7 @@ final class AppNavigationModel: ObservableObject, @unchecked Sendable {
     func open(url: URL) {
         guard url.scheme == "memdex" else { return }
         if url.host == "widget", url.path == "/rss" {
-            selectedTab = .rss
+            showReading(.rss)
             return
         }
         guard url.host == "content" else { return }

@@ -146,8 +146,8 @@ struct DashboardWidgetTests {
     @Test("The widget deep link opens the RSS tab")
     func deepLink() {
         let navigation = AppNavigationModel()
-        navigation.selectedTab = .domain(.articles)
+        navigation.showReading(.articles)
         navigation.open(url: URL(string: "memdex://widget/rss")!)
-        #expect(navigation.selectedTab == .rss)
+        #expect(navigation.isShowingRss)
     }
 }

@@ -23,7 +23,7 @@ final class RecordPagingUITests: XCTestCase {
     func testNotesAndMediaSwipeAndReturnToList() throws {
         let app = launch()
         for (index, domain) in ["notes", "images", "books"].enumerated() {
-            app.tabBars.buttons.element(boundBy: index + 2).tap()
+            app.tabBars.buttons.element(boundBy: index + 1).tap()
             let prefix = domain == "notes" ? "domain-record-" : "media-cell-"
             app.descendants(matching: .any)[prefix + "page-00"].firstMatch.tap()
             if domain == "images" {
@@ -61,7 +61,7 @@ final class RecordPagingUITests: XCTestCase {
     @MainActor
     func testLongNoteCancelledDragAndConsecutiveSwipes() throws {
         let app = launch()
-        app.tabBars.buttons.element(boundBy: 2).tap()
+        app.tabBars.buttons.element(boundBy: 1).tap()
         app.descendants(matching: .any)["domain-record-page-00"].firstMatch.tap()
         assertPage(app, "notes", "page-00")
         let pager = app.descendants(matching: .any)["record-pager"].firstMatch
@@ -104,7 +104,7 @@ final class RecordPagingUITests: XCTestCase {
         let search = app.buttons["search-button"]
         XCTAssertTrue(grid.waitForExistence(timeout: 5))
         XCTAssertTrue(search.isHittable)
-        XCTAssertEqual(tabs.count, 5)
+        XCTAssertEqual(tabs.count, 4)
         grid.swipeUp(velocity: .slow)
         XCTAssertTrue(search.waitForNonExistence(timeout: 3))
         XCTAssertEqual(tabs.count, 1)
@@ -115,14 +115,14 @@ final class RecordPagingUITests: XCTestCase {
         grid.swipeDown()
         XCTAssertTrue(search.waitForExistence(timeout: 3))
         if tabs.count == 1 { grid.swipeDown() }
-        XCTAssertTrue(tabs["RSS"].waitForExistence(timeout: 3))
-        XCTAssertEqual(tabs.count, 5)
+        XCTAssertTrue(tabs["RSS・記事"].waitForExistence(timeout: 3))
+        XCTAssertEqual(tabs.count, 4)
     }
 
     @MainActor
     func testArticleListLoadsPastThirtyAndKeepsSearchWhenScrolled() {
         let app = launch()
-        app.tabBars.buttons["記事"].tap()
+        app.switchReadingMode()
         let articles = app.collectionViews["domain-list-articles"].firstMatch
         let toggle = app.buttons["search-button"]
         let search = app.textFields["article-search-field"]
@@ -175,7 +175,7 @@ final class RecordPagingUITests: XCTestCase {
     @MainActor
     func testPagingContinuesPastThirtyAndStopsAtLastRecord() throws {
         let app = launch()
-        app.tabBars.buttons.element(boundBy: 2).tap()
+        app.tabBars.buttons.element(boundBy: 1).tap()
         let list = app.descendants(matching: .any)["domain-list-notes"]
         let row = app.descendants(matching: .any)["domain-record-page-28"]
         for _ in 0..<12 {
@@ -211,7 +211,7 @@ final class RecordPagingUITests: XCTestCase {
     @MainActor
     func testArticleSearchResultOpensItsURL() {
         let app = launch()
-        app.tabBars.buttons["記事"].tap()
+        app.switchReadingMode()
         let toggle = app.buttons["search-button"]
         toggle.tap()
         let search = app.textFields["article-search-field"]
