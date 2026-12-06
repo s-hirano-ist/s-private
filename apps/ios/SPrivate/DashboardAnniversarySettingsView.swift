@@ -59,7 +59,8 @@ private struct DashboardAnniversaryEditor: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
-    @State private var startDate: Date
+    @State private var mode: DashboardAnniversary.Mode
+    @State private var date: Date
     @State private var saveFailed = false
 
     init(title: Text, anniversary: DashboardAnniversary?, save: @escaping (DashboardAnniversary?) throws -> Void) {
@@ -67,18 +68,45 @@ private struct DashboardAnniversaryEditor: View {
         self.anniversary = anniversary
         self.save = save
         _name = State(initialValue: anniversary?.name ?? "")
-        _startDate = State(initialValue: anniversary?.startDate(in: DashboardAnniversary.calendar) ?? .now)
+        _mode = State(initialValue: anniversary?.mode ?? .countUp)
+        _date = State(initialValue: anniversary?.referenceDate(in: DashboardAnniversary.calendar) ?? .now)
     }
 
     var body: some View {
         let now = Date.now
-        let draft = DashboardAnniversary(name: name, startDate: startDate, now: now)
+        let calendar = DashboardAnniversary.calendar
+        let today = calendar.startOfDay(for: now)
+        let draft = DashboardAnniversary(name: name, date: date, mode: mode, now: now, calendar: calendar)
         Form {
             Section {
                 TextField("記念日の名前", text: $name)
-                DatePicker("開始日", selection: $startDate, in: ...max(now, startDate), displayedComponents: .date)
-                    .environment(\.calendar, DashboardAnniversary.calendar)
+                Picker("カウント方法", selection: $mode) {
+                    Text("カウントアップ").tag(DashboardAnniversary.Mode.countUp)
+                    Text("カウントダウン").tag(DashboardAnniversary.Mode.countDown)
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: mode) { _, mode in
+                    if !mode.allows(date: date, today: today, calendar: calendar) {
+                        date = today
+                    }
+                }
+                switch mode {
+                case .countUp:
+                    DatePicker("開始日", selection: $date, in: ...max(now, date), displayedComponents: .date)
+                case .countDown:
+                    if date < today {
+                        LabeledContent {
+                            Text(date, style: .date)
+                        } label: {
+                            Text("予定日")
+                        }
+                        Button("予定日を変更") { date = today }
+                    } else {
+                        DatePicker("予定日", selection: $date, in: today..., displayedComponents: .date)
+                    }
+                }
             }
+            .environment(\.calendar, calendar)
             if anniversary != nil {
                 Button("削除", role: .destructive) { persist(nil) }
             }

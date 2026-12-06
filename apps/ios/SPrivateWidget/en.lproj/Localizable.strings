@@ -1,5 +1,5 @@
 "widget-name" = "Dashboard";
-"widget-description" = "Shows unread RSS, unpublished articles, and days since your anniversaries.";
+"widget-description" = "Shows unread RSS, unpublished articles, anniversaries, and countdowns.";
 "unread-rss" = "Unread RSS";
 "unexported-articles" = "Unpublished articles";
 "open-app" = "Open Memdex to show counts";
@@ -9,3 +9,8 @@
 "anniversary-since %@" = "%@ ·";
 "anniversary-one-day" = "1 day";
 "anniversary-days %@" = "%@ days";
+"anniversary-until %@" = "%@ ·";
+"anniversary-one-day-left" = "1 day left";
+"anniversary-days-left %@" = "%@ days left";
+"anniversary-ended-name %@" = "%@ ·";
+"anniversary-ended" = "Ended";

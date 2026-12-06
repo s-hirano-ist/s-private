@@ -86,20 +86,19 @@ private struct DashboardView: View {
     }
 
     private var anniversaries: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             if entry.anniversaries.isEmpty {
                 Text("anniversary-setup")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(Array(entry.anniversaries.enumerated()), id: \.offset) { _, anniversary in
-                    let days = anniversary.elapsedDays(on: entry.date, calendar: DashboardAnniversary.calendar)
-                    let daysLabel: LocalizedStringKey = days == 1 ? "anniversary-one-day" : "anniversary-days \(days.formatted())"
+                    let (name, count) = anniversaryLabels(for: anniversary)
                     HStack(spacing: 4) {
-                        Text("anniversary-since \(anniversary.name)")
+                        Text(name)
                             .font(.caption)
                             .truncationMode(.middle)
-                        Text(daysLabel)
+                        Text(count)
                             .font(.caption.bold())
                             .monospacedDigit()
                             .minimumScaleFactor(0.75)
@@ -110,6 +109,19 @@ private struct DashboardView: View {
                     .accessibilityElement(children: .combine)
                 }
             }
+        }
+    }
+
+    private func anniversaryLabels(for anniversary: DashboardAnniversary) -> (LocalizedStringKey, LocalizedStringKey) {
+        switch anniversary.dayCount(on: entry.date, calendar: DashboardAnniversary.calendar) {
+        case .elapsed(let days):
+            ("anniversary-since \(anniversary.name)",
+             days == 1 ? "anniversary-one-day" : "anniversary-days \(days.formatted())")
+        case .remaining(let days):
+            ("anniversary-until \(anniversary.name)",
+             days == 1 ? "anniversary-one-day-left" : "anniversary-days-left \(days.formatted())")
+        case .ended:
+            ("anniversary-ended-name \(anniversary.name)", "anniversary-ended")
         }
     }
 
