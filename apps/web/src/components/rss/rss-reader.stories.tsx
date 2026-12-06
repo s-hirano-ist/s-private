@@ -467,11 +467,13 @@ export const SubscriptionImport: Story = {
 			...services,
 		},
 	},
-	play: async ({ args, canvas }) => {
+	play: async ({ args, canvas, userEvent: interaction }) => {
 		const content =
 			'<opml><body><outline xmlUrl="https://example.com/feed" title="Engineering"/></body></opml>';
-		await userEvent.upload(
-			canvas.getByLabelText("取り込みファイル"),
+		const input = canvas.getByLabelText("取り込みファイル");
+		await waitFor(() => expect(input).toBeEnabled());
+		await interaction.upload(
+			input,
 			new File([content], "subscriptions.xml", { type: "application/xml" }),
 		);
 		await waitFor(() =>
@@ -480,9 +482,7 @@ export const SubscriptionImport: Story = {
 		await expect(
 			await canvas.findByText("追加 1件・重複 0件・不正 0件"),
 		).toBeVisible();
-		await waitFor(() =>
-			expect(canvas.getByLabelText("取り込みファイル")).toBeEnabled(),
-		);
+		await waitFor(() => expect(input).toBeEnabled());
 	},
 };
 export const SubscriptionRemoval: Story = {
@@ -588,11 +588,12 @@ export const ArticleThumbnails: Story = {
 		services: { ...services, loadRss: fn(async () => illustratedPage) },
 	},
 	globals: { viewport: { value: "mobile1" } },
-	play: async ({ canvas, args }) => {
+	play: async ({ canvas, args, userEvent: interaction }) => {
 		const stars = canvas.getAllByRole("button", { name: "あとで読むに保存" });
 		await expect(stars).toHaveLength(4);
 		await expect(stars[0]).toHaveAttribute("aria-pressed", "false");
-		await userEvent.click(stars[0]);
+		await waitFor(() => expect(stars[0]).toBeEnabled());
+		await interaction.click(stars[0]);
 		await expect(args.services.saveRss).toHaveBeenCalledWith(
 			expect.objectContaining({ imageUrl: "/storybook/rss-thumbnail.svg" }),
 		);

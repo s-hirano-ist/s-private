@@ -123,12 +123,10 @@ export function createUploads(
 					},
 				);
 			} catch (error) {
-				if (
-					!(
-						error instanceof ApplicationError &&
-						error.code === "OPERATION_IN_PROGRESS"
-					)
-				)
+				if (!(
+					error instanceof ApplicationError &&
+					error.code === "OPERATION_IN_PROGRESS"
+				))
 					report(error);
 			} finally {
 				if (token)

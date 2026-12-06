@@ -104,7 +104,8 @@ savePrefix: ''
 # Security fixes outside the versions currently selected by upstream packages.
 overrides:
   cross-spawn@7.0.6: 7.1.1
-  effect@3.20.0: 4.2.0
+  # Prisma 7.10.1 loads its config using Effect 3 APIs.
+  effect@3.20.0: 3.22.1
   glob@13: 15.0.0
   glob@14.0.3: 15.0.0
   minimatch@10.2.6: 11.0.10
