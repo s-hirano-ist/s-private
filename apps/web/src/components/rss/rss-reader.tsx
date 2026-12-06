@@ -59,7 +59,7 @@ function RssRefreshButton({
 				aria-label={t("refresh")}
 				aria-busy={refreshing}
 				variant="outline"
-				className="gap-2"
+				className="gap-2 sui:disabled:opacity-100"
 				disabled={refreshing || busy}
 				onClick={onRefresh}
 				type="button"

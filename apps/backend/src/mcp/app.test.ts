@@ -494,9 +494,13 @@ test("official SDK can list all tools and call existing read tools without expos
 
 test("keeps concurrent users isolated for list, detail and search", async () => {
 	const { client } = setup();
+	const [aliceToken, bobToken] = await Promise.all([
+		token(),
+		token({ sub: "auth0|bob" }),
+	]);
 	const [alice, bob] = await Promise.all([
-		client(await token()),
-		client(await token({ sub: "auth0|bob" })),
+		client(aliceToken),
+		client(bobToken),
 	]);
 	try {
 		await Promise.all(

@@ -131,7 +131,7 @@ export type MobileUploadRepository = {
 		userId: string,
 		id: string,
 		action: "complete" | "cancel" | "cleanup",
-	): Promise<{ upload: UploadRecord; token: string }>;
+	): Promise<{ token: string; upload: UploadRecord }>;
 	cleanupCandidates(now: Date): Promise<UploadRecord[]>;
 	createUpload(
 		upload: Omit<MobileUpload, "receivedParts">,
