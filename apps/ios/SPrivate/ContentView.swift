@@ -17,18 +17,17 @@ struct ContentView: View {
         Group {
             if authentication.status == .authenticated {
                 TabView(selection: $navigation.selectedTab) {
-                    RssReaderView(showingSettings: $showingRssSettings,
-                                  interpretSavedSearch: interpretSavedRssSearch, suggestArticle: suggestRssArticle)
-                        .tabItem { Label("RSS", systemImage: "dot.radiowaves.left.and.right") }
-                        .tag(AppTab.rss)
-                    ForEach([MobileDomain.articles, .notes, .images, .books]) { domain in
+                    readingView
+                        .tabItem { Label("RSS・記事", systemImage: "dot.radiowaves.left.and.right") }
+                        .tag(AppTab.reading)
+                    ForEach([MobileDomain.notes, .images, .books]) { domain in
                         DomainListView(domain: domain, reduceMotionOverride: statusReduceMotionOverride)
                             .tabItem { Label(domain.title, systemImage: domain.symbol) }
                             .tag(AppTab.domain(domain))
                     }
                 }
                 .tabBarMinimizeBehavior(voiceOverEnabled ? .never : .onScrollDown)
-                .tabViewBottomAccessory(isEnabled: navigation.selectedTab == .rss && !showingRssSettings && rss.isOnline && rss.errorMessage != nil) {
+                .tabViewBottomAccessory(isEnabled: navigation.isShowingRss && !showingRssSettings && rss.isOnline && rss.errorMessage != nil) {
                     RssErrorAccessory()
                 }
             } else {
@@ -39,6 +38,21 @@ struct ContentView: View {
         }
         .onChange(of: authentication.status) { _, status in
             if status != .authenticated { showingRssSettings = false }
+        }
+        .onChange(of: navigation.readingMode) { _, mode in
+            if mode == .articles { showingRssSettings = false }
+        }
+    }
+
+    @ViewBuilder
+    private var readingView: some View {
+        switch navigation.readingMode {
+        case .rss:
+            RssReaderView(showingSettings: $showingRssSettings, interpretSavedSearch: interpretSavedRssSearch,
+                          suggestArticle: suggestRssArticle, showArticles: { navigation.showReading(.articles) })
+        case .articles:
+            DomainListView(domain: .articles, reduceMotionOverride: statusReduceMotionOverride,
+                           showRss: { navigation.showReading(.rss) })
         }
     }
 

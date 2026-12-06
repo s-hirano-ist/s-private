@@ -11,7 +11,8 @@ final class SPrivateUITests: XCTestCase {
         app.launchArguments += ["-ui-testing-authenticated", "-ui-testing-list-fixtures", "-ui-testing-deletion-fixtures", "-AppleLanguages", "(ja)"]
         app.launch()
         for (index, domain) in ["articles", "notes", "images", "books"].enumerated() {
-            app.tabBars.buttons.element(boundBy: index + 1).tap()
+            if index == 0 { app.switchReadingMode() }
+            else { app.tabBars.buttons.element(boundBy: index).tap() }
             let identifier = index < 2 ? "domain-record-exported-\(domain)" : "media-cell-exported-\(domain)"
             let row = app.descendants(matching: .any)[identifier]
             XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -49,7 +50,7 @@ final class SPrivateUITests: XCTestCase {
 
     @MainActor
     func testDomainTabsFollowSystemLanguage() throws {
-        for (language, expectedTab) in [("ja", "記事"), ("en", "Articles")] {
+        for (language, expectedTab) in [("ja", "RSS・記事"), ("en", "RSS & Articles")] {
             let app = XCUIApplication()
             app.launchArguments += ["-ui-testing-authenticated", "-ui-testing-list-fixtures", "-AppleLanguages", "(\(language))"]
             app.launch()
@@ -63,7 +64,7 @@ final class SPrivateUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-ui-testing-authenticated", "-ui-testing-list-fixtures", "-AppleLanguages", "(ja)"]
         app.launch()
-        app.tabBars.buttons.element(boundBy: 1).tap()
+        app.switchReadingMode()
         app.buttons["create-button"].tap()
 
         let title = app.textFields["create-title-field"]
@@ -119,7 +120,7 @@ final class SPrivateUITests: XCTestCase {
 
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
-        XCTAssertEqual(tabBar.buttons.count, 5)
+        XCTAssertEqual(tabBar.buttons.count, 4)
         let rssSearch = app.buttons["rss-search-toggle"]
         XCTAssertTrue(rssSearch.waitForExistence(timeout: 5))
         let rssHeaderFrames = [app.buttons["settings-link"], rssSearch].map(\.frame)
@@ -138,9 +139,14 @@ final class SPrivateUITests: XCTestCase {
             (id: "books", japanese: "書籍", english: "Books"),
         ]
         for (index, domain) in domains.enumerated() {
-            let tab = tabBar.buttons.element(boundBy: index + 1)
-            XCTAssertTrue(tab.label.contains(domain.japanese) || tab.label.contains(domain.english))
-            tab.tap()
+            if index == 0 {
+                app.switchReadingMode()
+                XCTAssertLessThan(app.buttons["reading-mode-toggle"].frame.midX, app.buttons["status-filter"].frame.midX)
+            } else {
+                let tab = tabBar.buttons.element(boundBy: index)
+                XCTAssertTrue(tab.label.contains(domain.japanese) || tab.label.contains(domain.english))
+                tab.tap()
+            }
             let identifier = index < 2 ? "domain-list-\(domain.id)" : "domain-grid-\(domain.id)"
             XCTAssertTrue(app.descendants(matching: .any)[identifier].waitForExistence(timeout: 5))
             XCTAssertFalse(app.navigationBars.firstMatch.staticTexts[domain.japanese].exists)
@@ -196,13 +202,13 @@ final class SPrivateUITests: XCTestCase {
 
         let tabs = app.tabBars.firstMatch.buttons
         XCTAssertTrue(tabs.element(boundBy: 0).waitForExistence(timeout: 5))
-        tabs.element(boundBy: 1).tap()
+        app.switchReadingMode()
         XCTAssertTrue(app.descendants(matching: .any)["domain-list-articles"].exists)
-        tabs.element(boundBy: 2).tap()
+        tabs.element(boundBy: 1).tap()
         XCTAssertTrue(app.descendants(matching: .any)["domain-list-notes"].exists)
-        tabs.element(boundBy: 3).tap()
+        tabs.element(boundBy: 2).tap()
         XCTAssertTrue(app.descendants(matching: .any)["domain-grid-images"].exists)
-        tabs.element(boundBy: 4).tap()
+        tabs.element(boundBy: 3).tap()
         XCTAssertTrue(app.descendants(matching: .any)["domain-grid-books"].exists)
     }
 
@@ -215,7 +221,8 @@ final class SPrivateUITests: XCTestCase {
         let tabs = app.tabBars.firstMatch.buttons
         XCTAssertTrue(tabs.element(boundBy: 0).waitForExistence(timeout: 5))
         for (index, domain) in ["articles", "notes", "images", "books"].enumerated() {
-            tabs.element(boundBy: index + 1).tap()
+            if index == 0 { app.switchReadingMode() }
+            else { tabs.element(boundBy: index).tap() }
             let filter = app.buttons["status-filter"]
             XCTAssertTrue(filter.waitForExistence(timeout: 5))
             XCTAssertTrue(filter.label.contains("公開済み"))
@@ -230,8 +237,8 @@ final class SPrivateUITests: XCTestCase {
             XCTAssertFalse(filter.staticTexts["未公開"].exists)
             XCTAssertTrue(unexported.waitForExistence(timeout: 5))
             XCTAssertFalse(exported.exists)
-            tabs.element(boundBy: 0).tap()
-            tabs.element(boundBy: index + 1).tap()
+            tabs.element(boundBy: index == 0 ? 1 : 0).tap()
+            tabs.element(boundBy: index).tap()
             XCTAssertTrue(filter.label.contains("未公開"))
             filter.tap()
             XCTAssertTrue(filter.label.contains("公開済み"))
@@ -240,7 +247,7 @@ final class SPrivateUITests: XCTestCase {
         }
         app.terminate()
         app.launch()
-        tabs.element(boundBy: 1).tap()
+        app.switchReadingMode()
         XCTAssertTrue(app.buttons["status-filter"].label.contains("公開済み"))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "default-exported-status"
@@ -264,9 +271,7 @@ final class SPrivateUITests: XCTestCase {
         app.launchArguments += ["-ui-testing-authenticated", "-ui-testing-list-fixtures", "-AppleLanguages", "(ja)"]
         if reduceMotion { app.launchArguments.append("-ui-testing-reduce-motion") }
         app.launch()
-        let tabs = app.tabBars.firstMatch.buttons
-        XCTAssertTrue(tabs.element(boundBy: 1).waitForExistence(timeout: 5))
-        tabs.element(boundBy: 1).tap()
+        app.switchReadingMode()
         let filter = app.buttons["status-filter"]
         let empty = app.descendants(matching: .any)["domain-empty-articles"]
         let record = app.descendants(matching: .any)["domain-record-article-short"]
@@ -294,7 +299,8 @@ final class SPrivateUITests: XCTestCase {
 
         let tabs = app.tabBars.firstMatch.buttons
         for (index, domain) in ["article", "note"].enumerated() {
-            tabs.element(boundBy: index + 1).tap()
+            if index == 0 { app.switchReadingMode() }
+            else { tabs.element(boundBy: index).tap() }
             app.buttons["status-filter"].tap()
             let shortRow = app.descendants(matching: .any)["domain-record-\(domain)-short"]
             let longRow = app.descendants(matching: .any)["domain-record-\(domain)-long"]
@@ -333,7 +339,7 @@ final class SPrivateUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-ui-testing-authenticated", "-ui-testing-list-fixtures", "-ui-testing-article-links", "-AppleLanguages", "(ja)"]
         app.launch()
-        app.tabBars.buttons.element(boundBy: 1).tap()
+        app.switchReadingMode()
         let status = app.buttons["status-filter"]
         XCTAssertEqual(status.label, "公開済み (0)")
         status.tap()
@@ -431,7 +437,8 @@ final class SPrivateUITests: XCTestCase {
 
         let tabs = app.tabBars.firstMatch.buttons
         for (index, domain) in ["articles", "notes"].enumerated() {
-            tabs.element(boundBy: index + 1).tap()
+            if index == 0 { app.switchReadingMode() }
+            else { tabs.element(boundBy: index).tap() }
             let list = app.descendants(matching: .any)["domain-list-\(domain)"]
             let empty = app.staticTexts["domain-empty-\(domain)"]
             XCTAssertTrue(empty.waitForExistence(timeout: 5))
@@ -450,7 +457,7 @@ final class SPrivateUITests: XCTestCase {
         app.launchArguments += ["-ui-testing-authenticated", "-ui-testing-list-fixtures"]
         app.launch()
 
-        app.tabBars.buttons.element(boundBy: 2).tap()
+        app.tabBars.buttons.element(boundBy: 1).tap()
         app.buttons["create-button"].tap()
         let title = app.textFields["create-title-field"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
@@ -468,7 +475,7 @@ final class SPrivateUITests: XCTestCase {
         app.launchArguments += ["-ui-testing-authenticated", "-ui-testing-list-fixtures"]
         app.launch()
 
-        app.tabBars.firstMatch.buttons.element(boundBy: 4).tap()
+        app.tabBars.firstMatch.buttons.element(boundBy: 3).tap()
         app.buttons["status-filter"].tap()
         let short = app.descendants(matching: .any)["media-cell-book-short"]
         let long = app.descendants(matching: .any)["media-cell-book-long"]
@@ -484,6 +491,13 @@ final class SPrivateUITests: XCTestCase {
 }
 
 extension XCUIApplication {
+    @MainActor
+    func switchReadingMode(file: StaticString = #filePath, line: UInt = #line) {
+        let toggle = buttons["reading-mode-toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), file: file, line: line)
+        toggle.tap()
+    }
+
     @MainActor
     func enterText(_ text: String, into field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: field)

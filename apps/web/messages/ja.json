@@ -31,7 +31,9 @@
 		"search": "検索",
 		"settings": "設定",
 		"contentTypes": "コンテンツの種類",
-		"rss": "RSS"
+		"rss": "RSS",
+		"reading": "RSS・記事",
+		"switchReadingMode": "{next}に切り替え"
 	},
 	"utils": {
 		"signOut": "サインアウト",

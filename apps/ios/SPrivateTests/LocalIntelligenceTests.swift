@@ -60,12 +60,27 @@ struct LocalIntelligenceNavigationTests {
         #expect(navigation.recordRequest?.recordID == "book/42")
     }
 
+    @Test("Article search and deep links open the article view of the reading tab")
+    func opensArticles() throws {
+        let navigation = AppNavigationModel()
+        navigation.selectedTab = .domain(.notes)
+        navigation.showSearch("Swift", domain: .articles)
+        #expect(navigation.isShowingArticles)
+        #expect(navigation.searchRequest?.query == "Swift")
+
+        navigation.showReading(.rss)
+        navigation.open(url: try #require(URL(string: "memdex://content/articles/article%2F42")))
+        #expect(navigation.isShowingArticles)
+        #expect(navigation.recordRequest?.domain == .articles)
+        #expect(navigation.recordRequest?.recordID == "article/42")
+    }
+
     @Test("Unrelated URL schemes are ignored")
     func ignoresUnrelatedURL() throws {
         let navigation = AppNavigationModel()
         navigation.open(url: try #require(URL(string: "https://example.com/content/notes/1")))
 
-        #expect(navigation.selectedTab == .rss)
+        #expect(navigation.isShowingRss)
         #expect(navigation.recordRequest == nil)
     }
 }

@@ -31,7 +31,9 @@
 		"search": "Search",
 		"settings": "Settings",
 		"contentTypes": "Content types",
-		"rss": "RSS"
+		"rss": "RSS",
+		"reading": "RSS & Articles",
+		"switchReadingMode": "Switch to {next}"
 	},
 	"utils": {
 		"signOut": "SIGN OUT",
