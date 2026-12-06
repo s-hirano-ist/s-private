@@ -196,12 +196,13 @@ widget, add the medium size from the widget gallery. Open Memdex while signed in
 once to register it. Verify the two counts and the last fetch time, then change
 a count on the server and leave Memdex out of the foreground. WidgetKit
 schedules the fetch, with a 30-minute requested interval. Tapping the widget
-opens the RSS tab. In Settings → Widget Anniversaries, add two names and start
-dates, and verify that each appears on its own row on the right. Edit and delete
-an entry to verify that the widget updates. Sign out and confirm the counts switch
-to setup while the anniversaries remain visible, then sign in again to verify a
-fresh registration. Check that the app and widget share the App Group and the
-dedicated Keychain access group in the Personal Team build.
+opens the RSS tab. In Settings → Widget Anniversaries, add four entries with a
+mix of start and target dates, and verify that each appears on its own row on the
+right. A countdown displays zero on its target date and Ended the next day.
+Edit and delete an entry to verify that the widget updates. Sign out and confirm
+the counts switch to setup while the anniversaries remain visible, then sign in
+again to verify a fresh registration. Check that the app and widget share the
+App Group and the dedicated Keychain access group in the Personal Team build.
 
 ## Offline data and synchronization
 

@@ -48,6 +48,11 @@
 "未登録" = "Not set";
 "記念日の名前" = "Anniversary name";
 "開始日" = "Start date";
+"カウント方法" = "Counting direction";
+"カウントアップ" = "Count Up";
+"カウントダウン" = "Count Down";
+"予定日" = "Target date";
+"予定日を変更" = "Change target date";
 "記念日を読み込めませんでした。" = "Couldn't load anniversaries.";
 "記念日の変更を保存できませんでした。" = "Couldn't save anniversary changes.";
 "同期" = "Sync";

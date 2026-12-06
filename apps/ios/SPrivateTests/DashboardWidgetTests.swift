@@ -22,22 +22,61 @@ struct DashboardWidgetTests {
         let midnight = try #require(calendar.dateInterval(of: .day, for: start)?.end)
         let afterClockChange = try #require(calendar.dateInterval(of: .day, for: midnight)?.end)
         let april = try #require(calendar.date(from: DateComponents(year: 2026, month: 4, day: 1)))
-        let anniversary = try #require(DashboardAnniversary(name: "  Work  ", startDate: start, now: midnight, calendar: calendar))
+        let anniversary = try #require(DashboardAnniversary(name: "  Work  ", date: start, mode: .countUp, now: midnight, calendar: calendar))
 
         #expect(anniversary.name == "Work")
-        #expect(anniversary.elapsedDays(on: start, calendar: calendar) == 0)
-        #expect(anniversary.elapsedDays(on: midnight, calendar: calendar) == 1)
-        #expect(anniversary.elapsedDays(on: afterClockChange, calendar: calendar) == 2)
-        #expect(anniversary.elapsedDays(on: april, calendar: calendar) == 25)
-        #expect(DashboardAnniversary(name: "Work", startDate: april, now: midnight, calendar: calendar) == nil)
-        #expect(DashboardAnniversary(name: "   ", startDate: start, now: midnight, calendar: calendar) == nil)
+        #expect(anniversary.dayCount(on: start, calendar: calendar) == .elapsed(0))
+        #expect(anniversary.dayCount(on: midnight, calendar: calendar) == .elapsed(1))
+        #expect(anniversary.dayCount(on: afterClockChange, calendar: calendar) == .elapsed(2))
+        #expect(anniversary.dayCount(on: april, calendar: calendar) == .elapsed(25))
+        #expect(DashboardAnniversary(name: "Work", date: april, mode: .countUp, now: midnight, calendar: calendar) == nil)
+        #expect(DashboardAnniversary(name: "   ", date: start, mode: .countUp, now: midnight, calendar: calendar) == nil)
 
         calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
         let sameDayInTokyo = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 7)))
-        #expect(anniversary.startDate(in: calendar) == sameDayInTokyo)
+        #expect(anniversary.referenceDate(in: calendar) == sameDayInTokyo)
     }
 
-    @Test("Both anniversary slots persist in order and can be independently removed")
+    @Test("September 6 anniversaries count 365 or 366 days depending on the year")
+    func anniversaryYear() throws {
+        let calendar = DashboardAnniversary.calendar
+        let firstYear = try #require(calendar.date(from: DateComponents(year: 2026, month: 9, day: 6)))
+        let secondYear = try #require(calendar.date(from: DateComponents(year: 2027, month: 9, day: 6)))
+        let leapYear = try #require(calendar.date(from: DateComponents(year: 2028, month: 9, day: 6)))
+        let first = try #require(DashboardAnniversary(name: "First", date: firstYear, mode: .countUp, now: secondYear, calendar: calendar))
+        let second = try #require(DashboardAnniversary(name: "Second", date: secondYear, mode: .countUp, now: leapYear, calendar: calendar))
+        #expect(first.dayCount(on: secondYear, calendar: calendar) == .elapsed(365))
+        #expect(second.dayCount(on: leapYear, calendar: calendar) == .elapsed(366))
+    }
+
+    @Test("Countdowns reach zero on the target date and end the following day")
+    func countdownDays() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let target = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 14, hour: 15)))
+        let dayBefore = try #require(calendar.date(byAdding: .day, value: -1, to: target))
+        let dayAfter = try #require(calendar.dateInterval(of: .day, for: target)?.end)
+        let countdown = try #require(DashboardAnniversary(name: "Trip", date: target, mode: .countDown, now: dayBefore, calendar: calendar))
+        #expect(countdown.dayCount(on: dayBefore, calendar: calendar) == .remaining(1))
+        #expect(countdown.dayCount(on: calendar.startOfDay(for: target), calendar: calendar) == .remaining(0))
+        #expect(countdown.dayCount(on: dayAfter, calendar: calendar) == .ended)
+        #expect(DashboardAnniversary(name: "Trip", date: target, mode: .countDown, now: dayAfter, calendar: calendar) == nil)
+    }
+
+    @Test("The original two slots decode as count-ups and leave the new slots available")
+    func legacyAnniversaries() throws {
+        let json = """
+            {"first":{"name":"First","startDay":{"year":2026,"month":9,"day":6}},
+             "second":{"name":"Second","startDay":{"year":2026,"month":10,"day":1}}}
+            """
+        let anniversaries = try JSONDecoder().decode(DashboardAnniversaries.self, from: Data(json.utf8))
+        #expect(anniversaries.registered.map(\.name) == ["First", "Second"])
+        #expect(anniversaries.registered.map(\.mode) == [.countUp, .countUp])
+        #expect(anniversaries[.third] == nil)
+        #expect(anniversaries[.fourth] == nil)
+    }
+
+    @Test("Four anniversary slots persist in order and can be independently edited and removed")
     func anniversaryStore() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -46,20 +85,22 @@ struct DashboardWidgetTests {
         var anniversaries = try store.load()
         #expect(anniversaries.registered.isEmpty)
 
-        let first = try #require(DashboardAnniversary(name: "First", startDate: .now))
-        let second = try #require(DashboardAnniversary(name: "Second", startDate: .now))
-        anniversaries[.second] = second
-        anniversaries[.first] = first
+        let today = Date.now
+        for slot in DashboardAnniversaries.Slot.allCases.reversed() {
+            anniversaries[slot] = try #require(DashboardAnniversary(name: "Slot \(slot.rawValue)", date: today, mode: .countUp, now: today))
+        }
         try store.save(anniversaries)
         let reloaded = try DashboardAnniversaryStore(containerURL: directory).load()
         #expect(reloaded == anniversaries)
-        #expect(reloaded.registered == [first, second])
+        #expect(reloaded.registered.map(\.name) == ["Slot 1", "Slot 2", "Slot 3", "Slot 4"])
 
         anniversaries[.first] = nil
+        anniversaries[.fourth] = try #require(DashboardAnniversary(name: "Trip", date: today, mode: .countDown, now: today))
         try store.save(anniversaries)
         let afterRemoval = try store.load()
         #expect(afterRemoval[.first] == nil)
-        #expect(afterRemoval[.second] == second)
+        #expect(afterRemoval.registered.map(\.name) == ["Slot 2", "Slot 3", "Trip"])
+        #expect(afterRemoval[.fourth]?.mode == .countDown)
     }
 
     @Test("Midnight entries keep anniversaries current after the counts expire and before setup")

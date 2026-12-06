@@ -1,5 +1,5 @@
 "widget-name" = "ダッシュボード";
-"widget-description" = "未読RSS数、未公開記事数、記念日からの経過日数を表示します。";
+"widget-description" = "未読RSS数、未公開記事数、記念日からの経過日数と予定日までの残り日数を表示します。";
 "unread-rss" = "未読RSS";
 "unexported-articles" = "未公開記事";
 "open-app" = "Memdexを開いて件数を表示";
@@ -9,3 +9,8 @@
 "anniversary-since %@" = "%@から";
 "anniversary-one-day" = "1日";
 "anniversary-days %@" = "%@日";
+"anniversary-until %@" = "%@まで";
+"anniversary-one-day-left" = "1日";
+"anniversary-days-left %@" = "%@日";
+"anniversary-ended-name %@" = "%@";
+"anniversary-ended" = "終了";
