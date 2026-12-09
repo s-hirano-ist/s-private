@@ -23,10 +23,10 @@
 		"@s-hirano-ist/s-database": "workspace:*",
 		"@s-hirano-ist/s-infrastructure": "workspace:*",
 		"@s-hirano-ist/s-storage": "workspace:*",
-		"@sentry/node": "11.23.0",
-		"better-auth": "1.7.29",
+		"@sentry/node": "11.24.0",
+		"better-auth": "1.7.30",
 		"hono": "catalog:",
-		"jose": "6.2.19",
+		"jose": "6.3.0",
 		"zod": "catalog:"
 	},
 	"devDependencies": {

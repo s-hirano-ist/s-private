@@ -59,14 +59,14 @@ pipelines:
     - build
 
 catalog:
-  '@aws-sdk/client-s3': 3.1185.0
+  '@aws-sdk/client-s3': 3.1186.0
   '@modelcontextprotocol/client': 2.4.0
   '@modelcontextprotocol/hono': 2.0.2
   '@modelcontextprotocol/server': 2.4.0
   '@nodable/entities': 3.1.0
   '@s-hirano-ist/s-api-client': workspace:*
   '@s-hirano-ist/s-database': workspace:*
-  '@sentry/node': 11.23.0
+  '@sentry/node': 11.24.0
   '@tailwindcss/postcss': 4.3.5
   '@tailwindcss/typography': 0.5.20
   '@types/node': 26.6.11
@@ -78,15 +78,15 @@ catalog:
   '@vitest/coverage-v8': 5.1.1
   fast-xml-parser: 5.12.1
   fast-xml-validator: 1.4.4
-  fflate: 0.8.3
+  fflate: 0.8.4
   hono: 4.13.23
   ipaddr.js: 2.5.0
-  js-yaml: 5.5.0
-  lefthook: 2.3.1
-  lucide-react: 1.87.0
-  next: 16.5.0
-  next-intl: 4.16.3
-  oxfmt: 0.81.0
+  js-yaml: 5.5.1
+  lefthook: 2.3.2
+  lucide-react: 1.88.0
+  next: 16.5.1
+  next-intl: 4.16.4
+  oxfmt: 0.82.0
   postcss: 8.5.34
   react: 19.3.1
   react-dom: 19.3.1
@@ -103,12 +103,12 @@ savePrefix: ''
 
 # Security fixes outside the versions currently selected by upstream packages.
 overrides:
-  cross-spawn@7.0.6: 7.1.1
+  cross-spawn@7.0.6: 7.1.2
   # Prisma 7.10.1 loads its config using Effect 3 APIs.
   effect@3.20.0: 3.22.1
-  glob@13: 15.0.0
-  glob@14.0.3: 15.0.0
-  minimatch@10.2.6: 11.0.10
+  glob@13: 15.0.2
+  glob@14.0.3: 15.0.2
+  minimatch@10.2.6: 11.0.11
   postcss-selector-parser@6.0.10: 7.2.1
   qs@6.15.1: 6.17.1
   terser@5.51.2: 5.51.4

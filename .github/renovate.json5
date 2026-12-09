@@ -82,6 +82,22 @@
 			allowedVersions: "<7",
 		},
 		{
+			// ESLint, Execa and other consumers of this override use the v7 API.
+			matchManagers: ["npm"],
+			matchPackageNames: ["cross-spawn"],
+			matchDepNames: ["cross-spawn@7.0.6"],
+			matchFileNames: ["pnpm-workspace.yaml"],
+			allowedVersions: "7.x",
+		},
+		{
+			// Prisma 7.10.1 loads its config using Effect 3 APIs.
+			matchManagers: ["npm"],
+			matchPackageNames: ["effect"],
+			matchDepNames: ["effect@3.20.0"],
+			matchFileNames: ["pnpm-workspace.yaml"],
+			allowedVersions: "3.x",
+		},
+		{
 			// 26.3.4 rejects writes with the existing mobile-sync row triggers.
 			matchDatasources: ["docker"],
 			matchPackageNames: ["cockroachdb/cockroach"],
