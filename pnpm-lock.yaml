@@ -296,8 +296,8 @@ catalogs:
       version: 4.6.7
 
 overrides:
-  cross-spawn@7.0.6: 8.0.0
-  effect@3.20.0: 4.2.1
+  cross-spawn@7.0.6: 7.1.2
+  effect@3.20.0: 3.22.1
   glob@13: 15.0.2
   glob@14.0.3: 15.0.2
   minimatch@10.2.6: 11.0.11
@@ -434,7 +434,7 @@ importers:
         version: 17.7.0
       orval:
         specifier: 8.52.0
-        version: 8.52.0(@modelcontextprotocol/server@2.4.0)(effect@4.2.1)(typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3))(valibot@1.5.0(typescript@6.0.3))(zod@4.6.7)
+        version: 8.52.0(@modelcontextprotocol/server@2.4.0)(effect@3.22.1)(typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3))(valibot@1.5.0(typescript@6.0.3))(zod@4.6.7)
       oxfmt:
         specifier: 'catalog:'
         version: 0.82.0(vite-plus@1.8.0(@arethetypeswrong/core@0.18.5)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/browser-playwright@5.1.1)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(oxlint-tsgolint@7.0.2009)(playwright@1.65.2)(publint@0.3.25)(tsx@4.23.15)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.1.1)(yaml@2.9.1))
@@ -2418,7 +2418,7 @@ packages:
   '@orval/effect@8.52.0':
     resolution: {integrity: sha512-ofXGx19N5jPq/zEzjb53Qj947vMcHNWENzoByqxm6GW2GTRM0ie8CCflZ4e+E3k554b4NXi+gtmMhM+l7C4R8Q==}
     peerDependencies:
-      effect: 4.2.1
+      effect: 3.22.1
     peerDependenciesMeta:
       effect:
         optional: true
@@ -6344,9 +6344,9 @@ packages:
     resolution: {integrity: sha512-/zvGoYn0y27QTBmK+0B+oPdEPC4fKGUmJsMTQbDjqph00TrkqfVFW/M+C6ya54sYCgHC6QCwK/mI6djt8cEGHQ==}
     engines: {node: ^22.18 || >= 24}
 
-  cross-spawn@8.0.0:
-    resolution: {integrity: sha512-2/KkEzBTPqb9q9+cS43hbAmkAeD9WDSNAwXbwJz4bRbntJnMpFamzCCDfhzgGIp8HnZ8dkSmhPpcHGWTGlqd3g==}
-    engines: {node: '>=22.13.0'}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
+    engines: {node: '>= 8'}
 
   css-select@5.2.2:
     resolution: {integrity: sha512-TizTzUddG/xYLA3NXodFM0fSbNizXjOKhqiQQwvhlspadZokn1KDy0NZFS0wuEubIYAV5/c1/lAr0TaaFXEXzw==}
@@ -6549,8 +6549,8 @@ packages:
   ecdsa-sig-formatter@1.0.11:
     resolution: {integrity: sha512-nagl3RYrbNv6kQkeJIpt6NJZy8twLB/2vtz6yN9Z4vRKHN4/QZJIEbqohALSgwKdnksuY3k5Addp5lg8sVoVcQ==}
 
-  effect@4.2.1:
-    resolution: {integrity: sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==}
+  effect@3.22.1:
+    resolution: {integrity: sha512-TNoXushmPOBAjJlthF5d2QwnX2xBPEtcNJr5XKNKbRLbDvBcOYkXlYDfvGfSA0zriwLFuCll5MDtNMAdZL17PQ==}
 
   electron-to-chromium@1.5.427:
     resolution: {integrity: sha512-n14zb3FdsChZ2BNobqNHAJMcP3ifFv4paox2LvCrfVAQcqGiSURgbJl+PfMpHVCNFkStnNc+RRVtPBTVW5PDgw==}
@@ -6795,6 +6795,10 @@ packages:
 
   extend@3.0.2:
     resolution: {integrity: sha512-fjquC59cD7CyW6urNXK0FBufkZcoiGG80wTuPujX590cB5Ttln20E2UB4S/WARVqhXffZl2LNgS+gQdPIIim/g==}
+
+  fast-check@3.23.2:
+    resolution: {integrity: sha512-h5+1OzzfCC3Ef7VbtKdcv7zsstUQwUDlYpUTvjeUsJAssPgLn7QzbboPtL5ro04Mq0rPOsMzl7q5hIbRs2wD1A==}
+    engines: {node: '>=8.0.0'}
 
   fast-decode-uri-component@1.0.1:
     resolution: {integrity: sha512-WKgKWg5eUxvRZGwW8FvfbaH7AXSh2cL+3j5fMGzUMCxWBJ3dV3a7Wz8y2f/uQ0e3B6WmodD3oS54jTQ9HVTIIg==}
@@ -7215,6 +7219,9 @@ packages:
 
   isarray@0.0.1:
     resolution: {integrity: sha512-D2S+3GLxWH+uhrNEcoh/fnmYeP8E8/zHl644d/jdA0g2uyXvy3sb0qxotE+ne0LtccHknQzWwZEzhak7oJ0COQ==}
+
+  isexe@2.0.0:
+    resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
 
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
@@ -8030,6 +8037,10 @@ packages:
     resolution: {integrity: sha512-enSlaiat05iasnzmgNxRj8reFdj3puY2QpNgP1aPIaVfT6nn9ICuPoFlKHk8EN22HcwewshO+mN2DGbkCEOtqQ==}
     engines: {node: '>=14.0.0'}
 
+  path-key@3.1.1:
+    resolution: {integrity: sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q==}
+    engines: {node: '>=8'}
+
   path-key@4.0.0:
     resolution: {integrity: sha512-haREypq7xkM7ErfgIyA0z+Bj4AGKlMSdlQE2jvJo6huWD1EdkKYV+G/T4nq0YEF2vgTT8kqMFKo1uHn950r4SQ==}
     engines: {node: '>=12'}
@@ -8255,6 +8266,9 @@ packages:
   punycode@2.3.1:
     resolution: {integrity: sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==}
     engines: {node: '>=6'}
+
+  pure-rand@6.1.0:
+    resolution: {integrity: sha512-bVWawvoZoBYpp6yIoQtQXHZjmz35RSVHnUOTefl8Vcjr8snTPY1wnpSPMWekcFwbxI6gtmT7rSYPFvz71ldiOA==}
 
   qified@0.10.1:
     resolution: {integrity: sha512-+Owyggi9IxT1ePKGafcI87ubSmxol6smwJ+RAHDQlx9+9cPwFWDiKFFCPuWhr9ignlGpZ9vDQLw67N4dcTVFEA==}
@@ -9228,6 +9242,11 @@ packages:
 
   when-exit@2.1.5:
     resolution: {integrity: sha512-VGkKJ564kzt6Ms1dbgPP/yuIoQCrsFAnRbptpC5wOEsDaNsbCB2bnfnaA8i/vRs5tjUSEOtIuvl9/MyVsvQZCg==}
+
+  which@2.0.2:
+    resolution: {integrity: sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==}
+    engines: {node: '>= 8'}
+    hasBin: true
 
   why-is-node-running@3.2.1:
     resolution: {integrity: sha512-Tb2FUhB4vUsGQlfSquQLYkApkuPAFQXGFzxWKHHumVz2dK+X1RUm/HnID4+TfIGYJ1kTcwOaCk/buYCEJr6YjQ==}
@@ -10581,7 +10600,7 @@ snapshots:
   '@modelcontextprotocol/client@2.4.0':
     dependencies:
       '@modelcontextprotocol/core': 2.4.0
-      cross-spawn: 8.0.0
+      cross-spawn: 7.1.2
       eventsource: 3.0.7
       eventsource-parser: 3.1.1
       jose: 6.3.0
@@ -10803,11 +10822,11 @@ snapshots:
     optionalDependencies:
       '@modelcontextprotocol/server': 2.4.0
 
-  '@orval/effect@8.52.0(@modelcontextprotocol/server@2.4.0)(effect@4.2.1)':
+  '@orval/effect@8.52.0(@modelcontextprotocol/server@2.4.0)(effect@3.22.1)':
     dependencies:
       '@orval/core': 8.52.0(@modelcontextprotocol/server@2.4.0)
     optionalDependencies:
-      effect: 4.2.1
+      effect: 3.22.1
     transitivePeerDependencies:
       - '@faker-js/faker'
       - '@modelcontextprotocol/server'
@@ -11784,7 +11803,7 @@ snapshots:
     dependencies:
       c12: 3.3.4(magicast@0.5.5)
       deepmerge-ts: 8.0.2
-      effect: 4.2.1
+      effect: 3.22.1
       empathic: 2.0.0
     transitivePeerDependencies:
       - magicast
@@ -13820,10 +13839,11 @@ snapshots:
       env-paths: 2.2.1
       js-yaml: 5.5.1
 
-  cross-spawn@8.0.0:
+  cross-spawn@7.1.2:
     dependencies:
-      path-key: 4.0.0
+      path-key: 3.1.1
       shebang-command: 2.0.0
+      which: 2.0.2
 
   css-select@5.2.2:
     dependencies:
@@ -14037,7 +14057,10 @@ snapshots:
     dependencies:
       safe-buffer: 5.2.1
 
-  effect@4.2.1: {}
+  effect@3.22.1:
+    dependencies:
+      '@standard-schema/spec': 1.1.0
+      fast-check: 3.23.2
 
   electron-to-chromium@1.5.427: {}
 
@@ -14281,7 +14304,7 @@ snapshots:
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.9
       ajv: 6.15.0
-      cross-spawn: 8.0.0
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@7.2.0)
       escape-string-regexp: 4.0.0
       eslint-scope: 9.1.2
@@ -14340,7 +14363,7 @@ snapshots:
   execa@9.6.1:
     dependencies:
       '@sindresorhus/merge-streams': 4.0.0
-      cross-spawn: 8.0.0
+      cross-spawn: 7.1.2
       figures: 6.1.0
       get-stream: 9.0.1
       human-signals: 8.0.1
@@ -14357,6 +14380,10 @@ snapshots:
   exsolve@1.1.1: {}
 
   extend@3.0.2: {}
+
+  fast-check@3.23.2:
+    dependencies:
+      pure-rand: 6.1.0
 
   fast-decode-uri-component@1.0.1: {}
 
@@ -14452,7 +14479,7 @@ snapshots:
 
   foreground-child@3.3.1:
     dependencies:
-      cross-spawn: 8.0.0
+      cross-spawn: 7.1.2
       signal-exit: 4.1.0
 
   format@0.2.2: {}
@@ -14781,6 +14808,8 @@ snapshots:
   is-unsafe@2.0.3: {}
 
   isarray@0.0.1: {}
+
+  isexe@2.0.0: {}
 
   jiti@2.7.0: {}
 
@@ -15385,13 +15414,13 @@ snapshots:
       stdin-discarder: 0.3.2
       string-width: 8.2.2
 
-  orval@8.52.0(@modelcontextprotocol/server@2.4.0)(effect@4.2.1)(typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3))(valibot@1.5.0(typescript@6.0.3))(zod@4.6.7):
+  orval@8.52.0(@modelcontextprotocol/server@2.4.0)(effect@3.22.1)(typedoc@0.28.20(patch_hash=73d63871962ddc1d43e9030cdc04f700d373a826bbe21aa9a431af6745aa181b)(typescript@6.0.3))(valibot@1.5.0(typescript@6.0.3))(zod@4.6.7):
     dependencies:
       '@commander-js/extra-typings': 15.0.0(commander@15.1.0)
       '@orval/angular': 8.52.0(@modelcontextprotocol/server@2.4.0)
       '@orval/axios': 8.52.0(@modelcontextprotocol/server@2.4.0)
       '@orval/core': 8.52.0(@modelcontextprotocol/server@2.4.0)
-      '@orval/effect': 8.52.0(@modelcontextprotocol/server@2.4.0)(effect@4.2.1)
+      '@orval/effect': 8.52.0(@modelcontextprotocol/server@2.4.0)(effect@3.22.1)
       '@orval/fetch': 8.52.0(@modelcontextprotocol/server@2.4.0)
       '@orval/hono': 8.52.0(@modelcontextprotocol/server@2.4.0)(zod@4.6.7)
       '@orval/mcp': 8.52.0(@modelcontextprotocol/server@2.4.0)(zod@4.6.7)
@@ -15814,6 +15843,8 @@ snapshots:
 
   path-expression-matcher@1.6.2: {}
 
+  path-key@3.1.1: {}
+
   path-key@4.0.0: {}
 
   path-parse@1.0.7: {}
@@ -16021,6 +16052,8 @@ snapshots:
   punycode.js@2.3.1: {}
 
   punycode@2.3.1: {}
+
+  pure-rand@6.1.0: {}
 
   qified@0.10.1:
     dependencies:
@@ -17056,6 +17089,10 @@ snapshots:
   whatwg-mimetype@4.0.0: {}
 
   when-exit@2.1.5: {}
+
+  which@2.0.2:
+    dependencies:
+      isexe: 2.0.0
 
   why-is-node-running@3.2.1: {}
 
