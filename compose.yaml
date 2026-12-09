@@ -1,6 +1,6 @@
 services:
   cockroachdb:
-    image: cockroachdb/cockroach:v26.2.12@sha256:4f6ce1f246b7026d0040506ba51250393558c29f7b9812907e3ca811117d2fb2
+    image: cockroachdb/cockroach:v26.2.13@sha256:04b917d259620dc60ba9d8c072bdc1b2d35e057b1a36744831babc49f98187ee
     profiles: [local]
     restart: unless-stopped
     command: start-single-node --insecure
@@ -16,7 +16,7 @@ services:
       retries: 20
 
   qdrant:
-    image: qdrant/qdrant:v1.20.2@sha256:d277592721d2e3b73f9b797b53cf05e6a5bb2134f6d13fdbda4ca51782afbcac
+    image: qdrant/qdrant:v1.20.3@sha256:688a2aad51c5d5321b475f797ba54d706c712988b80a20d4a56bc70b321f3649
     profiles: [local]
     restart: unless-stopped
     ports:
@@ -35,7 +35,7 @@ services:
       retries: 20
 
   embedding-api:
-    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10@sha256:f0a4bb206b9d4877746b5b9f638e138fe683eeb9787c14d541a12c993b562d86
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10@sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f
     profiles: [local]
     platform: linux/amd64
     restart: unless-stopped
@@ -76,7 +76,7 @@ services:
       retries: 10
 
   local-minio-init:
-    image: pgsty/mc:RELEASE.2026-11-12T00-00-00Z@sha256:b532278b7a3747dbab6fe45eebb40a653efa704e6758e24e9d9ec54fc96c1800
+    image: pgsty/mc:RELEASE.2026-11-12T00-00-00Z@sha256:13d9d56bbcf9d8cf95876f9b14047cbe3c2d64a44a0db6dee87192eb42659d3f
     profiles: [local]
     depends_on:
       local-minio:
