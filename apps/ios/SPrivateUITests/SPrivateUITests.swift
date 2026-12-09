@@ -518,6 +518,9 @@ extension XCUIApplication {
         if latinKeyboard.exists { latinKeyboard.tap() }
         field.typeText(text)
         let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: field)
-        XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 5), .completed, file: file, line: line)
+        // A busy Simulator can delay the accessibility snapshot after typing.
+        if XCTWaiter.wait(for: [entered], timeout: 15) != .completed {
+            XCTAssertEqual(field.value as? String, text, file: file, line: line)
+        }
     }
 }
