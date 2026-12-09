@@ -5,27 +5,53 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 group="${IOS_TEST_GROUP:-all}"
 if [[ "${1:-}" == "--print-selection" ]]; then group="${2:-all}"; fi
 
-# Balance navigation and list-layout cases against the remaining UI cases.
-# New UI cases stay in the ui group.
+# Balance UI groups using measured XCTest durations.
 navigation=(
   SPrivateUITests/SPrivateUITests/testDomainTabsOfferHeaderActionsAndSearch
   SPrivateUITests/SPrivateUITests/testFourDomainTabsDefaultToExportedAndToggleWithOneTap
   SPrivateUITests/SPrivateUITests/testDomainTabsFollowSystemLanguage
   SPrivateUITests/SPrivateUITests/testArticleAndNoteEmptyStatesDoNotCreateBlankRows
   SPrivateUITests/SPrivateUITests/testArticleAndNoteRowsShowLongTitlesAndOpenTheirDestinations
+  SPrivateUITests/SPrivateUITests/testArticleCategoryAndSwipeDeletionUpdateTheListAndTotal
+  SPrivateUITests/SPrivateUITests/testAuthenticationEntryIsVisible
+  SPrivateUITests/RssUITests/testPullToRefreshShowsNewArticlesWhileRemainingPagesSync
+  SPrivateUITests/RssUITests/testCountsLiveInFilterAndDiagnosticsAreInSettings
+  SPrivateUITests/RssUITests/testUnreadInfiniteScrollWorksOfflineThroughTheLastBatch
+  SPrivateUITests/RssUITests/testSortPreferencesAreIndependentAndRestoredOffline
+  SPrivateUITests/RssUITests/testForegroundRecoveryDismissesConnectionErrorWithoutManualRetry
+)
+layout=(
+  SPrivateUITests/LoadingLayoutUITests
+  SPrivateUITests/ImageGalleryUITests
+  SPrivateUITests/RssUITests/testRefreshErrorFollowsTabBarAndKeepsCachedArticlesThroughRetry
+  SPrivateUITests/RssUITests/testSavedInfiniteScrollWorksOfflineThroughTheLastBatch
+  SPrivateUITests/RssUITests/testEmptyReaderOffersSubscriptionAndSavedGuidance
 )
 selection=()
 case "$group" in
   all) ;;
   unit) selection+=(-only-testing:SPrivateTests) ;;
-  rss) selection+=(-only-testing:SPrivateUITests/RssUITests) ;;
-  layout) selection+=(-only-testing:SPrivateUITests/LoadingLayoutUITests) ;;
   navigation)
     for identifier in "${navigation[@]}"; do selection+=("-only-testing:$identifier"); done
     ;;
+  layout)
+    for identifier in "${layout[@]}"; do selection+=("-only-testing:$identifier"); done
+    ;;
+  rss)
+    selection+=(-only-testing:SPrivateUITests/RssUITests)
+    for identifier in "${navigation[@]}" "${layout[@]}"; do
+      if [[ "$identifier" == SPrivateUITests/RssUITests/* ]]; then
+        selection+=("-skip-testing:$identifier")
+      fi
+    done
+    ;;
   ui)
-    selection+=(-only-testing:SPrivateUITests -skip-testing:SPrivateUITests/RssUITests -skip-testing:SPrivateUITests/LoadingLayoutUITests)
-    for identifier in "${navigation[@]}"; do selection+=("-skip-testing:$identifier"); done
+    selection+=(-only-testing:SPrivateUITests -skip-testing:SPrivateUITests/RssUITests)
+    for identifier in "${navigation[@]}" "${layout[@]}"; do
+      if [[ "$identifier" != SPrivateUITests/RssUITests/* ]]; then
+        selection+=("-skip-testing:$identifier")
+      fi
+    done
     ;;
   *) echo "Unknown iOS test group: $group" >&2; exit 2 ;;
 esac
@@ -43,6 +69,7 @@ fi
 mkdir -p "$root/apps/ios/.test-results"
 result_directory="$(mktemp -d "$root/apps/ios/.test-results/$group.XXXXXX")"
 
+simulator_started=$SECONDS
 simctl=(xcrun simctl)
 xcodebuild_options=()
 device_id=
@@ -102,14 +129,19 @@ fi
 # Finish first-boot migrations before XCTest's application-launch timeout starts.
 if [[ "$device_state" != Booted ]]; then "${simctl[@]}" boot "$device_id"; fi
 "${simctl[@]}" bootstatus "$device_id" -b
+printf '[%s] Simulator preparation: %ds\n' "$group" "$((SECONDS - simulator_started))"
 
 # The Debug fixture uses an in-memory store and makes no backend or Auth0 requests.
 # Install and start it before XCTest launches its runner, paying the cold app startup once.
+app_started=$SECONDS
 "${simctl[@]}" install "$device_id" "$root/apps/ios/.derivedData/Build/Products/Debug-iphonesimulator/SPrivate.app"
 "${simctl[@]}" launch "$device_id" ist.s-hirano.s-private -ui-testing-authenticated -ui-testing-list-fixtures
+printf '[%s] Fixture app preparation: %ds\n' "$group" "$((SECONDS - app_started))"
 
 # CI distributes groups across machines. Each group uses one Simulator, avoiding
 # cloned devices competing for CPU, memory and the fixture app's App Group.
+test_started=$SECONDS
+test_status=0
 xcodebuild test-without-building \
   -xctestrun "${runs[0]}" \
   -destination "platform=iOS Simulator,id=$device_id" \
@@ -117,4 +149,6 @@ xcodebuild test-without-building \
   -parallel-testing-enabled NO \
   -resultBundlePath "$result_directory/Tests.xcresult" \
   ${xcodebuild_options[@]+"${xcodebuild_options[@]}"} \
-  ${selection[@]+"${selection[@]}"}
+  ${selection[@]+"${selection[@]}"} || test_status=$?
+printf '[%s] XCTest command: %ds (exit %d)\n' "$group" "$((SECONDS - test_started))" "$test_status"
+exit "$test_status"

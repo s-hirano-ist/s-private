@@ -42,10 +42,13 @@ function includes(identifier, arguments_) {
 }
 
 test("every UI test runs in exactly one CI group, including future tests", () => {
-	const groups = ["unit", "rss", "navigation", "ui", "layout"].map((group) =>
-		selection(group),
+	const groups = new Map(
+		["unit", "rss", "navigation", "ui", "layout"].map((group) => [
+			group,
+			selection(group),
+		]),
 	);
-	let count = 0;
+	const assignments = new Map();
 	for (const file of readdirSync(
 		new URL("../apps/ios/SPrivateUITests/", import.meta.url),
 	).filter((candidate) => candidate.endsWith(".swift"))) {
@@ -57,19 +60,43 @@ test("every UI test runs in exactly one CI group, including future tests", () =>
 		assert.ok(className, file);
 		for (const [, method] of source.matchAll(/func (test\w+)\(/gu)) {
 			const identifier = `SPrivateUITests/${className}/${method}`;
-			assert.equal(
-				groups.filter((group) => includes(identifier, group)).length,
-				1,
-				identifier,
+			const matchingGroups = [...groups].filter(([, arguments_]) =>
+				includes(identifier, arguments_),
 			);
-			count++;
+			assert.equal(matchingGroups.length, 1, identifier);
+			assignments.set(identifier, matchingGroups[0][0]);
 		}
 	}
-	assert.ok(count > 0);
-	assert.ok(
-		includes("SPrivateUITests/FutureUITests/testFutureCase", groups[3]),
-	);
-	assert.ok(includes("SPrivateTests/FutureTests/testFutureCase", groups[0]));
+	assert.ok(assignments.size > 0);
+	for (const [group, arguments_] of groups) {
+		if (group === "unit") continue;
+		for (const argument of arguments_.filter((value) =>
+			value.startsWith("-only-testing:"),
+		)) {
+			const prefix = argument.slice("-only-testing:".length);
+			assert.ok(
+				[...assignments].some(
+					([identifier, assignedGroup]) =>
+						assignedGroup === group && selects(identifier, prefix),
+				),
+				`${group}: ${prefix} selects no assigned tests`,
+			);
+		}
+	}
+	const futureTests = {
+		unit: "SPrivateTests/FutureTests/testFutureCase",
+		rss: "SPrivateUITests/RssUITests/testFutureCase",
+		layout: "SPrivateUITests/ImageGalleryUITests/testFutureCase",
+		ui: "SPrivateUITests/FutureUITests/testFutureCase",
+	};
+	for (const [expectedGroup, identifier] of Object.entries(futureTests)) {
+		assert.deepEqual(
+			[...groups]
+				.filter(([, arguments_]) => includes(identifier, arguments_))
+				.map(([group]) => group),
+			[expectedGroup],
+		);
+	}
 });
 
 test("local execution defaults to all tests and rejects unknown groups", () => {
@@ -151,6 +178,7 @@ if (name === "xcrun") {
   if (command === "create") console.log("isolated-device");
   if (command === "bootstatus" && process.env.IOS_BOOT_FAILURE === "1") process.exit(1);
 }
+if (name === "xcodebuild" && process.env.IOS_TEST_FAILURE === "1") process.exit(65);
 `;
 		for (const name of ["xcrun", "xcodebuild"]) {
 			writeFileSync(join(bin, name), command);
@@ -187,6 +215,9 @@ if (name === "xcrun") {
 test("Simulator boot and fixture startup precede XCTest on the same iOS 27 device", () => {
 	const { result, calls } = simulatorStartup();
 	assert.equal(result.status, 0, result.stderr);
+	assert.match(result.stdout, /^\[all\] Simulator preparation: \d+s$/mu);
+	assert.match(result.stdout, /^\[all\] Fixture app preparation: \d+s$/mu);
+	assert.match(result.stdout, /^\[all\] XCTest command: \d+s \(exit 0\)$/mu);
 	assert.deepEqual(
 		calls.map(({ name, args }) => (name === "xcrun" ? args[1] : name)),
 		["list", "boot", "bootstatus", "install", "launch", "xcodebuild"],
@@ -288,4 +319,13 @@ test("an isolated boot failure cleans up without starting the app or tests", () 
 		calls.map(({ args }) => args[3]),
 		["list", "create", "boot", "bootstatus", "shutdown", "delete"],
 	);
+});
+
+test("XCTest preserves its failure status and reports elapsed time", () => {
+	const { result } = simulatorStartup({
+		IOS_TEST_FAILURE: "1",
+		IOS_TEST_ISOLATED_SIMULATOR: "1",
+	});
+	assert.equal(result.status, 65);
+	assert.match(result.stdout, /^\[all\] XCTest command: \d+s \(exit 65\)$/mu);
 });
