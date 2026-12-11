@@ -85,8 +85,7 @@ final class RssUITests: XCTestCase {
         XCTAssertEqual(app.textFields["article-url-field"].value as? String, "https://example.com/saved")
         XCTAssertEqual(app.textFields["category-name-field"].value as? String, "Reading")
         attach(app, name: "rss-move-article-suggestions")
-        title.tap()
-        title.typeText(" edited")
+        app.enterText(" edited", into: title, expecting: "Suggested title edited")
         save.tap()
         let savedMessage = app.staticTexts["The article was added. You can retry removing it from Saved."]
         XCTAssertTrue(savedMessage.waitForExistence(timeout: 5))
