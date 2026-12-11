@@ -341,7 +341,7 @@ struct RssTests {
         #expect(!rss.isComplete)
     }
 
-    @Test("Bulk reads batch captured IDs and leave new arrivals unread")
+    @Test("Bulk reads send captured IDs in one request and leave new arrivals unread")
     func readBoundary() async throws {
         let client = RssTestClient()
         client.unread = (0..<121).map { entry($0) }
@@ -350,7 +350,7 @@ struct RssTests {
         let captured = rss.snapshot.unread
         client.unread.insert(entry(999), at: 0)
         await rss.markRead(captured)
-        #expect(client.reads.map(\.count) == [100, 21])
+        #expect(client.reads == [captured.map(\.id).sorted()])
         #expect(!client.reads.flatMap { $0 }.contains("unread-999"))
         #expect(rss.snapshot.unread.isEmpty)
         await rss.synchronize(manual: true)
@@ -881,8 +881,8 @@ extension RssTests {
         #expect(client.reads.flatMap { $0 }.sorted() == ["unread-0", "unread-1"])
     }
 
-    @Test("Interactive saves run between bulk read batches")
-    func bulkReadInterleaving() async throws {
+    @Test("An interactive save queued during a bulk read runs after the read")
+    func saveAfterBulkRead() async throws {
         let client = RssTestClient()
         client.unread = (0..<201).map { entry($0) }
         let rss = model(client, container: try container())
@@ -899,7 +899,7 @@ extension RssTests {
         release?.resume()
         await bulk.value
         await save.value
-        #expect(client.events == ["read", "save", "read", "read"])
+        #expect(client.events == ["read", "save"])
         #expect(rss.snapshot.unread.isEmpty)
         #expect(rss.snapshot.saved.count == 1)
     }
@@ -968,19 +968,18 @@ extension RssTests {
         #expect(rss.errorMessage != nil)
     }
 
-    @Test("A partial bulk read keeps successful batches and stops without resending the failed batch")
-    func partialBulkRead() async throws {
+    @Test("A failed bulk read retains unread entries and is not resent")
+    func failedBulkRead() async throws {
         let client = RssTestClient()
         client.unread = (0..<201).map { entry($0) }
         let rss = model(client, container: try container())
         await rss.synchronize()
-        let sorted = client.unread.map(\.id).sorted()
-        client.failedReadIDs = [sorted[100]]
+        let captured = rss.snapshot.unread
+        client.failedReadIDs = [captured[100].id]
         await rss.markRead(client.unread)
-        #expect(client.reads.count == 2)
-        #expect(rss.snapshot.unread.count == 101)
+        #expect(client.reads == [captured.map(\.id).sorted()])
+        #expect(rss.snapshot.unread == captured)
         #expect(rss.errorMessage != nil)
-        #expect(Set(rss.snapshot.unread.map(\.id)).isDisjoint(with: Set(sorted.prefix(100))))
     }
 
     @Test("An arrival during bootstrap is caught up without restarting article pages")

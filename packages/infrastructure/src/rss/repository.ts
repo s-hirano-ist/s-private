@@ -223,23 +223,44 @@ export function createRssRepository(
 		},
 		async read(userId, input) {
 			await mutate(userId, async (tx) => {
+				const ids = input.ids;
 				const where = {
 					userId,
-					...(input.ids ? { id: { in: input.ids } } : {}),
 					feedId: input.feedId,
 					...(input.snapshotRevision === undefined
 						? {}
 						: { revision: { lte: input.snapshotRevision } }),
 				};
-				const rows = await tx.rssUnread.findMany({
-					where,
-					select: { id: true },
-				});
-				const { count } = await tx.rssUnread.deleteMany({ where });
-				return {
-					count,
-					changes: rows.map(({ id }) => ({ kind: "unreadDelete", id })),
-				};
+				if (!ids) return deleteUnread(where);
+
+				// Bound SQL parameters while committing the entire request in one revision.
+				const batchSize = 1000;
+				const deletions: RssChange[] = [];
+				let deletedCount = 0;
+				for (let offset = 0; offset < ids.length; offset += batchSize) {
+					const batch = await deleteUnread({
+						...where,
+						id: { in: ids.slice(offset, offset + batchSize) },
+					});
+					deletedCount += batch.count;
+					deletions.push(...batch.changes);
+				}
+				return { count: deletedCount, changes: deletions };
+
+				async function deleteUnread(
+					filter: typeof where & { id?: { in: string[] } },
+				) {
+					const rows = await tx.rssUnread.findMany({
+						where: filter,
+						select: { id: true },
+					});
+					const { count } = await tx.rssUnread.deleteMany({ where: filter });
+					const changes: RssChange[] = rows.map(({ id }) => ({
+						kind: "unreadDelete",
+						id,
+					}));
+					return { count, changes };
+				}
 			});
 		},
 		async save(userId: string, input: EntryInput) {

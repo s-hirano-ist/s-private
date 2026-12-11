@@ -816,6 +816,44 @@ describe.skipIf(!connectionString)("RSS snapshot boundaries", () => {
 			await reset();
 		}
 	});
+	test("a bulk read commits all selected IDs in one revision and leaves unselected entries unread", async () => {
+		await reset();
+		try {
+			await run(() => rss.subscribe(userId, source));
+			const start = await rss.page(userId, 0, undefined, "feeds");
+			const feedId = start.feeds[0].id;
+			const entries = Array.from({ length: 1001 }, (_, index) => ({
+				id: randomUUID(),
+				userId,
+				feedId,
+				title: `Article ${index}`,
+				url: `https://example.com/article/${index}`,
+				receivedAt: new Date(),
+				revision: start.snapshotRevision,
+			}));
+			const unselected = { ...entries[0], id: randomUUID() };
+			await client.rssUnread.createMany({ data: [...entries, unselected] });
+
+			const ids = entries.map(({ id }) => id);
+			await run(() => rss.read(userId, { ids }));
+
+			const page = await rss.page(userId, 0, undefined, "unread");
+			expect(page.snapshotRevision).toBe(start.snapshotRevision + 1);
+			expect(page.unread.map(({ id }) => id)).toEqual([unselected.id]);
+			const journal = await client.rssChange.findMany({
+				where: { userId, revision: page.snapshotRevision },
+				orderBy: { position: "asc" },
+				select: { payload: true },
+			});
+			expect(journal[0].payload).toEqual({ kind: "checkpoint" });
+			expect(journal).toHaveLength(ids.length + 1);
+			expect(new Set(journal.slice(1).map(({ payload }) => payload))).toEqual(
+				new Set(ids.map((id) => ({ kind: "unreadDelete", id }))),
+			);
+		} finally {
+			await reset();
+		}
+	});
 	test("feed-only checks report the same revision until the reader data changes", async () => {
 		await reset();
 		try {

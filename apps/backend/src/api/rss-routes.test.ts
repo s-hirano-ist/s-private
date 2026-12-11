@@ -1,6 +1,7 @@
 import type { ApiAuth, ApiEnvironment } from "s-private-backend/api/types";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { createRssService } from "@s-hirano-ist/s-application/rss/service";
+import { randomUUID } from "node:crypto";
 import { apiErrorResponse } from "s-private-backend/api/error-handler";
 import { registerApiMiddleware } from "s-private-backend/api/middleware";
 import { registerRssRoutes } from "s-private-backend/api/rss-routes";
@@ -318,6 +319,21 @@ test("snapshot query and mark-all boundary are forwarded only for the authentica
 		).toBe(422);
 	}
 	expect(repository.read).toHaveBeenCalledTimes(1);
+});
+
+test("a single request can mark more than 100 explicit RSS article IDs as read", async () => {
+	const { app, repository } = fixture();
+	const ids = Array.from({ length: 201 }, () => randomUUID());
+	const response = await app.request("https://web.example/api/v1/rss/read", {
+		method: "POST",
+		headers: {
+			authorization: "Bearer valid",
+			"content-type": "application/json",
+		},
+		body: JSON.stringify({ ids }),
+	});
+	expect(response.status).toBe(204);
+	expect(repository.read).toHaveBeenCalledExactlyOnceWith("owner", { ids });
 });
 
 test("final database failures reach the HTTP reporter once and never expose database details", async () => {

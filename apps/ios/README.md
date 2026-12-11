@@ -417,7 +417,7 @@ The first tab lists unread and saved RSS links. Opening an unread link in the
 system's default browser marks that captured article ID as read when online.
 Stars save or remove links independently of the unread list. Filter unread
 articles by subscription, reveal 50 more entries by scrolling, or confirm **すべて既読** to mark
-all articles in the selected filter as read. Articles arriving afterward are
+all articles in the selected filter as read in one request. Articles arriving afterward are
 excluded from that operation; a new-articles button makes them visible.
 
 In **保存済み**, **記事に移動** opens the Articles form with the saved link.
@@ -450,7 +450,7 @@ does not queue a read operation. **キャッシュを削除** clears RSS metadat
 
 Mutations run in a reader-owned serial queue that survives tab/browser navigation.
 Different articles remain operable while another article is being saved or marked
-read. Repeated reads and save intents are deduplicated. Bulk reads/imports yield
+read. Repeated reads and save intents are deduplicated. Imports yield
 between API batches so interactive article operations can proceed. Successful
 read/save/remove mutations update metadata locally without downloading every page.
 The save API returns the authoritative saved ID and timestamp, including duplicates.
