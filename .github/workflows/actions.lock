@@ -71,7 +71,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/create-github-app-token@v3.4.0'
         - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
-        - 'googleapis/release-please-action@v5.0.1'
+        - 'googleapis/release-please-action@v5.0.2'
         - 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
         - 'pnpm/action-setup@v6.1.1'
     '.github/workflows/renovate-config-validator.yaml': []
@@ -145,9 +145,9 @@ dependencies:
         commit: 'sha1-74c2d9210b4fc44c84d8213f61d7ec99837b7aa0'
         owner_id: 4287128
         repo_id: 501176456
-    'googleapis/release-please-action@v5.0.1':
-        ref: 'v5.0.1'
-        commit: 'sha1-21a2b05a5faf3c5fea4996318c611f7d506ce848'
+    'googleapis/release-please-action@v5.0.2':
+        ref: 'v5.0.2'
+        commit: 'sha1-668c1de704f17c706ec89857d41bc761a4835d9a'
         owner_id: 16785467
         repo_id: 262236530
     'jdx/mise-action@v5.6.0':
