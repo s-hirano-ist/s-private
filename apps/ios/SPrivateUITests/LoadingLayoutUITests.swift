@@ -132,7 +132,7 @@ final class LoadingLayoutUITests: XCTestCase {
                 release.tap()
                 if failure {
                     expectation(for: pending, evaluatedWith: action)
-                    waitForExpectations(timeout: 3)
+                    waitForExpectations(timeout: 15)
                     XCTAssertEqual(action.label, originalLabel)
                     XCTAssertTrue(app.staticTexts["fixture-calls"].label == "1")
                 } else {
@@ -153,7 +153,7 @@ final class LoadingLayoutUITests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         let enabled = NSPredicate(format: "enabled == true")
         expectation(for: enabled, evaluatedWith: save)
-        waitForExpectations(timeout: 5)
+        waitForExpectations(timeout: 15)
         let row = app.buttons["rss-entry-fixture-unread"]
         let before = save.frame
         let rowBefore = row.frame

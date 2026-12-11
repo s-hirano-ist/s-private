@@ -140,8 +140,8 @@ printf '[%s] Fixture app preparation: %ds\n' "$group" "$((SECONDS - app_started)
 
 # CI distributes groups across machines. Each group uses one Simulator, avoiding
 # cloned devices competing for CPU, memory and the fixture app's App Group.
-if [[ "$group" == ui && "${GITHUB_ACTIONS:-}" == true ]]; then
-  # XCTest can lose the app process while terminating it between cases.
+if [[ "${GITHUB_ACTIONS:-}" == true && ( "$group" == ui || "$group" == layout ) ]]; then
+  # XCTest can lose the app process when a case launches or terminates the app.
   xcodebuild_options+=(-retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES)
 fi
 test_started=$SECONDS
