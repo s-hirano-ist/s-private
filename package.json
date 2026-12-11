@@ -3,7 +3,7 @@
 	"version": "4.16.0",
 	"author": "s-hirano-ist",
 	"description": "Private pages and admin tools for s-hirano-ist.",
-	"packageManager": "pnpm@12.28.0",
+	"packageManager": "pnpm@12.29.0",
 	"engines": {
 		"node": "26.x"
 	},
@@ -108,7 +108,7 @@
 		"@vitest/browser": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
 		"@vitest/coverage-v8": "catalog:",
-		"dependency-cruiser": "18.9.0",
+		"dependency-cruiser": "18.9.1",
 		"eslint": "10.16.0",
 		"eslint-plugin-jsonc": "3.4.2",
 		"eslint-plugin-perfectionist": "5.14.0",
@@ -120,7 +120,7 @@
 		"eslint-plugin-yml": "3.10.1",
 		"happy-dom": "21.0.4",
 		"jscpd": "5.4.3",
-		"knip": "6.53.0",
+		"knip": "6.55.0",
 		"lefthook": "catalog:",
 		"lint-staged": "17.7.0",
 		"orval": "8.52.0",
