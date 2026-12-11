@@ -2,6 +2,41 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.17.0](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.16.0...s-private-v4.17.0) (2026-12-09)
+
+
+### Features
+
+* **ios:** add four widget counters with countdowns ([558d735](https://github.com/s-hirano-ist/s-private/commit/558d735f2391876fd880f3e6f09bde342911a224))
+* unify RSS and article navigation ([610ae02](https://github.com/s-hirano-ist/s-private/commit/610ae023ebbceb22a3b5b6f13a1bae84c8738534))
+
+
+### Bug Fixes
+
+* **ci:** keep Prisma and cross-spawn overrides compatible ([300b5bd](https://github.com/s-hirano-ist/s-private/commit/300b5bd457e09dda17cbfb685bd99065d6b43db7))
+* **ci:** restore compatibility after npm dependency updates ([acba371](https://github.com/s-hirano-ist/s-private/commit/acba37194a67644714574779ae4225a38c3d3d7d))
+* **ci:** stabilize and report browser test runs ([59dceac](https://github.com/s-hirano-ist/s-private/commit/59dceacff4fd7ee92533106d158e5747fe99630b))
+* **ios:** wait for typed values on slow CI simulators ([5a8753e](https://github.com/s-hirano-ist/s-private/commit/5a8753e6784c6a851230c42168d622bdc45f52cc))
+
+
+### Maintenance
+
+* **deps:** update github actions dependencies ([546d372](https://github.com/s-hirano-ist/s-private/commit/546d372ec552a09881b48337338cf316c374174f))
+* **deps:** update github actions dependencies ([fe9562d](https://github.com/s-hirano-ist/s-private/commit/fe9562d7209b2629af5cfc438b00587dd7a7b2ec))
+* **deps:** update github actions dependencies ([05abb3b](https://github.com/s-hirano-ist/s-private/commit/05abb3bfd376fcabde5b070c0ba3a32b147f739c))
+* **deps:** update github actions dependencies ([c697951](https://github.com/s-hirano-ist/s-private/commit/c697951051c60949bfe449cbb089e0878fbc80e7))
+* **deps:** update npm dependencies ([e46d6ff](https://github.com/s-hirano-ist/s-private/commit/e46d6fff3385ac0da56efdbfe94298ec7aef2ce5))
+* **deps:** update npm dependencies ([a7b95dd](https://github.com/s-hirano-ist/s-private/commit/a7b95dd3217693357b50647f76681e733adbf564))
+* **deps:** update tooling dependencies ([8f2da47](https://github.com/s-hirano-ist/s-private/commit/8f2da479d3914073a1962b3aa672f387712433db))
+* **ios:** balance UI test groups by runtime ([dca86f4](https://github.com/s-hirano-ist/s-private/commit/dca86f4075deb4b24bd7f45975c779a3565b661d))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @s-hirano-ist/s-ui bumped to 3.0.5
+
 ## [4.16.0](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.15.0...s-private-v4.16.0) (2026-12-05)
 
 
