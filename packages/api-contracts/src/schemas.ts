@@ -501,7 +501,7 @@ export const rssAddedSchema = z
 	.openapi("RssAdded");
 export const rssReadInputSchema = z
 	.object({
-		ids: z.array(z.uuid()).min(1).max(100).optional(),
+		ids: z.array(z.uuid()).min(1).optional(),
 		feedId: z.uuid().optional(),
 		snapshotRevision: rssRevisionSchema.optional(),
 	})

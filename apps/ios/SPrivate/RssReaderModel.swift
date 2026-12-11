@@ -438,18 +438,14 @@ final class RssReaderModel {
         _ = await enqueue(key: "read-\(UUID())", reads: ids, steps: [])
     }
 
-    private func readSteps(_ ids: [String]) -> [Work] {
-        stride(from: 0, to: ids.count, by: 100).map { offset in
-            let batch = Array(ids[offset..<min(offset + 100, ids.count)])
-            return { current in
-                try await self.client.rssRead(ids: batch)
-                try self.check(current)
-                let removed = Set(batch)
-                self.snapshot.unread.removeAll { removed.contains($0.id) }
-                self.newUnreadEntries.removeAll { removed.contains($0.id) }
-                self.cacheDirty = true
-                self.changed()
-            }
+    private func readStep(_ ids: Set<String>) -> Work {
+        { current in
+            try await self.client.rssRead(ids: ids.sorted())
+            try self.check(current)
+            self.snapshot.unread.removeAll { ids.contains($0.id) }
+            self.newUnreadEntries.removeAll { ids.contains($0.id) }
+            self.cacheDirty = true
+            self.changed()
         }
     }
 
@@ -577,9 +573,9 @@ final class RssReaderModel {
         guard session === current, canMutate, !pendingKeys.contains(key) else { return false }
         let acceptedReads = reads.subtracting(pendingReads)
         guard reads.isEmpty || !acceptedReads.isEmpty else { return false }
-        let work = reads.isEmpty ? steps : readSteps(acceptedReads.sorted())
+        let work = reads.isEmpty ? steps : [readStep(acceptedReads)]
         return await withCheckedContinuation { continuation in
-            let mutation = Mutation(key: key, reads: acceptedReads, bulk: bulk || work.count > 1, steps: work, continuation: continuation)
+            let mutation = Mutation(key: key, reads: acceptedReads, bulk: bulk, steps: work, continuation: continuation)
             mutations.append(mutation)
             allMutations[mutation.id] = mutation
             pendingKeys.insert(key)
