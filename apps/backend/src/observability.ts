@@ -6,6 +6,7 @@ import {
 	operationalAttributes,
 } from "@s-hirano-ist/s-infrastructure/observability/operational-telemetry";
 import * as Sentry from "@sentry/node";
+import { routePath } from "hono/route";
 
 export function initializeObservability(
 	env: Pick<
@@ -100,7 +101,8 @@ export function backendTelemetry(
 							try {
 								await next();
 							} finally {
-								const route = c.req.routePath ?? "unmatched";
+								// Hono restores the middleware's route index when next() returns.
+								const route = routePath(c, -1) || "unmatched";
 								const method = [
 									"GET",
 									"POST",
