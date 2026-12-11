@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.17.1](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.17.0...s-private-v4.17.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **backend:** retain route templates with Hono 5 ([2b47c52](https://github.com/s-hirano-ist/s-private/commit/2b47c52e8a280f1edeeb4a02cd48f95ac0d46f4c))
+* **ios:** handle simulator delays in layout CI ([e4eea09](https://github.com/s-hirano-ist/s-private/commit/e4eea09c78408b3df1491155ba0e14dcda4adc62))
+* **ios:** mark RSS articles as read in one request ([ce858df](https://github.com/s-hirano-ist/s-private/commit/ce858df2b820fa217add24fe9420c5511ca034fb))
+* **ios:** mark RSS articles as read in one request ([c1899e7](https://github.com/s-hirano-ist/s-private/commit/c1899e760b514dc9325e56cc884a3d6a6d923904))
+* **ios:** stabilize UI tests on CI ([eb54adc](https://github.com/s-hirano-ist/s-private/commit/eb54adcaf6eac64ed174574ad772f422974be6ba))
+
 ## [4.17.0](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.16.0...s-private-v4.17.0) (2026-12-09)
 
 
