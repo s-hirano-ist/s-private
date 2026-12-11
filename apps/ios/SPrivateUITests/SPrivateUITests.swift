@@ -499,7 +499,13 @@ extension XCUIApplication {
     }
 
     @MainActor
-    func enterText(_ text: String, into field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    func enterText(
+        _ text: String,
+        into field: XCUIElement,
+        expecting expectedValue: String? = nil,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
         let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: field)
         XCTAssertEqual(XCTWaiter.wait(for: [hittable], timeout: 10), .completed, file: file, line: line)
         field.tap()
@@ -517,10 +523,11 @@ extension XCUIApplication {
         let latinKeyboard = keyboard.buttons["ABC"]
         if latinKeyboard.exists { latinKeyboard.tap() }
         field.typeText(text)
-        let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: field)
+        let expected = expectedValue ?? text
+        let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: field)
         // A busy Simulator can delay the accessibility snapshot after typing.
         if XCTWaiter.wait(for: [entered], timeout: 15) != .completed {
-            XCTAssertEqual(field.value as? String, text, file: file, line: line)
+            XCTAssertEqual(field.value as? String, expected, file: file, line: line)
         }
     }
 }
