@@ -414,7 +414,7 @@ final class RssUITests: XCTestCase {
         for language in ["ja", "en"] {
             let app = XCUIApplication()
             app.launchArguments = ["-ui-testing-authenticated", "-ui-testing-list-fixtures", "-ui-testing-rss-fixtures",
-                                   "-ui-testing-rss-delayed", "-ui-testing-rss-error", "-ui-testing-rss-infinite-scroll",
+                                   "-ui-testing-rss-delayed", "-ui-testing-rss-error",
                                    "-AppleLanguages", "(\(language))"]
             app.launch()
 
@@ -449,7 +449,8 @@ final class RssUITests: XCTestCase {
             if !settings.exists { reader.swipeDown(velocity: .fast) }
             XCTAssertTrue(settings.waitForExistence(timeout: 5))
             settings.tap()
-            XCTAssertTrue(app.descendants(matching: .any)["settings-view"].waitForExistence(timeout: 5))
+            let settingsView = app.collectionViews["settings-view"]
+            XCTAssertTrue(settingsView.wait(for: \.isHittable, toEqual: true, timeout: 5))
             XCTAssertTrue(status.waitForNonExistence(timeout: 5))
             app.navigationBars.buttons.firstMatch.tap()
             XCTAssertTrue(status.waitForExistence(timeout: 5))
@@ -463,7 +464,6 @@ final class RssUITests: XCTestCase {
             XCTAssertTrue(status.waitForNonExistence(timeout: 5))
             XCTAssertFalse(retry.exists)
             XCTAssertTrue(cachedArticle.exists)
-            app.terminate()
         }
     }
 

@@ -33,6 +33,7 @@
     @MainActor
     @Observable
     final class RssFixtureClient: RssClient {
+        private static let usesErrorFixture = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-error")
         static let usesScrollFixture = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-infinite-scroll")
         static let usesMissingUnreadFixture = ProcessInfo.processInfo.arguments.contains("-ui-testing-rss-missing-unread")
 
@@ -53,11 +54,14 @@
                         id: "fixture-saved", url: "https://example.com/saved", title: "Saved article",
                         savedID: "fixture-saved")
                 ], fetchedAt: .now)
-            if usesScrollFixture {
-                let unreadCount = usesMissingUnreadFixture ? 1_785 : 55
+            if usesScrollFixture || usesErrorFixture {
+                // The error accessory test only needs enough rows to collapse the tab bar.
+                let unreadCount = usesErrorFixture ? 12 : (usesMissingUnreadFixture ? 1_785 : 55)
                 value.unread += (1..<unreadCount).map {
                     .init(id: "fixture-large-unread-\($0)", feedID: "fixture-feed", url: "https://example.com/large/\($0)", title: "Unread article \($0)")
                 }
+            }
+            if usesScrollFixture {
                 value.saved += (1..<55).map {
                     .init(id: "fixture-large-saved-\($0)", url: "https://example.com/large-saved/\($0)", title: "Saved article \($0)", savedID: "fixture-large-saved-\($0)")
                 }
@@ -109,7 +113,7 @@
             self.controlledPages = controlledPages
             let arguments = ProcessInfo.processInfo.arguments
             history.snapshots[0] = data
-            if arguments.contains("-ui-testing-rss-error") {
+            if Self.usesErrorFixture {
                 remainingMetadataFailures = 2
             } else if arguments.contains("-ui-testing-rss-foreground-error") {
                 remainingMetadataFailures = 1
