@@ -18,8 +18,7 @@ final class SPrivateUITests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 5))
             let deletionSurface: XCUIElement
             if domain == "articles" {
-                row.swipeLeft()
-                app.buttons["削除"].tap()
+                app.openArticleDeleteConfirmation(for: row)
                 deletionSurface = row
             } else {
                 row.tap()
@@ -358,17 +357,6 @@ final class SPrivateUITests: XCTestCase {
         }
 
         let confirmation = app.buttons["article-delete-confirm"].firstMatch
-        func revealDeleteConfirmation(for row: XCUIElement) {
-            let delete = app.buttons["削除"]
-            XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 15))
-            row.swipeLeft()
-            if !delete.wait(for: \.isHittable, toEqual: true, timeout: 5) {
-                row.swipeLeft()
-            }
-            XCTAssertTrue(delete.wait(for: \.isHittable, toEqual: true, timeout: 15))
-            delete.tap()
-            XCTAssertTrue(confirmation.waitForExistence(timeout: 15))
-        }
 
         chooseCategory("Archive")
         XCTAssertTrue(shortRow.waitForNonExistence(timeout: 5))
@@ -402,7 +390,7 @@ final class SPrivateUITests: XCTestCase {
         XCTAssertTrue(search.waitForNonExistence(timeout: 5))
         XCTAssertFalse(shortRow.exists)
 
-        revealDeleteConfirmation(for: longRow)
+        app.openArticleDeleteConfirmation(for: longRow)
         confirmation.tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
         app.alerts.buttons["OK"].tap()
@@ -413,7 +401,7 @@ final class SPrivateUITests: XCTestCase {
         toggle.tap()
         XCTAssertTrue(search.waitForNonExistence(timeout: 5))
         XCTAssertTrue(shortRow.waitForExistence(timeout: 5))
-        revealDeleteConfirmation(for: shortRow)
+        app.openArticleDeleteConfirmation(for: shortRow)
         if app.buttons["キャンセル"].exists {
             app.buttons["キャンセル"].tap()
         } else {
@@ -423,7 +411,7 @@ final class SPrivateUITests: XCTestCase {
         }
         XCTAssertTrue(confirmation.waitForNonExistence(timeout: 15))
         XCTAssertTrue(shortRow.exists)
-        revealDeleteConfirmation(for: shortRow)
+        app.openArticleDeleteConfirmation(for: shortRow)
         confirmation.tap()
         XCTAssertTrue(shortRow.waitForNonExistence(timeout: 5))
         XCTAssertEqual(status.label, "未公開 (1)")
@@ -491,6 +479,21 @@ final class SPrivateUITests: XCTestCase {
 }
 
 extension XCUIApplication {
+    @MainActor
+    fileprivate func openArticleDeleteConfirmation(for row: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 15), file: file, line: line)
+        let trailing = row.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+        let leading = row.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        trailing.press(forDuration: 0.1, thenDragTo: leading)
+
+        let delete = buttons["削除"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 15), file: file, line: line)
+        // The native swipe action can expose a frame without a valid XCTest activation point.
+        XCTAssertFalse(delete.frame.isEmpty, file: file, line: line)
+        delete.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(buttons["article-delete-confirm"].firstMatch.waitForExistence(timeout: 15), file: file, line: line)
+    }
+
     @MainActor
     func switchReadingMode(file: StaticString = #filePath, line: UInt = #line) {
         let toggle = buttons["reading-mode-toggle"]
