@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.17.2](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.17.1...s-private-v4.17.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **navigation:** rename reading tab to articles ([e4f42f6](https://github.com/s-hirano-ist/s-private/commit/e4f42f674dc41808f9145b464a3110ccd0ca60d3))
+
 ## [4.17.1](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.17.0...s-private-v4.17.1) (2026-12-11)
 
 
