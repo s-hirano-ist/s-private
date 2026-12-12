@@ -115,7 +115,7 @@ final class RecordPagingUITests: XCTestCase {
         grid.swipeDown()
         XCTAssertTrue(search.waitForExistence(timeout: 3))
         if tabs.count == 1 { grid.swipeDown() }
-        XCTAssertTrue(tabs["RSS・記事"].waitForExistence(timeout: 3))
+        XCTAssertTrue(tabs["記事"].waitForExistence(timeout: 3))
         XCTAssertEqual(tabs.count, 4)
     }
 

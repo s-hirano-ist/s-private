@@ -3,7 +3,6 @@
 "サーバーの応答を読み取れません" = "Could not read the server response";
 "画像は10 MiB以下にしてください" = "Choose an image under 10 MiB";
 "記事" = "Articles";
-"RSS・記事" = "RSS & Articles";
 "RSSに切り替え" = "Switch to RSS";
 "記事に切り替え" = "Switch to Articles";
 "ノート" = "Notes";

@@ -207,7 +207,7 @@ final class RssUITests: XCTestCase {
     func testRssIsTheFirstAndInitiallySelectedTabAndSavedArticlesCanBeRemoved() throws {
         let app = launch()
         XCTAssertEqual(app.tabBars.buttons.count, 4)
-        XCTAssertEqual(app.tabBars.buttons.element(boundBy: 0).label, "RSS・記事")
+        XCTAssertEqual(app.tabBars.buttons.element(boundBy: 0).label, "記事")
         XCTAssertTrue(app.tabBars.buttons.element(boundBy: 0).isSelected)
         XCTAssertTrue(app.buttons["rss-entry-fixture-unread"].waitForExistence(timeout: 5))
         let mode = app.buttons["reading-mode-toggle"]
@@ -421,7 +421,7 @@ final class RssUITests: XCTestCase {
             let status = app.staticTexts["rss-error"].firstMatch
             let retry = app.buttons["rss-retry"].firstMatch
             let cachedArticle = app.buttons["rss-entry-fixture-unread"]
-            let rssTab = app.tabBars.buttons[language == "ja" ? "RSS・記事" : "RSS & Articles"].firstMatch
+            let rssTab = app.tabBars.buttons[language == "ja" ? "記事" : "Articles"].firstMatch
             let imagesTab = app.tabBars.buttons[language == "ja" ? "画像" : "Images"].firstMatch
             let reader = app.collectionViews["rss-reader"].firstMatch
             XCTAssertTrue(status.waitForExistence(timeout: 5))
@@ -614,7 +614,7 @@ final class RssUITests: XCTestCase {
         app.buttons["rss-save-fixture-unread"].tap()
         app.buttons["rss-save-fixture-second"].tap()
         app.tabBars.buttons["画像"].tap()
-        app.tabBars.buttons["RSS・記事"].tap()
+        app.tabBars.buttons["記事"].tap()
         app.buttons["rss-status-filter"].tap()
         // Both inputs were accepted during sync. Let the pending metadata
         // reconciliation finish before checking the serialized writes' result.
@@ -656,7 +656,7 @@ final class RssUITests: XCTestCase {
         XCTAssertTrue(app.buttons["rss-entry-fixture-unread"].exists)
         XCTAssertTrue(app.buttons["rss-save-fixture-unread"].isEnabled)
         app.tabBars.buttons["画像"].tap()
-        app.tabBars.buttons["RSS・記事"].tap()
+        app.tabBars.buttons["記事"].tap()
         XCTAssertTrue(app.buttons["rss-entry-fixture-unread"].waitForExistence(timeout: 5))
         releaseRemainingPages(app)
         attach(app, name: "rss-db-refresh-background-copy")

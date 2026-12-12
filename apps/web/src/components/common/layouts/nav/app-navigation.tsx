@@ -376,7 +376,7 @@ export function AppNavigation({ forms, search, draftOwner }: Props) {
 									aria-hidden="true"
 									className={cn("size-5", active && "text-primary")}
 								/>
-								<span>{t(isReadingTab ? "reading" : item.key)}</span>
+								<span>{t(item.key)}</span>
 							</Link>
 						);
 					})}

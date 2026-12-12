@@ -32,7 +32,6 @@
 		"settings": "Settings",
 		"contentTypes": "Content types",
 		"rss": "RSS",
-		"reading": "RSS & Articles",
 		"switchReadingMode": "Switch to {next}"
 	},
 	"utils": {
