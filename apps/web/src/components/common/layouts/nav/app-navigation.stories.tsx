@@ -67,9 +67,13 @@ export const UnexportedArticles: Story = {
 			"href",
 			"/ja/notes/unexported",
 		);
-		await expect(
-			canvas.getByRole("link", { name: "RSS・記事" }),
-		).toHaveAttribute("aria-current", "page");
+		const tabs = within(
+			canvas.getByRole("navigation", { name: "コンテンツの種類" }),
+		);
+		await expect(tabs.getByRole("link", { name: /^記事$/u })).toHaveAttribute(
+			"aria-current",
+			"page",
+		);
 		await expect(
 			canvas.getByRole("link", { name: "RSSに切り替え" }),
 		).toHaveAttribute("href", "/ja/rss");
@@ -344,7 +348,7 @@ export const ExportedBooks: Story = {
 		const tabs = within(
 			canvas.getByRole("navigation", { name: "コンテンツの種類" }),
 		);
-		await expect(tabs.getByRole("link", { name: "RSS・記事" })).toHaveAttribute(
+		await expect(tabs.getByRole("link", { name: /^記事$/u })).toHaveAttribute(
 			"href",
 			"/ja/rss",
 		);
@@ -362,9 +366,13 @@ export const Settings: Story = {
 			canvas.queryByRole("heading", { name: "設定" }),
 		).not.toBeInTheDocument();
 		await expect(canvas.getByRole("button", { name: "検索" })).toBeVisible();
-		await expect(
-			canvas.getByRole("link", { name: "RSS・記事" }),
-		).toHaveAttribute("href", "/ja/rss");
+		const tabs = within(
+			canvas.getByRole("navigation", { name: "コンテンツの種類" }),
+		);
+		await expect(tabs.getByRole("link", { name: /^記事$/u })).toHaveAttribute(
+			"href",
+			"/ja/rss",
+		);
 		await expect(
 			canvas.queryByRole("button", { name: "新規作成" }),
 		).not.toBeInTheDocument();
@@ -427,7 +435,7 @@ export const Rss: Story = {
 			canvas.getByRole("navigation", { name: "コンテンツの種類" }),
 		);
 		await expect(tabs.getAllByRole("link")).toHaveLength(4);
-		const readingTab = tabs.getByRole("link", { name: "RSS・記事" });
+		const readingTab = tabs.getByRole("link", { name: /^記事$/u });
 		await expect(readingTab).toHaveAttribute("aria-current", "page");
 		await expect(readingTab).toHaveClass("bg-primary/15");
 		await expect(
@@ -541,9 +549,13 @@ export const RssSavedCount: Story = {
 		</>
 	),
 	play: async ({ canvas }) => {
-		await expect(
-			canvas.getByRole("link", { name: "RSS・記事" }),
-		).toHaveAttribute("aria-current", "page");
+		const tabs = within(
+			canvas.getByRole("navigation", { name: "コンテンツの種類" }),
+		);
+		await expect(tabs.getByRole("link", { name: /^記事$/u })).toHaveAttribute(
+			"aria-current",
+			"page",
+		);
 		await expect(
 			canvas.getByRole("link", { name: "記事に切り替え" }),
 		).toHaveAttribute("href", "/ja/articles");
@@ -559,8 +571,11 @@ export const ExportedArticlesEnglish: Story = {
 	globals: { locale: "en" },
 	parameters: { nextjs: { navigation: { pathname: "/en/articles" } } },
 	play: async ({ canvas }) => {
+		const tabs = within(
+			canvas.getByRole("navigation", { name: "Content types" }),
+		);
 		await expect(
-			canvas.getByRole("link", { name: "RSS & Articles" }),
+			tabs.getByRole("link", { name: /^Articles$/u }),
 		).toHaveAttribute("aria-current", "page");
 		await expect(
 			canvas.getByRole("link", { name: "Switch to RSS" }),

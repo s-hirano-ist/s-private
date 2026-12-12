@@ -18,7 +18,7 @@ struct ContentView: View {
             if authentication.status == .authenticated {
                 TabView(selection: $navigation.selectedTab) {
                     readingView
-                        .tabItem { Label("RSS・記事", systemImage: "dot.radiowaves.left.and.right") }
+                        .tabItem { Label("記事", systemImage: "dot.radiowaves.left.and.right") }
                         .tag(AppTab.reading)
                     ForEach([MobileDomain.notes, .images, .books]) { domain in
                         DomainListView(domain: domain, reduceMotionOverride: statusReduceMotionOverride)

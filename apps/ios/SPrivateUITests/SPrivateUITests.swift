@@ -50,7 +50,7 @@ final class SPrivateUITests: XCTestCase {
 
     @MainActor
     func testDomainTabsFollowSystemLanguage() throws {
-        for (language, expectedTab) in [("ja", "RSS・記事"), ("en", "RSS & Articles")] {
+        for (language, expectedTab) in [("ja", "記事"), ("en", "Articles")] {
             let app = XCUIApplication()
             app.launchArguments += ["-ui-testing-authenticated", "-ui-testing-list-fixtures", "-AppleLanguages", "(\(language))"]
             app.launch()
