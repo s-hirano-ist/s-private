@@ -1,5 +1,6 @@
 import CoreSpotlight
 import Foundation
+import SwiftData
 import Testing
 @testable import SPrivate
 
@@ -45,6 +46,61 @@ struct SpotlightSnapshotEntryTests {
         #expect(item.attributeSet.title == "Local note")
         #expect(item.attributeSet.textContent == "Private searchable body")
         #expect(item.attributeSet.contentURL == entry.contentURL)
+    }
+}
+
+@MainActor
+struct MobileSearchRankingTests {
+    @Test("Exact titles and ISBNs rank above body matches, with OGP available offline")
+    func ranksOwnerCache() async throws {
+        let container = try ModelContainer(for: CachedMobileRecord.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = ModelContext(container)
+        let records = [
+            ("owner", MobileDomain.notes, #"""
+              {"id":"note","title":"Notes","markdown":"Ｑｄｒａｎｔ 9784000000000"}
+              """#),
+            ("owner", .books, #"""
+              {"id":"book","title":"Qdrant","isbn":"9784000000000"}
+              """#),
+            ("owner", .articles, #"""
+              {"id":"link","title":"Guide","ogDescription":"日本語全文検索の設定"}
+              """#),
+            ("other", .notes, #"""
+              {"id":"private","title":"Qdrant"}
+              """#),
+        ]
+        for (owner, domain, data) in records {
+            var fields = try #require(JSONSerialization.jsonObject(with: Data(data.utf8)) as? [String: String])
+            fields["status"] = "UNEXPORTED"
+            fields["createdAt"] = "2026-09-21T01:02:03Z"
+            fields["updatedAt"] = "2026-09-21T01:02:03Z"
+            let record = try MobileAPICoding.decoder().decode(MobileRecord.self, from: JSONEncoder().encode(fields))
+            context.insert(try CachedMobileRecord(ownerKey: owner, domain: domain, record: record))
+        }
+        try context.save()
+        let search = MobileLexicalSearch(container: container)
+        let owner = MobileSearchContext(owner: "owner", revision: 0)
+        let title = try await search.search("ＱＤＲＡＮＴ", context: owner)
+        #expect(title.merged(with: []).map(\.id) == ["book", "note"])
+        let isbn = try await search.search("978-4-0000-0000-0", context: owner)
+        #expect(isbn.merged(with: []).map(\.id) == ["book"])
+        let ogp = try await search.search("全文検索 設定", context: owner)
+        #expect(ogp.merged(with: []).map(\.id) == ["link"])
+        let other = try await search.search("Qdrant", context: MobileSearchContext(owner: "other", revision: 0))
+        #expect(other.merged(with: []).map(\.id) == ["private"])
+        let obsolete = Task { try await search.search("Qdrant", context: owner) }
+        obsolete.cancel()
+        await #expect(throws: CancellationError.self) { try await obsolete.value }
+    }
+
+    @Test("Merges meaning-based matches once and excludes Spotlight items missing from the cache")
+    func mergesSearchSources() {
+        let match = MobileSearchResult(id: "exact", type: .notes, title: "Exact", snippet: "")
+        let shared = MobileSearchResult(id: "shared", type: .articles, title: "Shared", snippet: "")
+        let semantic = MobileSearchResult(id: "related", type: .books, title: "Related", snippet: "")
+        let stale = MobileSearchResult(id: "deleted", type: .books, title: "Deleted", snippet: "")
+        let lexical = LexicalSearchResults(exact: [match], ranked: [shared], cachedIDs: Set([match, shared, semantic].map(\.pageID)))
+        #expect(lexical.merged(with: [stale, match, semantic, shared, shared]).map(\.id) == ["exact", "shared", "related"])
     }
 }
 

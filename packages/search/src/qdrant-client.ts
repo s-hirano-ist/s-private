@@ -1,12 +1,39 @@
 import { QdrantClient } from "@qdrant/js-client-rest";
+import { createHash } from "node:crypto";
 import {
 	type ContentType,
 	type QdrantPayload,
 	RAG_CONFIG,
+	searchDocumentKey,
 	type SearchResult,
 } from "./config.js";
 
 let client: QdrantClient | null = null;
+const SEARCH_TEXT_FIELD = "search_text";
+
+function normalizeText(text: string): string {
+	return text.normalize("NFKC").trim();
+}
+
+function embeddingInput(text: string, role: "query" | "passage"): string {
+	return RAG_CONFIG.qdrant.hybrid &&
+		/^intfloat\/multilingual-e5-/iu.test(RAG_CONFIG.embedding.model)
+		? `${role}: ${text}`
+		: text;
+}
+
+function contextualText(point: QdrantPayload): string {
+	return normalizeText(
+		[
+			...new Set([
+				...(point.search_context ?? []),
+				point.title,
+				...point.heading_path,
+				point.text,
+			]),
+		].join("\n"),
+	);
+}
 
 async function embedLocally(texts: string[]): Promise<number[][]> {
 	const { url } = RAG_CONFIG.embedding;
@@ -73,14 +100,28 @@ export async function deleteCollection(collectionName: string): Promise<void> {
 /**
  * Create collection if not exists
  */
-export async function ensureCollection(): Promise<void> {
+export async function ensureCollection(
+	options: { forIngest?: boolean } = {},
+): Promise<void> {
 	const qdrant = getQdrantClient();
-	const { collectionName, vectorSize, distance } = RAG_CONFIG.qdrant;
+	const { collectionName, vectorSize, distance, hybrid } = RAG_CONFIG.qdrant;
 
 	const collections = await qdrant.getCollections();
 	const exists = collections.collections.some((c) => c.name === collectionName);
 
 	if (exists) {
+		if (options.forIngest) {
+			const info = await qdrant.getCollection(collectionName);
+			const hasSearchText = Boolean(info.payload_schema[SEARCH_TEXT_FIELD]);
+			if (
+				hasSearchText !== hybrid &&
+				(hasSearchText || (info.points_count ?? 0) > 0)
+			) {
+				throw new Error(
+					"Search profile does not match the collection. Ingest into a new collection.",
+				);
+			}
+		}
 		console.log(`Collection ${collectionName} already exists.`);
 	} else {
 		console.log(`Creating collection: ${collectionName}`);
@@ -110,7 +151,23 @@ export async function ensureCollection(): Promise<void> {
 		field_schema: "keyword",
 		wait: true,
 	});
-	console.log("Payload indexes ensured for: type, top_heading, content_type");
+	if (hybrid) {
+		await qdrant.createPayloadIndex(collectionName, {
+			field_name: SEARCH_TEXT_FIELD,
+			field_schema: {
+				type: "text",
+				tokenizer: "multilingual",
+				lowercase: true,
+				scoring: true,
+			},
+			wait: true,
+		});
+	}
+	console.log(
+		hybrid
+			? "Payload indexes ensured for: type, top_heading, content_type, search_text"
+			: "Payload indexes ensured for: type, top_heading, content_type",
+	);
 }
 
 /**
@@ -120,19 +177,25 @@ export async function upsertPoints(
 	points: { id: string; payload: QdrantPayload; text: string }[],
 ): Promise<void> {
 	const qdrant = getQdrantClient();
-	const { collectionName } = RAG_CONFIG.qdrant;
+	const { collectionName, hybrid } = RAG_CONFIG.qdrant;
+	const texts = points.map((point) =>
+		hybrid ? contextualText(point.payload) : point.text,
+	);
+	const inputs = texts.map((text) => embeddingInput(text, "passage"));
 	const localEmbeddings = RAG_CONFIG.embedding.url
-		? await embedLocally(points.map((point) => point.text))
+		? await embedLocally(inputs)
 		: undefined;
 
-	// Qdrant requires numeric or UUID IDs, so we hash the chunk_id
+	// Qdrant requires numeric or UUID point IDs.
 	const qdrantPoints = points.map((p, index) => ({
-		id: hashToUint(p.id),
+		id: pointId(p.id),
 		vector: localEmbeddings?.[index] ?? {
-			text: p.text,
+			text: inputs[index],
 			model: RAG_CONFIG.embedding.model,
 		},
-		payload: p.payload,
+		payload: hybrid
+			? { ...p.payload, [SEARCH_TEXT_FIELD]: texts[index] }
+			: p.payload,
 	}));
 
 	await qdrant.upsert(collectionName, {
@@ -148,20 +211,24 @@ export async function getExistingHashes(
 	chunkIds: string[],
 ): Promise<Map<string, string>> {
 	const qdrant = getQdrantClient();
-	const { collectionName } = RAG_CONFIG.qdrant;
+	const { collectionName, hybrid } = RAG_CONFIG.qdrant;
 
 	const hashMap = new Map<string, string>();
 
 	if (chunkIds.length === 0) return hashMap;
 
-	// Convert chunk IDs to numeric IDs
-	const numericIds = chunkIds.map((id) => hashToUint(id));
-
-	try {
-		const result = await qdrant.retrieve(collectionName, {
-			ids: numericIds,
-			with_payload: ["chunk_id", "content_hash"],
-		});
+	const ids = chunkIds.map((id) => pointId(id));
+	for (let start = 0; start < ids.length; start += 256) {
+		const result = await qdrant
+			.retrieve(collectionName, {
+				ids: ids.slice(start, start + 256),
+				with_payload: ["chunk_id", "content_hash"],
+			})
+			.catch((error: unknown) => {
+				if (hybrid) throw error;
+				return null;
+			});
+		if (!result) return new Map();
 
 		for (const point of result) {
 			const payload = point.payload as QdrantPayload;
@@ -170,8 +237,6 @@ export async function getExistingHashes(
 				hashMap.set(payload.chunk_id, payload.content_hash);
 			}
 		}
-	} catch {
-		// Collection might not exist or be empty
 	}
 
 	return hashMap;
@@ -192,7 +257,7 @@ export async function search(
 	} = {},
 ): Promise<SearchResult[]> {
 	const qdrant = getQdrantClient();
-	const { collectionName } = RAG_CONFIG.qdrant;
+	const { collectionName, hybrid } = RAG_CONFIG.qdrant;
 	const { topK = 10, filter } = options;
 
 	// Build filter conditions
@@ -229,20 +294,55 @@ export async function search(
 		}
 	}
 
+	const text = hybrid ? normalizeText(queryText) : queryText;
+	if (hybrid && !text) return [];
+	const input = embeddingInput(text, "query");
 	const query = RAG_CONFIG.embedding.url
-		? (await embedLocally([queryText]))[0]
-		: { text: queryText, model: RAG_CONFIG.embedding.model };
-	const result = await qdrant.query(collectionName, {
-		query,
-		limit: topK,
-		with_payload: true,
-		filter:
-			filterConditions.length > 0 ? { must: filterConditions } : undefined,
-	});
+		? (await embedLocally([input]))[0]
+		: { text: input, model: RAG_CONFIG.embedding.model };
+	const qdrantFilter =
+		filterConditions.length > 0 ? { must: filterConditions } : undefined;
+	const candidateLimit = Math.min(1000, Math.max(100, topK * 8));
+	const result = await (hybrid
+		? qdrant.query(collectionName, {
+				prefetch: [
+					{ query, limit: candidateLimit, filter: qdrantFilter },
+					{
+						query: { text },
+						using: SEARCH_TEXT_FIELD,
+						limit: candidateLimit,
+						filter: qdrantFilter,
+					},
+				],
+				query: { fusion: "rrf" },
+				limit: candidateLimit,
+				with_payload: [
+					"text",
+					"title",
+					"url",
+					"heading_path",
+					"type",
+					"content_type",
+					"doc_id",
+				],
+			})
+		: qdrant.query(collectionName, {
+				query,
+				limit: topK,
+				with_payload: true,
+				filter: qdrantFilter,
+			}));
 
-	return result.points.map((r) => {
+	const seen = new Set<string>();
+	const results: SearchResult[] = [];
+	for (const r of result.points) {
 		const payload = r.payload as QdrantPayload;
-		return {
+		if (hybrid) {
+			const key = `${payload.content_type}:${searchDocumentKey(payload) || payload.doc_id}`;
+			if (seen.has(key)) continue;
+			seen.add(key);
+		}
+		results.push({
 			score: r.score,
 			text: payload.text,
 			title: payload.title,
@@ -251,8 +351,10 @@ export async function search(
 			type: payload.type,
 			content_type: payload.content_type,
 			doc_id: payload.doc_id,
-		};
-	});
+		});
+		if (results.length >= topK) break;
+	}
+	return results;
 }
 
 /**
@@ -266,30 +368,26 @@ export async function listAllChunkIds(): Promise<string[]> {
 	const pageSize = 256;
 	let nextOffset: string | number | Record<string, unknown> | undefined | null;
 
-	try {
-		do {
-			const result = await qdrant.scroll(collectionName, {
-				limit: pageSize,
-				offset:
-					typeof nextOffset === "string" || typeof nextOffset === "number"
-						? nextOffset
-						: undefined,
-				with_payload: ["chunk_id"],
-				with_vector: false,
-			});
+	do {
+		const result = await qdrant.scroll(collectionName, {
+			limit: pageSize,
+			offset:
+				typeof nextOffset === "string" || typeof nextOffset === "number"
+					? nextOffset
+					: undefined,
+			with_payload: ["chunk_id"],
+			with_vector: false,
+		});
 
-			for (const point of result.points) {
-				const payload = point.payload as QdrantPayload | undefined;
-				if (payload?.chunk_id) {
-					chunkIds.push(payload.chunk_id);
-				}
+		for (const point of result.points) {
+			const payload = point.payload as QdrantPayload | undefined;
+			if (payload?.chunk_id) {
+				chunkIds.push(payload.chunk_id);
 			}
+		}
 
-			nextOffset = result.next_page_offset;
-		} while (nextOffset !== null && nextOffset !== undefined);
-	} catch {
-		// Collection might not exist or be empty
-	}
+		nextOffset = result.next_page_offset;
+	} while (nextOffset !== null && nextOffset !== undefined);
 
 	return chunkIds;
 }
@@ -305,11 +403,11 @@ export async function deletePointsByChunkIds(
 	const qdrant = getQdrantClient();
 	const { collectionName } = RAG_CONFIG.qdrant;
 
-	const numericIds = chunkIds.map((id) => hashToUint(id));
+	const ids = chunkIds.map((id) => pointId(id));
 
 	await qdrant.delete(collectionName, {
 		wait: true,
-		points: numericIds,
+		points: ids,
 	});
 }
 
@@ -338,9 +436,14 @@ export async function getCollectionStats(): Promise<{
 }
 
 /**
- * Hash string to unsigned integer (for Qdrant point ID)
+ * Generate a stable point ID within the selected collection format.
  */
-function hashToUint(str: string): number {
+function pointId(str: string): number | string {
+	if (RAG_CONFIG.qdrant.hybrid) {
+		// Use 122 bits of a UUID-shaped digest to avoid collisions between chunks.
+		const hash = createHash("sha256").update(str).digest("hex");
+		return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-8${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+	}
 	let hash = 0;
 	for (let i = 0; i < str.length; i++) {
 		const char = str.codePointAt(i) ?? 0;

@@ -33,6 +33,7 @@ iOSのAuth0 audienceはURLと独立した既存値を維持する。
 | `MOBILE_API_AUDIENCE` | 既存iOS API identifier |
 | `S3_*` | [B2バケットと専用Application Key](backblaze-b2-setup.md) |
 | `QDRANT_URL` / `QDRANT_API_KEY` / `QDRANT_COLLECTION_NAME` | 既存のQdrant Cloud cluster・API key・collection |
+| `QDRANT_SEARCH_PROFILE` | 既定は `legacy`。新しいハイブリッドコレクションへ切り替えるときは `hybrid` |
 | `PUSHOVER_*` | 既存通知設定 |
 | `NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY` / `WEB_PUSH_PRIVATE_KEY` / `WEB_PUSH_SUBJECT` | 同じVAPID鍵 |
 | `NEXT_PUBLIC_SENTRY_DSN` | backendのエラー監視先 |
@@ -44,6 +45,8 @@ iOSのAuth0 audienceはURLと独立した既存値を維持する。
 Cloud clusterのInferenceを有効にし、既存collectionと同じモデル・次元数を維持する。
 既定モデルは `intfloat/multilingual-e5-small`、384次元。変更する場合は既存データとの整合性を確認する。
 TEIは `LOCAL_DEV_MODE=true` かつVercel外・非productionのローカル開発でのみ、`EMBEDDING_URL` により指定できる。
+
+新しいコレクションへの移行は [検索精度の評価と切り替え](search-relevance.md) に従う。
 
 `LOCAL_DEV_MODE=true` はローカル専用で、Vercel上では認証を迂回しない。
 productionでのTLS検証無効化は起動時に拒否する。

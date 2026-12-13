@@ -3,7 +3,7 @@
 ## 1. 概要
 
 RAGベースのベクトル検索システム。
-s-contentsリポジトリおよびDBのコンテンツを Qdrant に格納し、セマンティック検索を提供する。
+取り込みCLIは s-contents リポジトリのコンテンツを Qdrant に索引化する。Web/API は検索候補を所有者のDBレコードに解決する。
 
 ## 2. データソース一覧
 
@@ -12,6 +12,7 @@ s-contentsリポジトリおよびDBのコンテンツを Qdrant に格納し、
 | ノート | `markdown/note/**/*.md` | `markdown_note` | YAML frontmatter あり |
 | 書籍メモ | `markdown/book/**/*.md` | `markdown_note` | YAML frontmatter あり |
 | ブックマーク | `json/article/**/*.json` | `bookmark_json` | カテゴリ別JSON |
+| 取得済み記事本文 | `raw/article/*.md` | `bookmark_json` | ハイブリッド版のオプション |
 
 ingest設定: `packages/scripts/src/rag/ingest-config.ts`
 
@@ -95,6 +96,7 @@ draft: false
 **JSON系:**
 - 各body要素 = 1チャンク（分割なし）
 - `heading_path` = `[json.heading]`
+- `--include-article-bodies` を指定した場合、記事URLに対応する保存済みMarkdownの `## Content` を追加する。見出しと段落を優先して最大600文字に分け、記事全体から最大12チャンクを採用する。記事メタデータのチャンクは常に残す。
 
 **DB連携パーサー:**
 
@@ -122,6 +124,8 @@ type QdrantPayload = {
   url?: string;                // ブックマークのみ
   heading_path: string[];      // 見出し階層パス
   text: string;                // チャンクテキスト本文
+  search_context?: string[];   // 文書タイトル、書籍の著者やタグなど
+  search_text?: string;        // ハイブリッドコレクションのBM25索引用テキスト
   content_hash: string;        // SHA256先頭16文字（変更検出用）
 };
 
@@ -139,33 +143,16 @@ type SearchResult = {
 
 ## 6. Embedding
 
-- モデル: `intfloat/multilingual-e5-small`（1024次元）
-- E5プレフィックス: `query: `（検索時）/ `passage: `（格納時）
-- ローカル実行（HuggingFace Transformers）またはリモートAPI
-- 設定: `packages/search/src/config.ts`
-
-**リモートAPI (`createEmbeddingClient`):**
-
-```typescript
-type EmbeddingClientConfig = {
-  apiUrl: string;                // Embedding APIのベースURL
-  apiKey: string;                // Bearer認証トークン
-  cfAccessClientId: string;      // Cloudflare Access Client ID
-  cfAccessClientSecret: string;  // Cloudflare Access Client Secret
-};
-```
-
-- エンドポイント: `POST /embed`（単発）, `POST /embed-batch`（バッチ）
-- タイムアウト: 単発 30秒 / バッチ 60秒
-- Cloudflare Access対応: `CF-Access-Client-Id`, `CF-Access-Client-Secret` ヘッダーを付与
+- 既定のモデルは `intfloat/multilingual-e5-small`（384次元、Cosine）。
+- 本番とPreviewではQdrant Cloud Inferenceを使う。ローカルでは `LOCAL_DEV_MODE=true` かつVercel外・非productionの場合に `EMBEDDING_URL` のTEIを使用できる。
+- ハイブリッド版の E5 入力には `query: ` または `passage: ` を付け、本文には文書タイトル・見出し・メタデータを添える。
 
 ## 7. ベクトルDB (Qdrant)
 
-- コレクション: `knowledge_v1`
-- ベクトルサイズ: 1024
-- 距離関数: Cosine
-- ペイロードインデックス: `type`（keyword）, `top_heading`（keyword）, `content_type`（keyword）
-- ポイントID: `chunk_id` の文字列ハッシュ → unsigned 32bit整数
+- コレクション名は `QDRANT_COLLECTION_NAME` で指定する。
+- 共通のキーワード索引は `type`、`top_heading`、`content_type`。
+- `QDRANT_SEARCH_PROFILE=legacy` は既存のデータ形式とベクトル検索を使う。
+- `QDRANT_SEARCH_PROFILE=hybrid` は Qdrant 1.20 以降の多言語BM25用 `search_text` を索引に追加し、チャンクIDからUUIDを生成する。
 
 **`deleteCollection(collectionName)`:**
 - 指定名のコレクションを削除
@@ -185,7 +172,6 @@ type EmbeddingClientConfig = {
 
 ```typescript
 type IngestOptions = {
-  embedBatchFn?: (texts: string[], isQuery?: boolean) => Promise<number[][]>;
   force?: boolean;  // true で変更検出をバイパスし全チャンクを再処理
 };
 
@@ -196,27 +182,22 @@ type IngestResult = {
 };
 ```
 
-- 変更検出: `content_hash` で差分のみ処理（`force: true` でバイパス可能）
+- 変更検出: `content_hash` で差分のみ処理（`force: true` でバイパス可能）。ハイブリッド版は検索に使うメタデータとモデルも変更検出に含める。
+- 全入力の解析が成功し、変更を投入した後で孤立チャンクを削除する。
 - バッチサイズ: 20
 - リトライ: 最大3回、2秒間隔
 - バッチ間ディレイ: 100ms
 
 ## 9. 検索フロー
 
-```text
-クエリ → "query: " プレフィックス付きEmbed → Qdrant vector search → フィルタ適用 → SearchResult[]
-```
+ハイブリッド版はE5ベクトル検索と多言語BM25に同一の条件（`type`、`top_heading`、`content_type`）を適用し、RRFで統合する。結果を記事URL、書籍ファイル名、ノートのルート見出しでまとめ、文書ごとに最上位チャンクを返す。Web/APIは所有者のレコードを解決してから結果件数を制限する。
 
-- フィルタ: `type`, `top_heading`, `content_type` による絞り込み
-  - `content_type`: 単一値（`ContentType`）または配列（`ContentType[]`）でOR検索が可能
-- デフォルト topK: 10
+コレクションの投入、精度比較、切り替えの手順は [Qdrant 検索精度の評価と切り替え](../../docs/search-relevance.md) を参照。
 
 ## 参照ファイル
 
 - `packages/search/src/config.ts` - 設定・型定義
 - `packages/search/src/chunker.ts` - チャンキングロジック
-- `packages/search/src/embedding.ts` - ローカルEmbed
-- `packages/search/src/embedding-client.ts` - リモートEmbed
 - `packages/search/src/qdrant-client.ts` - Qdrant操作
 - `packages/search/src/ingest.ts` - Ingestコアロジック
 - `packages/scripts/src/rag/ingest.ts` - Ingest CLIエントリポイント

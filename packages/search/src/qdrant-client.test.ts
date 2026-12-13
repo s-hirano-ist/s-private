@@ -32,6 +32,7 @@ describe("qdrant-client", () => {
 		delete process.env.EMBEDDING_URL;
 		vi.stubEnv("LOCAL_DEV_MODE", "false");
 		vi.stubEnv("VERCEL", undefined);
+		vi.stubEnv("QDRANT_SEARCH_PROFILE", undefined);
 	});
 	afterEach(() => {
 		vi.unstubAllEnvs();
@@ -111,6 +112,23 @@ describe("qdrant-client", () => {
 	});
 
 	describe("ensureCollection", () => {
+		test("rejects hybrid ingestion into a populated legacy collection", async () => {
+			vi.stubEnv("QDRANT_SEARCH_PROFILE", "hybrid");
+			mockClient.getCollections.mockResolvedValue({
+				collections: [{ name: "knowledge_v1" }],
+			});
+			mockClient.getCollection.mockResolvedValue({
+				payload_schema: {},
+				points_count: 20,
+			});
+			const { ensureCollection, getQdrantClient } = await loadModule();
+			getQdrantClient({ url: "http://localhost:6333" });
+			await expect(ensureCollection({ forIngest: true })).rejects.toThrow(
+				"Search profile does not match",
+			);
+			expect(mockClient.createPayloadIndex).not.toHaveBeenCalled();
+		});
+
 		test("creates collection when it does not exist", async () => {
 			mockClient.getCollections.mockResolvedValue({ collections: [] });
 			mockClient.createCollection.mockResolvedValue(true);
@@ -326,6 +344,63 @@ describe("qdrant-client", () => {
 				},
 			],
 		};
+
+		test("fuses lexical and E5 candidates with filters and gives each document one slot", async () => {
+			vi.stubEnv("QDRANT_SEARCH_PROFILE", "hybrid");
+			const document = mockQueryResult.points[0];
+			mockClient.query.mockResolvedValue({
+				points: [
+					document,
+					{
+						...document,
+						payload: { ...document.payload, text: "Another passage" },
+					},
+					{
+						...document,
+						payload: {
+							...document.payload,
+							doc_id: "second",
+							heading_path: ["Another note"],
+						},
+					},
+				],
+			});
+			const { search, getQdrantClient } = await loadModule();
+			getQdrantClient({ url: "http://localhost:6333" });
+			const results = await search("ＣＳＳ", {
+				topK: 2,
+				filter: { content_type: "notes" },
+			});
+			const filter = {
+				must: [{ key: "content_type", match: { value: "notes" } }],
+			};
+			expect(mockClient.query).toHaveBeenCalledWith(
+				expect.any(String),
+				expect.objectContaining({
+					prefetch: [
+						{
+							query: {
+								text: "query: CSS",
+								model: "intfloat/multilingual-e5-small",
+							},
+							filter,
+							limit: 100,
+						},
+						{
+							query: { text: "CSS" },
+							using: "search_text",
+							filter,
+							limit: 100,
+						},
+					],
+					query: { fusion: "rrf" },
+				}),
+			);
+			expect(results.map((result) => result.doc_id)).toEqual([
+				"doc1",
+				"second",
+			]);
+		});
 
 		test("returns mapped search results", async () => {
 			mockClient.query.mockResolvedValue(mockQueryResult);

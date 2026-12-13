@@ -10,9 +10,15 @@ function envWithDefault(name: string, defaultValue: string): string {
 	return process.env[name] || defaultValue;
 }
 
+const profile = envWithDefault("QDRANT_SEARCH_PROFILE", "legacy");
+if (profile !== "legacy" && profile !== "hybrid") {
+	throw new Error("QDRANT_SEARCH_PROFILE must be legacy or hybrid");
+}
+
 export const RAG_CONFIG = {
 	qdrant: {
 		collectionName: requireEnv("QDRANT_COLLECTION_NAME"),
+		hybrid: profile === "hybrid",
 		vectorSize: Number(envWithDefault("EMBEDDING_VECTOR_SIZE", "384")),
 		distance: "Cosine" as const,
 	},
@@ -40,12 +46,25 @@ export type QdrantPayload = {
 	content_type: ContentType;
 	doc_id: string;
 	heading_path: string[];
+	search_context?: string[];
 	text: string;
 	title: string;
 	top_heading: string;
 	type: "markdown_note" | "bookmark_json";
 	url?: string;
 };
+
+export function searchDocumentKey(
+	hit: Pick<
+		QdrantPayload,
+		"content_type" | "doc_id" | "heading_path" | "title" | "url"
+	>,
+): string {
+	if (hit.content_type === "articles") return hit.url ?? "";
+	if (hit.content_type === "books")
+		return /(?:^|[:/])book\/([^/]+)\.md$/u.exec(hit.doc_id)?.[1] ?? "";
+	return hit.heading_path[0] ?? hit.title;
+}
 
 // Search result type
 export type SearchResult = {

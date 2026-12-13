@@ -175,6 +175,7 @@ final class LocalIntelligenceCoordinator: ObservableObject, @unchecked Sendable 
 
     func search(_ query: String, limit: Int = 100) async throws -> [MobileSearchResult] {
         guard isEnabled else { throw LocalIntelligenceError.disabled }
+        let ownerDigest = activeOwnerDigest
         let submitted = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !submitted.isEmpty else { return [] }
         let queryContext = CSUserQueryContext()
@@ -191,9 +192,12 @@ final class LocalIntelligenceCoordinator: ObservableObject, @unchecked Sendable 
         spotlightQuery.protectionClasses = [.complete]
         var results: [MobileSearchResult] = []
         for try await response in spotlightQuery.responses {
+            try Task.checkCancellation()
+            guard isEnabled, ownerDigest == activeOwnerDigest,
+                  ownerDigest == LocalIndexIdentity.digest(authentication.ownerKey) else { throw CancellationError() }
             guard case let .item(match) = response,
                   let identity = LocalIndexIdentity(uniqueIdentifier: match.item.uniqueIdentifier),
-                  identity.ownerDigest == activeOwnerDigest
+                  identity.ownerDigest == ownerDigest
             else { continue }
             let attributes = match.item.attributeSet
             results.append(MobileSearchResult(
@@ -318,12 +322,13 @@ final class LocalIntelligenceCoordinator: ObservableObject, @unchecked Sendable 
     }
 
     private static func searchableText(_ record: MobileRecord) -> String {
-        [record.title, record.url, record.quote, record.markdown, record.isbn, record.categoryName,
+        [record.title, record.ogTitle, record.url, record.quote, record.ogDescription, record.markdown, record.isbn, record.categoryName,
          record.tags?.joined(separator: " ")].compactMap { $0 }.joined(separator: "\n")
     }
 
     private static func contentDescription(_ record: MobileRecord) -> String {
-        let text = record.markdown ?? record.quote ?? record.url ?? record.tags?.joined(separator: ", ") ?? ""
+        let text = [record.markdown, record.quote, record.ogDescription, record.url, record.tags?.joined(separator: ", ")]
+            .compactMap { $0 }.first { !$0.isEmpty } ?? ""
         return String(text.prefix(500))
     }
 }

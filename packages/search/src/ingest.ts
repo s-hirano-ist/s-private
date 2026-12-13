@@ -1,5 +1,6 @@
-import type { QdrantPayload } from "./config.js";
+import { createHash } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
+import { RAG_CONFIG, type QdrantPayload } from "./config.js";
 import {
 	deletePointsByChunkIds,
 	getExistingHashes,
@@ -42,9 +43,20 @@ export type IngestOptions = {
  * This function does NOT handle file I/O — callers are responsible for parsing files into chunks.
  */
 export async function ingestChunks(
-	chunks: QdrantPayload[],
+	sourceChunks: QdrantPayload[],
 	options: IngestOptions,
 ): Promise<IngestResult> {
+	// Include metadata and embedding configuration in hybrid change detection.
+	const chunks = RAG_CONFIG.qdrant.hybrid
+		? sourceChunks.map((chunk) => ({
+				...chunk,
+				content_hash: createHash("sha256")
+					.update(
+						JSON.stringify(["hybrid-v1", RAG_CONFIG.embedding.model, chunk]),
+					)
+					.digest("hex"),
+			}))
+		: sourceChunks;
 	console.log(`Total chunks: ${chunks.length}\n`);
 
 	let changedChunks: QdrantPayload[];

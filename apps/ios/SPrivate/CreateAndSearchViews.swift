@@ -272,10 +272,17 @@ struct CreateView: View {
 }
 
 struct SearchView: View {
+    private struct SearchRequest: Hashable {
+        let query: String
+        let context: MobileSearchContext
+        let useSpotlight: Bool
+    }
+
     @FocusState private var searchFocused: Bool
     var galleryLoadMedia: (@MainActor (String) async throws -> Data)?
     var galleryDeleteRecord: (@MainActor (String) async throws -> Void)?
     @EnvironmentObject private var sync: SyncCoordinator
+    @EnvironmentObject private var authentication: AuthenticationModel
     @EnvironmentObject private var localIntelligence: LocalIntelligenceCoordinator
     @Environment(\.dismiss) private var dismiss
     @State private var gallery: ImageGallerySelection?
@@ -285,6 +292,11 @@ struct SearchView: View {
     @State private var aiAnswer = ""
     @State private var isAnswering = false
     @State private var answerTask: Task<Void, Never>?
+    @State private var activeSearch: UUID?
+
+    private var searchRequest: SearchRequest {
+        SearchRequest(query: query.trimmingCharacters(in: .whitespacesAndNewlines), context: sync.searchContext, useSpotlight: localIntelligence.isEnabled)
+    }
 
     init(
         initialQuery: String = "",
@@ -366,13 +378,23 @@ struct SearchView: View {
             .searchFocused($searchFocused)
             .minimizeNavigationWhenScrolling(!searchFocused && !results.isEmpty)
             .onSubmit(of: .search) { Task { await search() } }
-            .task(id: query) {
+            .task(id: searchRequest) {
                 do {
                     try await Task.sleep(for: .milliseconds(300))
                     await search()
                 } catch {}
             }
-            .onDisappear { answerTask?.cancel() }
+            .onChange(of: authentication.ownerKey) {
+                activeSearch = nil
+                results = []
+                errorMessage = nil
+                answerTask?.cancel()
+                aiAnswer = ""
+            }
+            .onDisappear {
+                activeSearch = nil
+                answerTask?.cancel()
+            }
             .overlay {
                 if results.isEmpty && errorMessage == nil && aiAnswer.isEmpty && !isAnswering {
                     if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -397,22 +419,34 @@ struct SearchView: View {
 
     @MainActor
     private func search() async {
-        let submitted = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !submitted.isEmpty else { results = []; return }
-        if localIntelligence.isEnabled {
-            do {
-                results = try await localIntelligence.search(submitted)
-                errorMessage = nil
-                return
-            } catch is CancellationError {
-                return
-            } catch {
-                errorMessage = String(localized: "Spotlight検索を利用できないため、文字列検索に切り替えました")
+        let request = searchRequest
+        let token = UUID()
+        activeSearch = token
+        guard !request.query.isEmpty else { results = []; errorMessage = nil; return }
+        do {
+            async let lexical = sync.localSearch(request.query, context: request.context)
+            var spotlight: [MobileSearchResult] = []
+            var warning: String?
+            if request.useSpotlight {
+                do {
+                    spotlight = try await localIntelligence.search(request.query)
+                } catch is CancellationError {
+                    return
+                } catch {
+                    warning = String(localized: "Spotlight検索を利用できないため、文字列検索に切り替えました")
+                }
             }
-        } else {
-            errorMessage = nil
+            let matches = try await lexical
+            guard !Task.isCancelled, activeSearch == token, searchRequest == request else { return }
+            results = matches.merged(with: spotlight)
+            errorMessage = warning
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled, activeSearch == token, searchRequest == request else { return }
+            results = []
+            errorMessage = error.localizedDescription
         }
-        results = sync.localSearch(submitted)
     }
 
     private func answer() {

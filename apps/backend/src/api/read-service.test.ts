@@ -91,6 +91,22 @@ describe("Shared API read service", () => {
 			"owner",
 		);
 	});
+	test("applies the requested limit after resolving ranked owner records", async () => {
+		const { database, searchVectors, service } = fixture();
+		searchVectors.mockResolvedValue({
+			results: ["Missing", "First", "Second"].map((title) => ({
+				content_type: "notes",
+				title,
+				heading_path: [title],
+			})),
+		});
+		database.note.findMany.mockResolvedValue([
+			{ id: "second", title: "Second", markdown: "Second match" },
+			{ id: "first", title: "First", markdown: "First match" },
+		]);
+		const results = await service.search("owner", { query: "match", limit: 1 });
+		expect(results.data.map((record) => record.id)).toEqual(["first"]);
+	});
 	test("never fetches storage for a missing or foreign media record", async () => {
 		const { mobile, storage, service } = fixture();
 		mobile.content.getContent.mockResolvedValue(null);

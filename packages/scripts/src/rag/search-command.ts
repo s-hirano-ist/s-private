@@ -1,8 +1,6 @@
 import type { ContentType, SearchResult } from "@s-hirano-ist/s-search/config";
-import {
-	ensureCollection,
-	search as qdrantSearch,
-} from "@s-hirano-ist/s-search/qdrant-client";
+import { search as qdrantSearch } from "@s-hirano-ist/s-search/qdrant-client";
+import { evaluate } from "./evaluate.js";
 
 type SearchOptions = {
 	contentType?: ContentType | ContentType[];
@@ -75,8 +73,6 @@ async function search(): Promise<void> {
 		);
 	console.log();
 
-	await ensureCollection();
-
 	const response = await searchContent(query, options);
 
 	console.log(`Found ${response.totalResults} results:\n`);
@@ -95,6 +91,13 @@ async function search(): Promise<void> {
 export async function main() {
 	if (!process.env.QDRANT_URL) {
 		throw new Error("QDRANT_URL environment variable is required.");
+	}
+	if (process.argv[2] === "--evaluate") {
+		const path = process.argv[3];
+		if (!path || process.argv.length !== 4)
+			throw new Error("Usage: rag-search --evaluate <judgments.json>");
+		await evaluate(path);
+		return;
 	}
 
 	await search();
