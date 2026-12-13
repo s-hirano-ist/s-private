@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.18.2](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.18.1...s-private-v4.18.2) (2026-12-13)
+
+
+### Maintenance
+
+* **ci:** reuse the shared dependency audit ([d8b8183](https://github.com/s-hirano-ist/s-private/commit/d8b8183083ebdc63eb49cb0ae00ab4b558f73e81))
+* **ci:** 依存監査を共通ワークフローへ移行 ([90a6f91](https://github.com/s-hirano-ist/s-private/commit/90a6f91f1cef0ad7dd857873e0d738fb811ff1ca))
+
 ## [4.18.1](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.18.0...s-private-v4.18.1) (2026-12-13)
 
 
