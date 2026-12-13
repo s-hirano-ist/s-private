@@ -13,26 +13,17 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     outputs:
-      releases_created: ${{ steps.release.outputs.releases_created }}
-      paths_released: ${{ steps.release.outputs.paths_released }}
-      ui_release_created: ${{ steps.release.outputs['packages/ui--release_created'] }}
-      scripts_release_created: ${{ steps.release.outputs.release_created }}
+      releases_created: ${{ fromJSON(steps.release.outputs.results).releases_created }}
+      paths_released: ${{ fromJSON(steps.release.outputs.results).paths_released }}
+      ui_release_created: ${{ fromJSON(steps.release.outputs.results)['packages/ui--release_created'] }}
+      scripts_release_created: ${{ fromJSON(steps.release.outputs.results).release_created }}
     steps:
-      # App token 起点の PR は後続 CI を発火できる。GITHUB_TOKEN は使用しない。
-      - name: Generate GitHub App token
-        id: app-token
-        uses: actions/create-github-app-token@v3.4.0
-        with:
-          client-id: ${{ vars.RENOVATE_CLIENT_ID }}
-          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
-      - uses: googleapis/release-please-action@v5.0.2
+      - name: Run Release Please with a GitHub App token
         id: release
+        uses: s-hirano-ist/s-templates/.github/actions/release-please@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f
         with:
-          token: ${{ steps.app-token.outputs.token }}
-          config-file: .release-please-config.json
-          manifest-file: .release-please-manifest.json
+          app-client-id: ${{ vars.RENOVATE_CLIENT_ID }}
+          app-private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
 
   publish-packages:
     needs: release-please

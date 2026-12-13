@@ -12,28 +12,12 @@ on:
       - "stryker.config.json"
 jobs:
   mutation-test:
-    runs-on: ubuntu-26.04
-    permissions: {}
-    timeout-minutes: 30
     concurrency:
       group: ${{ github.workflow }}-${{ github.ref }}
-    steps:
-      - name: Checkout files
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-          submodules: true
-
-      - uses: $/.github/actions/setup-pnpm
-      # Stryker 10 reports a lower mutation score with Vitest 5. Keep the
-      # compatibility version isolated to this disposable CI checkout.
-      - run: pnpm add -Dw --ignore-scripts vitest@4.1.11 # zizmor: ignore[adhoc-packages] -- Exact compatibility version in a disposable checkout.
-      - run: pnpm test:mutation:core
-
-      - name: Upload mutation report
-        if: always()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: mutation-report
-          path: reports/mutation/
-          retention-days: 14
+      cancel-in-progress: true
+    permissions: {}
+    uses: s-hirano-ist/s-templates/.github/workflows/mutation-test.yaml@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f
+    with:
+      script: test:mutation:core
+      # Stryker 10 reports a lower score with Vitest 5.
+      vitest-version: "4.1.11"

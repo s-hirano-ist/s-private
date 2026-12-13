@@ -5,22 +5,7 @@ on:
 
 jobs:
   check:
-    runs-on: ubuntu-26.04
-    permissions: {}
-    timeout-minutes: 10
     concurrency:
       group: ${{ github.workflow }}-${{ github.ref }}
-    steps:
-      - name: Checkout files
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-          submodules: true
-
-      - uses: $/.github/actions/setup-pnpm
-
-      - name: Generate license summary
-        run: pnpm license:summary
-
-      - name: Check for forbidden licenses
-        run: pnpm license:check
+    permissions: {}
+    uses: s-hirano-ist/s-templates/.github/workflows/license-check.yaml@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f

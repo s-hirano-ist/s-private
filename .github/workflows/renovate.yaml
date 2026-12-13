@@ -33,81 +33,16 @@ concurrency:
 
 jobs:
   renovate:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 60
-    # 実際の repo write 権限は GitHub App トークンが持つため job の GITHUB_TOKEN は不要。
     permissions: {}
-    # issues イベントは「人間が Dependency Dashboard issue を編集したとき」だけ通す。
-    # App bot 自身の body 更新(sender.type=Bot)と無関係な issue 編集は弾き、
-    # schedule / workflow_dispatch は常に通す。
+    # Only a human edit of the Dependency Dashboard should trigger an issue-based run.
     if: >-
       github.event_name != 'issues' ||
       (github.event.sender.type == 'User' &&
       github.event.issue.title == 'Dependency Dashboard')
-    steps:
-      # 専用 GitHub App の短命トークンを発行。GITHUB_TOKEN と異なり App トークンで
-      # 作成した PR は ci.yaml 等のワークフローを発火できる。
-      - name: Generate GitHub App token
-        id: app-token
-        uses: actions/create-github-app-token@v3.4.0
-        with:
-          # app-id は v3 で非推奨。Client ID（App ID とは別値の Iv23li... 形式）を使う。
-          client-id: ${{ vars.RENOVATE_CLIENT_ID }}
-          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
-          # 生成トークンを最小権限に限定（metadata:read は常時付与）。
-          #   contents            : ブランチ・コミット・lockfile 更新
-          #   pull-requests       : PR 作成・更新
-          #   issues              : Dependency Dashboard issue の維持
-          #   workflows           : GitHub Actions の依存更新を含むコミットの push
-          #     App 側にも "Workflows: Read and write" の付与とインストール先の承認が必要。
-          #     無いと workflow 更新が拒否され、GitHub Actions グループの PR を作成できない。
-          #   statuses            : minimumReleaseAge の内部チェックを renovate/stability-days という
-          #     commit status として branch に書き込む。無いと POST /statuses が 403
-          #     "Resource not accessible by integration" → Renovate が integration-unauthorized を
-          #     repository-changed に変換し run 全体を中断、以降の PR と Dashboard を更新できない。
-          #     （App 側にも "Commit statuses: Read and write" の付与が必要。無いとトークン発行が 422）。
-          #   vulnerability-alerts: Dependabot alerts を読み security ラベル付き脆弱性 PR を作る
-          #     （renovate.json5 の vulnerabilityAlerts / :enableVulnerabilityAlertsWithLabel の前提。
-          #      App 側にも "Dependabot alerts: Read" の付与が必要。無いとトークン発行が 422）。
-          permission-contents: write
-          permission-pull-requests: write
-          permission-issues: write
-          permission-workflows: write
-          permission-statuses: write
-          permission-vulnerability-alerts: read
-
-      # Grouped branches inherit schedule from one upgrade, which may be non-security.
-      # Open alerts with a fix make all ecosystem groups eligible on today's run.
-      - name: Check for security fixes
-        id: security-fixes
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          has_fixes="$(gh api --paginate --slurp \
-            "repos/$GH_REPO/dependabot/alerts?state=open&per_page=100" | \
-            jq 'any(.[][]; .security_vulnerability.first_patched_version != null)')"
-          echo "has-fixes=$has_fixes" >> "$GITHUB_OUTPUT"
-
-      # self-host 実行。repo 設定 .github/renovate.json5 は Renovate が自動検出する
-      # （configurationFile はグローバル設定用なので渡さない）。
-      - name: Self-hosted Renovate
-        uses: renovatebot/github-action@v48.0.2
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-        env:
-          RENOVATE_REPOSITORIES: ${{ github.repository }}
-          RENOVATE_PLATFORM: github
-          # App トークンで GitHub Contents API 経由の commit を行う。commit は App bot に
-          # 自動帰属し "Verified" バッジが付くため、PAT 運用で必要だった gitAuthor 固定は不要。
-          RENOVATE_PLATFORM_COMMIT: enabled
-          # Mend Cloud 無料枠は 3GB cap で OOM kill されていた。ubuntu-24.04 runner は
-          # 十分なメモリ(16GB)を持つので Renovate プロセス自身のヒープに 6GB 割り当てる。
-          # pnpm 子プロセス側の上限は renovate.json5 の toolSettings.nodeMaxMemory(4096) が担保。
-          NODE_OPTIONS: --max-old-space-size=6144
-          LOG_LEVEL: ${{ inputs.logLevel || 'info' }}
-          # dryRun=true のとき 'full'、それ以外は空＝通常実行。
-          RENOVATE_DRY_RUN: ${{ inputs.dryRun && 'full' || '' }}
-          # 手動実行または修正版のある脆弱性検出時は、全グループのPRを更新する。
-          # 通常のDashboard操作ではcheckboxによるschedule解除だけを使う。
-          RENOVATE_FORCE: ${{ (github.event_name == 'workflow_dispatch' || steps.security-fixes.outputs.has-fixes == 'true') && '{"schedule":[]}' || '' }}
+    uses: s-hirano-ist/s-templates/.github/workflows/renovate.yaml@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f
+    with:
+      app-client-id: ${{ vars.RENOVATE_CLIENT_ID }}
+      log-level: ${{ inputs.logLevel || 'info' }}
+      dry-run: ${{ inputs.dryRun || false }}
+    secrets:
+      app-private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}

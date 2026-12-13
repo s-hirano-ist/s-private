@@ -11,45 +11,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    runs-on: ubuntu-26.04
+  pages:
     permissions:
       contents: read
       pages: write
-    timeout-minutes: 10
-    steps:
-      - name: Checkout files
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-          submodules: true
-
-      - uses: $/.github/actions/setup-pnpm
-
-      - name: Build Pages (docs + UI gallery)
-        run: pnpm pages:build
-        env:
-          SKIP_ENV_VALIDATION: "true"
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v6.0.0
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v5.0.0
-        with:
-          path: .pages
-
-  deploy:
-    runs-on: ubuntu-26.04
-    permissions:
-      pages: write
       id-token: write
-    timeout-minutes: 10
-    needs: build
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5.0.1
+    uses: s-hirano-ist/s-templates/.github/workflows/pnpm-pages.yaml@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f
+    with:
+      build-script: pages:build
+      artifact-path: .pages
+      skip-env-validation: true

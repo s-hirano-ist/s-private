@@ -5,87 +5,43 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/ci-check.yaml':
         - 'actions/checkout@v7.0.1'
-        - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
         - 'jdx/mise-action@v5.6.0'
-        - 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
-        - 'pnpm/action-setup@v6.1.1'
+        - 's-hirano-ist/s-templates@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f'
     '.github/workflows/ci-reporting-check.yaml':
         - 'actions/checkout@v7.0.1'
-        - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
         - 'davelosert/vitest-coverage-report-action@v2.13.2'
-        - 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
-        - 'pnpm/action-setup@v6.1.1'
+        - 's-hirano-ist/s-templates@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f'
         - 'sonarsource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16'
     '.github/workflows/ci.yaml': []
-    '.github/workflows/depcruise.yaml':
-        - 'actions/checkout@v7.0.1'
-        - 'actions/github-script@v9.0.0'
-        - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
-        - 'actions/upload-artifact@v7.0.2'
-        - 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
-        - 'pnpm/action-setup@v6.1.1'
+    '.github/workflows/depcruise.yaml': []
     '.github/workflows/dependency-audit.yaml': []
-    '.github/workflows/docs.yaml':
-        - 'actions/checkout@v7.0.1'
-        - 'actions/configure-pages@v6.0.0'
-        - 'actions/deploy-pages@v5.0.1'
-        - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
-        - 'actions/upload-pages-artifact@v5.0.0'
-        - 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
-        - 'pnpm/action-setup@v6.1.1'
+    '.github/workflows/docs.yaml': []
     '.github/workflows/e2e.yaml':
         - 'actions/checkout@v7.0.1'
-        - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
         - 'actions/upload-artifact@v7.0.2'
-        - 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
-        - 'pnpm/action-setup@v6.1.1'
+        - 's-hirano-ist/s-templates@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f'
     '.github/workflows/github-actions-lint.yaml': []
     '.github/workflows/ios.yaml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
         - 'actions/upload-artifact@v7.0.2'
         - 'jdx/mise-action@v5.6.0'
-    '.github/workflows/jscpd.yaml':
-        - 'actions/checkout@v7.0.1'
-        - 'actions/github-script@v9.0.0'
-        - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
-        - 'actions/upload-artifact@v7.0.2'
-        - 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
-        - 'pnpm/action-setup@v6.1.1'
-    '.github/workflows/license-check.yaml':
-        - 'actions/checkout@v7.0.1'
-        - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
-        - 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
-        - 'pnpm/action-setup@v6.1.1'
-    '.github/workflows/mutation-test.yaml':
-        - 'actions/checkout@v7.0.1'
-        - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
-        - 'actions/upload-artifact@v7.0.2'
-        - 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
-        - 'pnpm/action-setup@v6.1.1'
+    '.github/workflows/jscpd.yaml': []
+    '.github/workflows/license-check.yaml': []
+    '.github/workflows/mutation-test.yaml': []
     '.github/workflows/prisma-deploy.yaml':
         - 'actions/checkout@v7.0.1'
-        - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
-        - 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
-        - 'pnpm/action-setup@v6.1.1'
+        - 's-hirano-ist/s-templates@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f'
     '.github/workflows/release-please.yaml':
         - 'actions/checkout@v7.0.1'
-        - 'actions/create-github-app-token@v3.4.0'
-        - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
-        - 'googleapis/release-please-action@v5.0.2'
-        - 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
-        - 'pnpm/action-setup@v6.1.1'
+        - 's-hirano-ist/s-templates@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f'
     '.github/workflows/renovate-config-validator.yaml': []
-    '.github/workflows/renovate.yaml':
-        - 'actions/create-github-app-token@v3.4.0'
-        - 'renovatebot/github-action@v48.0.2'
+    '.github/workflows/renovate.yaml': []
     '.github/workflows/update-reports.yaml':
         - 'actions/checkout@v7.0.1'
         - 'actions/create-github-app-token@v3.4.0'
-        - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
         - 'peter-evans/create-pull-request@v8.1.3'
-        - 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
-        - 'pnpm/action-setup@v6.1.1'
+        - 's-hirano-ist/s-templates@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f'
     '.github/workflows/verify-actions-lockfile.yaml': []
 dependencies:
     'actions/checkout@v7.0.1':
@@ -93,59 +49,37 @@ dependencies:
         commit: 'sha1-3d3c42e5aac5ba805825da76410c181273ba90b1'
         owner_id: 44036562
         repo_id: 197814629
-    'actions/configure-pages@v6.0.0':
-        ref: 'v6.0.0'
-        commit: 'sha1-45bfe0192ca1faeb007ade9deae92b16b8254a0d'
+    'actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc':
+        ref: 'v3.4.0'
+        commit: 'sha1-f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc'
         owner_id: 44036562
-        repo_id: 513659658
+        repo_id: 642580244
     'actions/create-github-app-token@v3.4.0':
         ref: 'v3.4.0'
         commit: 'sha1-f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc'
         owner_id: 44036562
         repo_id: 642580244
-    'actions/deploy-pages@v5.0.1':
-        ref: 'v5.0.1'
-        commit: 'sha1-368f82528645a54fb793d4d04e342629a3f51346'
-        owner_id: 44036562
-        repo_id: 438112499
     'actions/download-artifact@v8.0.2':
         ref: 'v8.0.2'
         commit: 'sha1-9000827ccba6bdab643e8b6fd33ac0654aef8333'
         owner_id: 44036562
         repo_id: 192626254
-    'actions/github-script@v9.0.0':
-        ref: 'v9.0.0'
-        commit: 'sha1-3a2844b7e9c422d3c10d287c895573f7108da1b3'
-        owner_id: 44036562
-        repo_id: 205262760
     'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce':
         ref: 'v7.2.0'
         commit: 'sha1-8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
         owner_id: 44036562
         repo_id: 189476904
-    'actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f':
-        ref: 'v7.0.0'
-        commit: 'sha1-bbbca2ddaa5d8feaa63e36b76fdaad77386f024f'
-        owner_id: 44036562
-        repo_id: 192625955
     'actions/upload-artifact@v7.0.2':
         ref: 'v7.0.2'
         commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         owner_id: 44036562
         repo_id: 192625955
-    'actions/upload-pages-artifact@v5.0.0':
-        ref: 'v5.0.0'
-        commit: 'sha1-fc324d3547104276b827a68afc52ff2a11cc49c9'
-        owner_id: 44036562
-        repo_id: 496012378
-        uses:
-            - 'actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f'
     'davelosert/vitest-coverage-report-action@v2.13.2':
         ref: 'v2.13.2'
         commit: 'sha1-74c2d9210b4fc44c84d8213f61d7ec99837b7aa0'
         owner_id: 4287128
         repo_id: 501176456
-    'googleapis/release-please-action@v5.0.2':
+    'googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a':
         ref: 'v5.0.2'
         commit: 'sha1-668c1de704f17c706ec89857d41bc761a4835d9a'
         owner_id: 16785467
@@ -165,16 +99,16 @@ dependencies:
         commit: 'sha1-73e46992e05b19abd31f2f3c20e0e7370d762115'
         owner_id: 21320719
         repo_id: 262289747
-    'pnpm/action-setup@v6.1.1':
-        ref: 'v6.1.1'
-        commit: 'sha1-73e46992e05b19abd31f2f3c20e0e7370d762115'
-        owner_id: 21320719
-        repo_id: 262289747
-    'renovatebot/github-action@v48.0.2':
-        ref: 'v48.0.2'
-        commit: 'sha1-0f8f1d776438c9c3eac685549bef128e74fc332d'
-        owner_id: 38656520
-        repo_id: 252754603
+    's-hirano-ist/s-templates@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f':
+        ref: 'codex/reusable-ci-workflows'
+        commit: 'sha1-ab67d89f0bb8e0cacd9c808824b22cb09a06db3f'
+        owner_id: 88515957
+        repo_id: 801517075
+        uses:
+            - 'actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc'
+            - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
+            - 'googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a'
+            - 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
     'sonarsource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16':
         ref: 'v8.5.1'
         commit: 'sha1-70bad232163b09d998ea0707ee80c0ec80798c16'

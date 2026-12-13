@@ -12,22 +12,10 @@ inputs:
     default: ""
 
 runs:
-  using: "composite"
+  using: composite
   steps:
-    - name: Install pnpm
-      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - name: Set up pnpm and Node.js
+      uses: s-hirano-ist/s-templates/.github/actions/setup-pnpm@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f
       with:
-        run_install: false
-
-    - name: Install Node.js
-      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-      with:
-        node-version-file: ".nvmrc"
-        cache: pnpm
-        cache-dependency-path: pnpm-lock.yaml
+        install: ${{ inputs.install }}
         registry-url: ${{ inputs.registry-url }}
-
-    - name: Install dependencies
-      if: ${{ inputs.install == 'true' }}
-      shell: bash
-      run: pnpm i --frozen-lockfile
