@@ -1,6 +1,6 @@
 {
 	"$schema": "./node_modules/wrangler/config-schema.json",
-	"name": "s-private-web-local",
+	"name": "memdex-web",
 	"main": ".open-next/worker.js",
 	"compatibility_date": "2026-11-10",
 	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -11,7 +11,11 @@
 		"directory": ".open-next/assets",
 	},
 	"images": { "binding": "IMAGES" },
-	"services": [
-		{ "binding": "WORKER_SELF_REFERENCE", "service": "s-private-web-local" },
-	],
+	"services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "memdex-web" }],
+	"routes": [{ "pattern": "memdex.s-hirano.com", "custom_domain": true }],
+	"vars": {
+		"BACKEND_URL": "https://api.s-hirano.com",
+		"BETTER_AUTH_URL": "https://memdex.s-hirano.com",
+		"LOCAL_DEV_MODE": "false",
+	},
 }
