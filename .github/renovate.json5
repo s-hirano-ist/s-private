@@ -66,6 +66,12 @@
 			internalChecksFilter: "strict",
 		},
 		{
+			// pnpm rejects 1.1.2 as a trust downgrade during lockfile generation.
+			matchDatasources: ["npm"],
+			matchPackageNames: ["@vercel/related-projects"],
+			allowedVersions: "!/^1\\.1\\.2$/",
+		},
+		{
 			// Runtime, engines and type definitions must stay on the same major.
 			matchPackageNames: ["node", "@types/node"],
 			allowedVersions: "26.x",
