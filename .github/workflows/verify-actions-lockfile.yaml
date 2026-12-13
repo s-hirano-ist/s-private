@@ -10,17 +10,6 @@ permissions: {}
 
 jobs:
   verify:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install lockfile verifier
-        run: gh extension install github/gh-actions-lock --pin v0.4.1
-      - name: Verify all workflow dependencies
-        run: gh actions-lock --verify
-        env:
-          GH_TOKEN: ${{ github.token }}
+    uses: s-hirano-ist/s-templates/.github/workflows/verify-actions-lockfile.yaml@3a1b022b8d523f5780a60b851f86ae2cb561b0d4

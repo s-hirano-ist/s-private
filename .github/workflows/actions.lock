@@ -86,8 +86,7 @@ workflows:
         - 'peter-evans/create-pull-request@v8.1.3'
         - 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
         - 'pnpm/action-setup@v6.1.1'
-    '.github/workflows/verify-actions-lockfile.yaml':
-        - 'actions/checkout@v7.0.1'
+    '.github/workflows/verify-actions-lockfile.yaml': []
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
