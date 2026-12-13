@@ -6,6 +6,7 @@ import path from "node:path";
 // directly. `output: "standalone"` is only for self-hosted deployments and,
 // with Next.js 16.3 adapters, would read an intentionally omitted server trace.
 const isVercelBuild = process.env.VERCEL === "1";
+const isWorkersBuild = process.env.BUILD_TARGET === "workers";
 
 // MEMO: その他のheadersについては下記参照
 // https://nextjs.org/docs/pages/api-reference/next-config-js/headers
@@ -25,9 +26,12 @@ const nextConfig = {
 	outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
 	typedRoutes: true,
 	reactCompiler: true,
-	cacheComponents: true,
-	partialPrefetching: true,
+	// OpenNext's staged rendering can hang in workerd. Keep the cache directives
+	// for Workers while using standard SSR there.
+	cacheComponents: !isWorkersBuild,
+	partialPrefetching: !isWorkersBuild,
 	experimental: {
+		...(isWorkersBuild ? { useCache: true } : {}),
 		authInterrupts: true,
 		globalNotFound: true,
 		turbopackRustReactCompiler: true,
@@ -43,12 +47,21 @@ const nextConfig = {
 			allowedOrigins: ["s-hirano.com", "*.vercel.app", "localhost:3000"],
 		},
 	},
-	pageExtensions: ["js", "jsx", "md", "mdx", "ts", "tsx"],
+	pageExtensions: [
+		isWorkersBuild ? "workers.tsx" : "next.tsx",
+		"js",
+		"jsx",
+		"md",
+		"mdx",
+		"ts",
+		"tsx",
+	],
 	...(isVercelBuild ? {} : { output: "standalone" }),
 	images: {
-		// RSS subscriptions may reference images on any public HTTPS publisher/CDN.
-		// Keep local-IP and SVG optimization disabled; the browser only loads /_next/image.
-		remotePatterns: [{ protocol: "https", hostname: "**", port: "" }],
+		// OpenNext does not apply Next.js's private-address checks for remote images.
+		remotePatterns: isWorkersBuild
+			? []
+			: [{ protocol: "https", hostname: "**", port: "" }],
 		dangerouslyAllowLocalIP: false,
 		dangerouslyAllowSVG: false,
 		maximumResponseBody: 5_000_000,

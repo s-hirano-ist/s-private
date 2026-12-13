@@ -64,8 +64,14 @@ export function createApiFetch(
 			...init,
 			headers,
 			cache: "no-store",
-			redirect: "error",
+			// Workers supports manual redirects. Reject them before reading the API response.
+			redirect: "manual",
 		});
+		if (
+			response.type === "opaqueredirect" ||
+			(response.status >= 300 && response.status < 400)
+		)
+			throw new ApiProtocolError("Unexpected API redirect");
 		const contract = route.responses[response.status];
 		if (!contract)
 			throw new ApiProtocolError(

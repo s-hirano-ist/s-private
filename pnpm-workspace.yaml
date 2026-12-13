@@ -64,6 +64,7 @@ catalog:
   '@modelcontextprotocol/hono': 2.0.2
   '@modelcontextprotocol/server': 2.5.0
   '@nodable/entities': 3.1.0
+  '@opennextjs/cloudflare': 1.21.0
   '@s-hirano-ist/s-api-client': workspace:*
   '@s-hirano-ist/s-database': workspace:*
   '@sentry/node': 11.27.0
@@ -95,6 +96,7 @@ catalog:
   vite: 8.4.2
   vite-plus: 1.10.0
   vitest: 5.1.2
+  wrangler: 4.160.1
   zod: 4.6.7
 
 catalogMode: prefer
@@ -112,9 +114,9 @@ overrides:
   minimatch@11.0.9: 11.0.12
   postcss-selector-parser@6.0.10: 7.2.1
   qs@6.15.1: 6.17.2
-  terser@5.51.2: 5.51.4
+  'terser@>=5.46.0 <5.51.3': 5.51.4
   undici@7.29.1: 8.14.1
-  'ws@>=8.21.3 <8.23.0': 8.23.2
+  'ws@>=8.21.0 <8.23.0': 8.23.2
   # Stay within the versions supported by the parent packages.
   '@opentelemetry/sdk-trace-base@2.11.0': 2.12.1
   marked-terminal@7.3.0: 7.3.1
@@ -131,6 +133,7 @@ allowBuilds:
   sharp: false
   sleep: true
   unrs-resolver: true
+  workerd: true
 
 # pnpm supply-chain security hardening
 minimumReleaseAge: 1440

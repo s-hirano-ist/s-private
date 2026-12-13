@@ -46,6 +46,25 @@ export default defineConfig({
 			},
 
 			{
+				resolve: {
+					alias: [
+						{
+							find: /^@s-hirano-ist\/s-api-client$/u,
+							replacement: fileURLToPath(
+								new URL("./packages/api-client/src/index.ts", import.meta.url),
+							),
+						},
+						{
+							find: "@s-hirano-ist/s-api-client/transport",
+							replacement: fileURLToPath(
+								new URL(
+									"./packages/api-client/src/transport.ts",
+									import.meta.url,
+								),
+							),
+						},
+					],
+				},
 				test: {
 					name: "api",
 					include: [

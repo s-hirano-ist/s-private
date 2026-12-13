@@ -1,5 +1,15 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const workers = process.env.PLAYWRIGHT_WORKERS === "true";
+const webEnv = {
+	BACKEND_URL: "http://127.0.0.1:4328",
+	BETTER_AUTH_URL: "http://localhost:4327",
+	LOCAL_DEV_MODE: "false",
+};
+const workerVars = Object.entries(webEnv)
+	.map(([name, value]) => `--var ${name}:${value}`)
+	.join(" ");
+
 export default defineConfig({
 	testDir: "./e2e",
 	testMatch: ["private-cache.spec.ts", "session-draft.spec.ts"],
@@ -19,15 +29,13 @@ export default defineConfig({
 			reuseExistingServer: false,
 		},
 		{
-			command: "pnpm --filter s-private-app start --port 4327",
+			command: workers
+				? `pnpm --filter s-private-app workers:preview --port 4327 ${workerVars}`
+				: "pnpm --filter s-private-app start --port 4327",
 			url: "http://localhost:4327/logo.png",
 			reuseExistingServer: false,
-			env: {
-				SKIP_ENV_VALIDATION: "true",
-				BACKEND_URL: "http://127.0.0.1:4328",
-				BETTER_AUTH_URL: "http://localhost:4327",
-				LOCAL_DEV_MODE: "false",
-			},
+			stdout: workers ? "pipe" : "ignore",
+			env: webEnv,
 		},
 	],
 });

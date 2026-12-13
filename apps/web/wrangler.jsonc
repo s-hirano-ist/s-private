@@ -1,0 +1,17 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "s-private-web-local",
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-11-10",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"workers_dev": false,
+	"preview_urls": false,
+	"assets": {
+		"binding": "ASSETS",
+		"directory": ".open-next/assets",
+	},
+	"images": { "binding": "IMAGES" },
+	"services": [
+		{ "binding": "WORKER_SELF_REFERENCE", "service": "s-private-web-local" },
+	],
+}
