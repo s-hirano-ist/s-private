@@ -140,9 +140,16 @@ printf '[%s] Fixture app preparation: %ds\n' "$group" "$((SECONDS - app_started)
 
 # CI distributes groups across machines. Each group uses one Simulator, avoiding
 # cloned devices competing for CPU, memory and the fixture app's App Group.
-if [[ "${GITHUB_ACTIONS:-}" == true && ( "$group" == ui || "$group" == layout ) ]]; then
-  # XCTest can lose the app process when a case launches or terminates the app.
-  xcodebuild_options+=(-retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES)
+if [[ "${GITHUB_ACTIONS:-}" == true && "$group" != unit ]]; then
+  # Bound stalled accessibility queries and retry failed UI tests in a fresh runner.
+  xcodebuild_options+=(
+    -test-timeouts-enabled YES
+    -default-test-execution-time-allowance 240
+    -maximum-test-execution-time-allowance 240
+    -retry-tests-on-failure
+    -test-iterations 2
+    -test-repetition-relaunch-enabled YES
+  )
 fi
 test_started=$SECONDS
 test_status=0
