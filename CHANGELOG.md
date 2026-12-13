@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.18.0](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.17.2...s-private-v4.18.0) (2026-12-13)
+
+
+### Features
+
+* **backend:** allow the production Memdex web origin ([6c583b4](https://github.com/s-hirano-ist/s-private/commit/6c583b44faef0fe893fc64943b4bd6a06221d00a))
+* **search:** improve iOS and Qdrant relevance ([df1107d](https://github.com/s-hirano-ist/s-private/commit/df1107de7f67494b7d6598c881c2efa57eaf381a))
+* **web:** support local Cloudflare Workers builds ([28e7883](https://github.com/s-hirano-ist/s-private/commit/28e788324a91a0f2a54a15b34f0b7b42a150f07c))
+
+
+### Bug Fixes
+
+* **web:** remediate Workers dependency audit findings ([9b939b1](https://github.com/s-hirano-ist/s-private/commit/9b939b1e200401784856936c3a8a30179bf1f2bd))
+
+
+### Maintenance
+
+* **ios:** bound and retry simulator UI tests ([460c0f3](https://github.com/s-hirano-ist/s-private/commit/460c0f33357350d2fdde4075475880cc1e53e221))
+
 ## [4.17.2](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.17.1...s-private-v4.17.2) (2026-12-13)
 
 
