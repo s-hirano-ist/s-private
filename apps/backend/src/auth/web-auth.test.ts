@@ -1,5 +1,9 @@
+import type { AuthConfig } from "s-private-backend/auth/web-auth";
 import type { DatabaseClient } from "s-private-backend/shared/database";
+import { createBackendHttpApp } from "s-private-backend/api/http-app";
+import { createSignInHandler } from "s-private-backend/auth/sign-in";
 import { createBackendAuth } from "s-private-backend/auth/web-auth";
+import { isTrustedWebOrigin } from "s-private-backend/auth/web-origin";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 const discovery = {
@@ -17,7 +21,7 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-function setup() {
+function setup(config: Partial<AuthConfig> = {}) {
 	const failure = vi.fn();
 	const recovery = vi.fn();
 	const verificationCreate = vi.fn(
@@ -35,6 +39,7 @@ function setup() {
 			AUTH0_CLIENT_SECRET: "secret",
 			AUTH0_ISSUER_BASE_URL: "https://example.auth0.com/",
 			BETTER_AUTH_URL: "http://localhost:3000",
+			...config,
 		},
 		database,
 		{ failure, recovery },
@@ -59,6 +64,51 @@ test("initializes real Better Auth once and starts OAuth with state cookies", as
 	);
 	expect(result.headers.getSetCookie().length).toBeGreaterThan(0);
 	expect(await getAuth()).toBe(first);
+});
+
+test("production Hono starts OAuth on each public Web origin", async () => {
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async () => Response.json(discovery)),
+	);
+	const config = {
+		BETTER_AUTH_URL: "https://private.s-hirano.com",
+		VERCEL: "1",
+		VERCEL_ENV: "production",
+	} as const;
+	const { getAuth, isLocalDevAuthEnabled } = setup(config);
+	const auth = await getAuth();
+	const app = createBackendHttpApp({
+		api: async () => new Response(null, { status: 401 }),
+		auth: auth.handler,
+		signIn: createSignInHandler(
+			{},
+			{
+				auth,
+				findUser: async () => null,
+				isLocalDevAuthEnabled,
+				seedLocalUser: async () => {},
+			},
+		),
+		cron: async () => new Response(null, { status: 401 }),
+		publicOrigin: config.BETTER_AUTH_URL,
+		isTrustedOrigin: (origin) => isTrustedWebOrigin(origin, config),
+		reportError: vi.fn(),
+	});
+	for (const origin of [
+		config.BETTER_AUTH_URL,
+		"https://memdex.s-hirano.com",
+	]) {
+		const response = await app.request("https://api.s-hirano.com/api/sign-in", {
+			headers: { "x-s-private-web-origin": origin },
+		});
+		expect(response.status).toBe(307);
+		const authorize = new URL(String(response.headers.get("location")));
+		expect(authorize.searchParams.get("redirect_uri")).toBe(
+			`${origin}/api/auth/callback/auth0`,
+		);
+		expect(response.headers.getSetCookie().length).toBeGreaterThan(0);
+	}
 });
 
 test("retries discovery failure instead of caching an instance without Auth0", async () => {
