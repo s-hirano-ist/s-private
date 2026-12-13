@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.18.3](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.18.2...s-private-v4.18.3) (2026-12-13)
+
+
+### Maintenance
+
+* **ci:** Actions lockfile の検証を共通化 ([76cd2ec](https://github.com/s-hirano-ist/s-private/commit/76cd2ecfe2bb9aee630477acc56fabdf5ac0f838))
+* **ci:** pnpm 検査・Pages・更新処理を共通化 ([80867c4](https://github.com/s-hirano-ist/s-private/commit/80867c4b8ea23c42cafc45b4cd4b15f75f334919))
+* **ci:** reuse Actions lockfile verification ([1a896c0](https://github.com/s-hirano-ist/s-private/commit/1a896c071bafcae113509a7f92e4d5768da1bbeb))
+* **ci:** use shared pnpm workflows and actions ([cec7320](https://github.com/s-hirano-ist/s-private/commit/cec7320ecc28bcb47088be24a0ab60d998e068fb))
+
 ## [4.18.2](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.18.1...s-private-v4.18.2) (2026-12-13)
 
 
