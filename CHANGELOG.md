@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.18.1](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.18.0...s-private-v4.18.1) (2026-12-13)
+
+
+### Maintenance
+
+* **web:** configure the Memdex Workers custom domain ([c4e6cac](https://github.com/s-hirano-ist/s-private/commit/c4e6cac2a4f25895cc0e2f5ab83943b5c60e5f0f))
+
 ## [4.18.0](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.17.2...s-private-v4.18.0) (2026-12-13)
 
 
