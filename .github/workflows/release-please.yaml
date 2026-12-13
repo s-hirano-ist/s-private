@@ -20,7 +20,7 @@ jobs:
     steps:
       - name: Run Release Please with a GitHub App token
         id: release
-        uses: s-hirano-ist/s-templates/.github/actions/release-please@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f
+        uses: s-hirano-ist/s-templates/.github/actions/release-please@6c5432d64a1531bd21fb1b850ab3da9d466fb9a7
         with:
           app-client-id: ${{ vars.RENOVATE_CLIENT_ID }}
           app-private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}

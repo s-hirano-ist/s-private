@@ -15,7 +15,7 @@ runs:
   using: composite
   steps:
     - name: Set up pnpm and Node.js
-      uses: s-hirano-ist/s-templates/.github/actions/setup-pnpm@ab67d89f0bb8e0cacd9c808824b22cb09a06db3f
+      uses: s-hirano-ist/s-templates/.github/actions/setup-pnpm@6c5432d64a1531bd21fb1b850ab3da9d466fb9a7
       with:
         install: ${{ inputs.install }}
         registry-url: ${{ inputs.registry-url }}
