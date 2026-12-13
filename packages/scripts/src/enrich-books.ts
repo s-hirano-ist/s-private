@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { books as googleBooksApis } from "@googleapis/books";
 import { parseMarkdownFrontmatter } from "@s-hirano-ist/s-search/frontmatter";
 import { dump } from "js-yaml";
 /**
@@ -20,6 +19,19 @@ const NO_IMG_SRC = "https://s-hirano.com/notFound.png";
 const NOT_FOUND_HREF = "https://s-hirano.com/404";
 const API_INTERVAL_MS = 600;
 
+type GoogleBooksResponse = {
+	items?: {
+		volumeInfo?: {
+			authors?: string[];
+			description?: string;
+			imageLinks?: { thumbnail?: string };
+			infoLink?: string;
+			subtitle?: string;
+			title?: string;
+		};
+	}[];
+};
+
 function dumpFrontmatter(data: Record<string, unknown>): string {
 	return dump(data, {
 		lineWidth: -1,
@@ -37,8 +49,6 @@ async function main(): Promise<void> {
 	if (!apiKey) {
 		throw new Error("GOOGLE_BOOKS_API_KEY is not set");
 	}
-
-	const api = googleBooksApis({ version: "v1", auth: apiKey });
 
 	const files = await globPaths(`${bookDir}/*.md`);
 	console.log(
@@ -58,14 +68,17 @@ async function main(): Promise<void> {
 			const data = parsed.data;
 
 			console.log(`🔍 ${fileName}: Google Books API 問い合わせ中...`);
-			const book = await api.volumes.list({ q: `isbn:${isbn}` });
+			const url = new URL("https://www.googleapis.com/books/v1/volumes");
+			url.searchParams.set("q", `isbn:${isbn}`);
+			const book = await fetch(url, { headers: { "x-goog-api-key": apiKey } });
 			await setTimeout(API_INTERVAL_MS);
 
 			if (book.status !== 200) {
 				throw new Error(`Google Books API status ${book.status}`);
 			}
 
-			const volume = book.data.items?.[0]?.volumeInfo;
+			const { items } = (await book.json()) as GoogleBooksResponse;
+			const volume = items?.[0]?.volumeInfo;
 			const httpsImgSrc = (volume?.imageLinks?.thumbnail ?? NO_IMG_SRC).replace(
 				"http://",
 				"https://",

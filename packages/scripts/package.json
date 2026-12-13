@@ -88,7 +88,6 @@
 		"linkDirectory": false
 	},
 	"dependencies": {
-		"@googleapis/books": "13.0.1",
 		"@s-hirano-ist/s-application": "workspace:*",
 		"@s-hirano-ist/s-core": "workspace:*",
 		"@s-hirano-ist/s-database": "workspace:*",
@@ -98,9 +97,9 @@
 		"@s-hirano-ist/s-search": "workspace:*",
 		"@s-hirano-ist/s-storage": "workspace:*",
 		"@sentry/node": "catalog:",
-		"cheerio": "1.2.0",
 		"js-yaml": "catalog:",
 		"oxfmt": "catalog:",
+		"parse5": "8.1.1",
 		"turndown": "7.2.5"
 	},
 	"devDependencies": {

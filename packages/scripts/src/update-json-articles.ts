@@ -1,8 +1,12 @@
 #!/usr/bin/env node
-import * as cheerio from "cheerio";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
+import {
+	defaultTreeAdapter,
+	parse,
+	type DefaultTreeAdapterTypes,
+} from "parse5";
 import { resolveArticleOgImageUrl } from "./lib/article-og-image-url.js";
 import {
 	reportCliError,
@@ -45,21 +49,34 @@ async function getOgTags(
 		const buffer = Buffer.from(await response.arrayBuffer());
 		const html = decodeHtml(response.headers, buffer);
 
-		const $ = cheerio.load(html);
-		const ogTags: Record<string, string> = {};
-		$("meta[property]").each((_, el) => {
-			const property = $(el).attr("property")?.trim();
-			const content = $(el).attr("content");
-			if (property && content) {
-				ogTags[property] = content;
+		const document = parse(html);
+		const ogTags = new Map<string, string>();
+		const pending: DefaultTreeAdapterTypes.Node[] = [document];
+		for (;;) {
+			const node = pending.pop();
+			if (!node) break;
+			if (defaultTreeAdapter.isElementNode(node) && node.tagName === "meta") {
+				const property = node.attrs
+					.find(({ name }) => name === "property")
+					?.value.trim();
+				const content = node.attrs.find(
+					({ name }) => name === "content",
+				)?.value;
+				if (property && content) ogTags.set(property, content);
 			}
-		});
+			if ("content" in node) pending.push(node.content);
+			if ("childNodes" in node) {
+				for (let index = node.childNodes.length - 1; index >= 0; index--) {
+					pending.push(node.childNodes[index]);
+				}
+			}
+		}
 
 		const ogImageUrl =
-			resolveArticleOgImageUrl(ogTags["og:image"], response.url || url) ??
+			resolveArticleOgImageUrl(ogTags.get("og:image"), response.url || url) ??
 			undefined;
-		const ogTitle = ogTags["og:title"];
-		const ogDescription = ogTags["og:description"];
+		const ogTitle = ogTags.get("og:title");
+		const ogDescription = ogTags.get("og:description");
 
 		return { ogImageUrl, ogTitle, ogDescription };
 	} catch (error) {
