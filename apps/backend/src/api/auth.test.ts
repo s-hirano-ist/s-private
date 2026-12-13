@@ -1,13 +1,13 @@
 import { createApiAuth } from "s-private-backend/api/auth";
 import { expect, test, vi } from "vite-plus/test";
 
-function setup() {
+function setup(config: Partial<Parameters<typeof createApiAuth>[0]> = {}) {
 	const getSession = vi.fn(async (_input: { headers: Headers }) => ({
 		response: null,
 		headers: new Headers(),
 	}));
 	const auth = createApiAuth(
-		{ LOCAL_DEV_MODE: "false", NODE_ENV: "test", VERCEL: "1" },
+		{ LOCAL_DEV_MODE: "false", NODE_ENV: "test", VERCEL: "1", ...config },
 		(async () => ({ api: { getSession } })) as unknown as Parameters<
 			typeof createApiAuth
 		>[1],
@@ -42,6 +42,26 @@ test("resolves direct Better Auth API calls with the validated Preview Web host"
 	])
 		expect(received.has(name)).toBe(false);
 	expect(headers.get("host")).toBe("backend.example");
+});
+
+test("resolves session lookup on the production Workers host", async () => {
+	const { auth, getSession } = setup({
+		BETTER_AUTH_URL: "https://private.s-hirano.com",
+		VERCEL_ENV: "production",
+	});
+	await auth.getWebSession(
+		new Headers({
+			cookie: "__Secure-better-auth.session_token=secret",
+			"x-s-private-web-origin": "https://memdex.s-hirano.com",
+		}),
+	);
+	expect(getSession).toHaveBeenCalledExactlyOnceWith({
+		headers: expect.any(Headers),
+		returnHeaders: true,
+	});
+	expect(getSession.mock.calls[0][0].headers.get("host")).toBe(
+		"memdex.s-hirano.com",
+	);
 });
 
 test.each([

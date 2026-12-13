@@ -21,6 +21,7 @@
 
 import type { DatabaseClient } from "@s-hirano-ist/s-infrastructure/database";
 import type { BaseURLConfig } from "better-auth";
+import type { WebOriginConfig } from "s-private-backend/auth/web-origin";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { betterAuth } from "better-auth/minimal";
 import { auth0, genericOAuth } from "better-auth/plugins/generic-oauth";
@@ -29,17 +30,18 @@ import {
 	AuthInitializationError,
 	createRecoverableAuth,
 } from "s-private-backend/auth/recoverable-auth";
-import { vercelPreviewHosts } from "s-private-backend/auth/web-origin";
+import {
+	getConfiguredWebOrigins,
+	vercelPreviewHosts,
+} from "s-private-backend/auth/web-origin";
 
-export type AuthConfig = {
+export type AuthConfig = WebOriginConfig & {
 	AUTH_SECRET?: string;
 	AUTH0_CLIENT_ID?: string;
 	AUTH0_CLIENT_SECRET?: string;
 	AUTH0_ISSUER_BASE_URL?: string;
-	BETTER_AUTH_URL?: string;
 	LOCAL_DEV_MODE: "true" | "false";
 	NODE_ENV: "development" | "test" | "production";
-	VERCEL?: string;
 };
 export function createBackendAuth(
 	env: AuthConfig,
@@ -63,17 +65,18 @@ export function createBackendAuth(
 		: new URL(env.AUTH0_ISSUER_BASE_URL ?? "").host;
 
 	const THIRTY_DAYS_IN_SECONDS = 60 * 60 * 24 * 30;
+	const webOrigins = getConfiguredWebOrigins(env);
 
 	/**
-	 * On Vercel, derive the base URL from the incoming request host so every preview
-	 * deployment authenticates against its own (dynamic) origin — `allowedHosts` are
+	 * On Vercel, derive the base URL from the incoming request host so each Web
+	 * deployment authenticates against its own (dynamic) origin. `allowedHosts` are
 	 * also added to `trustedOrigins` automatically. Locally we keep the static URL,
 	 * otherwise the `https` protocol below would break `http://localhost`.
 	 */
 	const baseURL: BaseURLConfig = env.VERCEL
 		? {
 				allowedHosts: [
-					...(env.BETTER_AUTH_URL ? [new URL(env.BETTER_AUTH_URL).host] : []),
+					...webOrigins.map((origin) => new URL(origin).host),
 					...vercelPreviewHosts,
 				],
 				...(env.BETTER_AUTH_URL ? { fallback: env.BETTER_AUTH_URL } : {}),
@@ -97,7 +100,7 @@ export function createBackendAuth(
 			baseURL,
 			secret: env.AUTH_SECRET,
 			trustedOrigins: [
-				...(env.BETTER_AUTH_URL ? [env.BETTER_AUTH_URL] : []),
+				...webOrigins,
 				...vercelPreviewHosts.map((host) => `https://${host}`),
 			],
 			onAPIError: { errorURL: "/error" },

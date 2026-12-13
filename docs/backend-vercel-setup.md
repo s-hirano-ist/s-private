@@ -93,9 +93,11 @@ PreviewのRelated Projectsはproject IDだけでなく解決に使う名前も�
 
 ProductionのWebとbackendの `BETTER_AUTH_URL` は `https://private.s-hirano.com`、
 Webの `BACKEND_URL` は `https://api.s-hirano.com` とする。
+Workers版を `https://memdex.s-hirano.com` で併設する場合、Workers側も同じ `BACKEND_URL` を使い、Workers側の `BETTER_AUTH_URL` は `https://memdex.s-hirano.com` にする。Production backend はこの origin を追加で許可する。
 Auth0のWeb Applicationで、Allowed Callback URLsには
 `https://private.s-hirano.com/api/auth/callback/auth0`、Allowed Web Originsと
 Allowed Logout URLsには `https://private.s-hirano.com` を登録する。
+Workers版を公開する場合は、Callback URLs に `https://memdex.s-hirano.com/api/auth/callback/auth0`、Web Origins と Logout URLs に `https://memdex.s-hirano.com` を追加する。既存WebとWorkersのそれぞれでサインインとサインアウトを確認する。
 Previewも対応するWeb originのcallbackを許可し、Productionのclient secretやDBを共有しない。
 Discoveryとログイン画面までの疎通だけではclient secretのtoken交換・DB永続化・session発行は
 検証できないため、実際のログイン完了まで確認する。

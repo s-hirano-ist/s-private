@@ -49,3 +49,25 @@ test("does not trust Preview aliases outside Vercel", () => {
 		}),
 	).toBe(false);
 });
+
+test("trusts the exact Workers origin in Vercel Production", () => {
+	const production = { ...config, VERCEL_ENV: "production" } as const;
+	expect(isTrustedWebOrigin("https://memdex.s-hirano.com", production)).toBe(
+		true,
+	);
+	expect(isTrustedWebOrigin(config.BETTER_AUTH_URL, production)).toBe(true);
+	expect(isTrustedWebOrigin("http://memdex.s-hirano.com", production)).toBe(
+		false,
+	);
+	expect(isTrustedWebOrigin("https://other.s-hirano.com", production)).toBe(
+		false,
+	);
+});
+
+test("rejects the Workers origin in Preview and local development", () => {
+	const origin = "https://memdex.s-hirano.com";
+	expect(isTrustedWebOrigin(origin, { ...config, VERCEL_ENV: "preview" })).toBe(
+		false,
+	);
+	expect(isTrustedWebOrigin(origin, { VERCEL_ENV: "production" })).toBe(false);
+});
