@@ -140,6 +140,7 @@ export function createReadQueries(deps: ReadQueriesDeps) {
 				if (!hit || seen.has(`${hit.type}:${hit.id}`)) continue;
 				seen.add(`${hit.type}:${hit.id}`);
 				data.push(hit);
+				if (data.length >= query.limit) break;
 			}
 			return { query: query.query, data };
 		},

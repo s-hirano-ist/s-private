@@ -13,6 +13,7 @@ final class SyncCoordinator: ObservableObject {
     private let context: ModelContext
     private let authentication: AuthenticationModel
     private let localIntelligence: LocalIntelligenceCoordinator?
+    private let lexicalSearch: MobileLexicalSearch
     private let makeClient: @MainActor () -> any MobileSyncClient
     private var synchronizationTask: Task<Void, Never>?
     private var forceAfterCurrentSync = false
@@ -26,6 +27,7 @@ final class SyncCoordinator: ObservableObject {
         clientFactory: (@MainActor () -> any MobileSyncClient)? = nil
     ) {
         context = ModelContext(container)
+        lexicalSearch = MobileLexicalSearch(container: container)
         self.authentication = authentication
         self.localIntelligence = localIntelligence
         makeClient = clientFactory ?? { MobileClient(authentication: authentication) }
@@ -226,22 +228,14 @@ final class SyncCoordinator: ObservableObject {
         guard authentication.status == .authenticated, authentication.ownerKey == owner else { throw CancellationError() }
     }
 
-    func localSearch(_ query: String) -> [MobileSearchResult] {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !text.isEmpty else { return [] }
-        let owner = authentication.ownerKey
-        return MobileDomain.allCases.flatMap { domain -> [MobileSearchResult] in
-            let domainValue = domain.rawValue
-            var descriptor = FetchDescriptor<CachedMobileRecord>(predicate: #Predicate {
-                $0.ownerKey == owner && $0.domainValue == domainValue && ($0.searchText?.contains(text) == true)
-            })
-            descriptor.fetchLimit = 100
-            let rows: [CachedMobileRecord] = (try? context.fetch(descriptor)) ?? []
-            return rows.compactMap { item -> MobileSearchResult? in
-                guard let record = try? MobileAPICoding.decoder().decode(MobileRecord.self, from: item.recordData) else { return nil }
-                return MobileSearchResult(id: record.id, type: domain, title: record.displayTitle, snippet: record.markdown ?? record.quote ?? record.url ?? "")
-            }
-        }
+    var searchContext: MobileSearchContext {
+        MobileSearchContext(owner: authentication.ownerKey, revision: dataRevision)
+    }
+
+    func localSearch(_ query: String, context: MobileSearchContext) async throws -> LexicalSearchResults {
+        let results = try await lexicalSearch.search(query, context: context)
+        guard context == searchContext else { throw CancellationError() }
+        return results
     }
 
     func removeCached(domain: MobileDomain, id: String, publishRevision: Bool = true) {

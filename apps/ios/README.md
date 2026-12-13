@@ -85,10 +85,13 @@ a tar archive, and distributes them to five independent iPhone 17 / iOS 27 jobs.
 `unit` runs the app's unit tests. `navigation` runs navigation and selected RSS
 cases. `layout` runs loading-layout and image-gallery suites plus selected RSS
 cases. `rss` runs the remaining RSS cases, and `ui` runs the remaining UI cases.
-Assignments use measured XCTest durations to balance the four UI jobs. Each
-test job allows 35 minutes including cold Simulator startup. The test log reports
-elapsed time for Simulator preparation, fixture app preparation, and the XCTest
-command. XCTest's suite summary reports the time spent running the tests.
+Assignments use measured XCTest durations to balance the four UI jobs. Each UI
+job allows 60 minutes overall and 50 minutes for Simulator startup and testing.
+The unit job allows 35 minutes overall and 30 minutes for startup and testing.
+The separate step limits give GitHub Actions time to upload diagnostics.
+In CI, XCTest gives each UI test four minutes and retries failures once in a
+fresh runner. The test log reports the time for Simulator preparation, fixture
+app preparation, and XCTest. XCTest's suite summary reports the test durations.
 `IOS_TEST_GROUP=unit|rss|navigation|ui|layout mise run ios:test:run` selects the
 same groups locally. The default runs all tests. CI creates one Simulator in a
 temporary device set per job, which keeps the runner's default device pairing

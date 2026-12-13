@@ -50,12 +50,20 @@ model.
 
 | Surface | Integration | Fallback |
 | --- | --- | --- |
-| In-app search | `CSUserQuery` with ranked semantic results | Existing SwiftData substring search |
+| In-app search | Owner-scoped SwiftData lexical search merged with ranked `CSUserQuery` results | SwiftData lexical results when Spotlight is disabled, empty, or unavailable |
 | In-app answers | Foundation Models + `SpotlightSearchTool` with a focused guide | Button hidden when the system model is unavailable |
 | Siri / Shortcuts search | `ShowInAppSearchResultsIntent` | Opens the in-app search UI |
 | Siri / Shortcuts open | `OpenIntent` + `MemdexContentEntity` | Opens the matching cached record |
 | Siri / Shortcuts create | `CreateMemdexNoteIntent` App Shortcut | Writes to the existing offline queue, then syncs |
 | Spotlight maintenance | Named protected index + Spotlight index extension | Rebuild from the protected App Group snapshot |
+
+In-app search normalizes character width, case, and whitespace and prioritizes
+exact title, ISBN, and URL matches. It merges the remaining SwiftData and
+Spotlight results by reciprocal rank and shows each cached record once. Both
+paths search Open Graph titles and descriptions already synced to the device.
+SwiftData builds the searchable projection off the main actor and updates it
+when the owner or cache revision changes. Pending results are discarded when the
+query, owner, search setting, or cache revision changes during a search.
 
 The create-note shortcut intentionally uses a Memdex-specific intent rather
 than claiming the Notes domain schema. The current domain does not expose the

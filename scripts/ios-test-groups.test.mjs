@@ -189,6 +189,7 @@ if (name === "xcodebuild" && process.env.IOS_TEST_FAILURE === "1") process.exit(
 			encoding: "utf8",
 			env: {
 				...process.env,
+				GITHUB_ACTIONS: "false",
 				PATH: `${bin}:${process.env.PATH}`,
 				IOS_STARTUP_LOG: log,
 				IOS_DEVICE_LIST: devices,
@@ -235,6 +236,7 @@ test("Simulator boot and fixture startup precede XCTest on the same iOS 27 devic
 		"-ui-testing-list-fixtures",
 	]);
 	const testArguments = calls.at(-1).args;
+	assert.ok(!testArguments.includes("-retry-tests-on-failure"));
 	assert.equal(
 		testArguments[testArguments.indexOf("-destination") + 1],
 		"platform=iOS Simulator,id=test-device",
@@ -328,4 +330,41 @@ test("XCTest preserves its failure status and reports elapsed time", () => {
 	});
 	assert.equal(result.status, 65);
 	assert.match(result.stdout, /^\[all\] XCTest command: \d+s \(exit 65\)$/mu);
+});
+
+for (const group of ["navigation", "rss", "ui", "layout"]) {
+	test(`GitHub Actions bounds and retries ${group} UI tests`, () => {
+		const { result, calls } = simulatorStartup({
+			GITHUB_ACTIONS: "true",
+			IOS_TEST_GROUP: group,
+		});
+		assert.equal(result.status, 0, result.stderr);
+		const { args } = calls.at(-1);
+		const timeoutStart = args.indexOf("-test-timeouts-enabled");
+		assert.ok(timeoutStart >= 0);
+		assert.deepEqual(args.slice(timeoutStart, timeoutStart + 11), [
+			"-test-timeouts-enabled",
+			"YES",
+			"-default-test-execution-time-allowance",
+			"240",
+			"-maximum-test-execution-time-allowance",
+			"240",
+			"-retry-tests-on-failure",
+			"-test-iterations",
+			"2",
+			"-test-repetition-relaunch-enabled",
+			"YES",
+		]);
+	});
+}
+
+test("GitHub Actions runs the unit group once", () => {
+	const { result, calls } = simulatorStartup({
+		GITHUB_ACTIONS: "true",
+		IOS_TEST_GROUP: "unit",
+	});
+	assert.equal(result.status, 0, result.stderr);
+	const { args } = calls.at(-1);
+	assert.ok(!args.includes("-test-timeouts-enabled"));
+	assert.ok(!args.includes("-retry-tests-on-failure"));
 });

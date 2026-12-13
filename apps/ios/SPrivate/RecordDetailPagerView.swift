@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-struct RecordPageID: Hashable {
+struct RecordPageID: Hashable, Sendable {
     let domain: MobileDomain
     let id: String
 }

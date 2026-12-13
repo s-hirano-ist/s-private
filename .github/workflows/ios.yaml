@@ -71,9 +71,8 @@ jobs:
   tests:
     needs: build
     runs-on: xcode-27
-    # Cold Simulator/app preparation can take 14 minutes before XCTest starts.
-    # Allow the complete UI group to finish after that startup cost.
-    timeout-minutes: 35
+    # Allow cold Simulator startup and UI retries, with time left to upload diagnostics.
+    timeout-minutes: ${{ matrix.group == 'unit' && 35 || 60 }}
     strategy:
       fail-fast: false
       matrix:
@@ -96,6 +95,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/ios-test-products/ios-tests.tar.gz" -C apps/ios/.derivedData/Build
 
       - name: Run test group without rebuilding
+        timeout-minutes: ${{ matrix.group == 'unit' && 30 || 50 }}
         run: bash apps/ios/scripts/test-without-building.sh
         env:
           IOS_TEST_GROUP: ${{ matrix.group }}

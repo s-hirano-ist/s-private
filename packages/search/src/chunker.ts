@@ -8,6 +8,7 @@ type ArticleBody = {
 	ogDescription?: string;
 	ogTitle?: string;
 	quote?: string;
+	skip?: boolean;
 	title: string;
 	url: string;
 };
@@ -23,6 +24,7 @@ type MarkdownFrontmatter = {
 	description?: string;
 	draft?: boolean;
 	heading: string;
+	searchContext: string[];
 };
 
 /**
@@ -45,6 +47,7 @@ function generateChunkId(docId: string, index: number): string {
 export function parseJsonArticle(
 	filePath: string,
 	content: string,
+	articleBody?: (url: string) => string | undefined,
 ): QdrantPayload[] {
 	const json = JSON.parse(content) as ArticleJson;
 	const docId = `file:${filePath}`;
@@ -68,7 +71,7 @@ export function parseJsonArticle(
 
 		const chunkId = generateChunkId(docId, i);
 
-		chunks.push({
+		const metadata: QdrantPayload = {
 			type: "bookmark_json",
 			content_type: "articles",
 			top_heading: json.heading,
@@ -79,10 +82,54 @@ export function parseJsonArticle(
 			heading_path: [json.heading],
 			text,
 			content_hash: generateHash(text),
-		});
+		};
+		chunks.push(metadata);
+		const body = item.skip ? undefined : articleBody?.(item.url);
+		if (body) chunks.push(...chunkArticleBody(metadata, body));
 	}
 
 	return chunks;
+}
+
+function chunkArticleBody(
+	metadata: QdrantPayload,
+	body: string,
+): QdrantPayload[] {
+	const maxLength = 600;
+	const maxChunks = 12;
+	const passages = splitMarkdownByHeadings(
+		body.replaceAll("\r\n", "\n"),
+	).flatMap((section) =>
+		splitByParagraphs(section.content.trim(), maxLength).flatMap(
+			(paragraph) => {
+				const characters = Array.from(paragraph);
+				return Array.from(
+					{ length: Math.ceil(characters.length / maxLength) },
+					(_, index) => ({
+						headings: section.headingPath,
+						text: characters
+							.slice(index * maxLength, (index + 1) * maxLength)
+							.join("")
+							.trim(),
+					}),
+				).filter(({ text }) => text);
+			},
+		),
+	);
+	const count = Math.min(passages.length, maxChunks);
+	return Array.from({ length: count }, (_, index) => {
+		// Cover the beginning and end of a long article within the per-article budget.
+		const passageIndex =
+			count < 2 ? 0 : Math.round((index * (passages.length - 1)) / (count - 1));
+		const { headings, text } = passages[passageIndex];
+		return {
+			...metadata,
+			chunk_id: `${metadata.chunk_id}:body:${index}`,
+			heading_path: [...metadata.heading_path, ...headings],
+			text,
+			content_hash: generateHash(text),
+		};
+	});
 }
 
 /**
@@ -93,9 +140,26 @@ function parseFrontmatter(content: string): {
 	frontmatter: MarkdownFrontmatter;
 } {
 	const parsed = parseMarkdownFrontmatter(content);
+	const heading = parsed.data.heading;
+	const title = /^#\s+(\S[^\n]*)/mu.exec(parsed.content)?.[1]?.trim();
 	const frontmatter: MarkdownFrontmatter = {
 		heading:
-			typeof parsed.data.heading === "string" ? parsed.data.heading : "unknown",
+			typeof heading === "string" ||
+			(RAG_CONFIG.qdrant.hybrid && typeof heading === "number")
+				? String(heading)
+				: "unknown",
+		searchContext: [
+			parsed.data.title,
+			title,
+			parsed.data.description,
+			parsed.data.tags,
+			parsed.data.googleAuthors,
+		]
+			.flat()
+			.filter(
+				(value): value is string =>
+					typeof value === "string" && value.trim().length > 0,
+			),
 	};
 
 	if (typeof parsed.data.description === "string") {
@@ -244,6 +308,22 @@ function splitByParagraphs(text: string, maxLength: number): string[] {
 /**
  * Core markdown parsing logic with explicit doc_id
  */
+function sectionsWithFallback(
+	body: string,
+	context: string[],
+): MarkdownSection[] {
+	const sections = splitMarkdownByHeadings(body);
+	if (sections.length === 0 && context.length > 0) {
+		sections.push({
+			content: context.join("\n"),
+			headingPath: [],
+			level: 0,
+			title: "",
+		});
+	}
+	return sections;
+}
+
 function parseMarkdownWithDocId(
 	docId: string,
 	content: string,
@@ -257,7 +337,12 @@ function parseMarkdownWithDocId(
 		return [];
 	}
 
-	const sections = splitMarkdownByHeadings(body);
+	const searchContext = RAG_CONFIG.qdrant.hybrid
+		? frontmatter.searchContext
+		: [];
+	const sections = sectionsWithFallback(body, searchContext);
+	const rootTitle =
+		frontmatter.description ?? searchContext.at(0) ?? frontmatter.heading;
 
 	let chunkIndex = 0;
 
@@ -272,9 +357,7 @@ function parseMarkdownWithDocId(
 			if (!text.trim()) continue;
 
 			const isPreamble = section.level === 0 && section.title === "";
-			const sectionTitle = isPreamble
-				? (frontmatter.description ?? frontmatter.heading)
-				: section.title;
+			const sectionTitle = isPreamble ? rootTitle : section.title;
 			const fullHeadingPath = isPreamble
 				? [frontmatter.heading]
 				: [frontmatter.heading, ...section.headingPath];
@@ -288,6 +371,9 @@ function parseMarkdownWithDocId(
 				chunk_id: chunkId,
 				title: sectionTitle,
 				heading_path: fullHeadingPath,
+				...(RAG_CONFIG.qdrant.hybrid
+					? { search_context: frontmatter.searchContext }
+					: {}),
 				text,
 				content_hash: generateHash(text),
 			});

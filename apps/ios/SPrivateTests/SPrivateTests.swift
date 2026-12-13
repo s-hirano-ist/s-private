@@ -420,7 +420,7 @@ struct OfflineQueueTests {
     }
 
     @Test("Local upserts retain other records and support offline search")
-    func upsertsAndSearches() throws {
+    func upsertsAndSearches() async throws {
         let container = try ModelContainer(
             for: CachedMobileRecord.self, CachedMobileCategory.self, PendingMobileOperation.self, MobileSyncState.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
@@ -433,7 +433,8 @@ struct OfflineQueueTests {
         try coordinator.cache(domain: .notes, records: [record("one", "First", "alpha"), record("two", "Second", "beta")])
         try coordinator.cache(domain: .notes, records: [record("one", "Updated", "gamma")])
         #expect(coordinator.cached(domain: .notes).count == 2)
-        #expect(coordinator.localSearch("gamma").map(\.id) == ["one"])
+        let results = try await coordinator.localSearch("gamma", context: coordinator.searchContext)
+        #expect(results.merged(with: []).map(\.id) == ["one"])
         coordinator.removeCached(domain: .notes, id: "two")
         #expect(coordinator.cached(domain: .notes).map(\.id) == ["one"])
     }

@@ -9,6 +9,7 @@ import {
 	cliNotifications,
 } from "./lib/cli-observability.js";
 import { decodeHtml } from "./lib/html-charset.js";
+import { rawArticleFilename } from "./lib/raw-article.js";
 
 const JSON_DIR = "json/article";
 const OUTPUT_DIR = "raw/article";
@@ -114,9 +115,7 @@ async function jsonToMarkdown(jsonFile: string): Promise<void> {
 	for (const item of bodyList) {
 		const { title, quote, url, skip } = item;
 		try {
-			const strippedUrl = url.replace(/^https?:\/\//u, "");
-			const safeUrl = encodeURIComponent(strippedUrl);
-			const outputFilename = `${safeUrl}.md`;
+			const outputFilename = rawArticleFilename(url);
 			const outputPath = path.join(OUTPUT_DIR, outputFilename);
 
 			if (existsSync(outputPath) || skip) {

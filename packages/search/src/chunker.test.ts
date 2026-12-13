@@ -7,6 +7,34 @@ import {
 } from "./chunker.js";
 
 describe("parseJsonArticle", () => {
+	test("adds bounded body passages under the bookmark URL and keeps metadata", () => {
+		const url = "https://example.com/article";
+		const skippedURL = "https://example.com/skip";
+		const source = JSON.stringify({
+			heading: "Tech",
+			body: [
+				{ title: "Article", url },
+				{ title: "Skip", url: skippedURL, skip: true },
+			],
+		});
+		const body = `## 詳細\n${"長".repeat(8000)}END`;
+		const chunks = parseJsonArticle(
+			"json/article/tech.json",
+			source,
+			() => body,
+		);
+		const passages = chunks.filter((chunk) =>
+			chunk.chunk_id.includes(":body:"),
+		);
+		expect(chunks).toHaveLength(14);
+		expect(new Set(passages.map((chunk) => chunk.url))).toEqual(new Set([url]));
+		expect(
+			Math.max(...passages.map((chunk) => chunk.text.length)),
+		).toBeLessThanOrEqual(600);
+		expect(passages[0].heading_path).toEqual(["Tech", "詳細"]);
+		expect(passages.at(-1)?.text).toMatch(/END$/u);
+	});
+
 	test("parses JSON article with all fields", () => {
 		const json = JSON.stringify({
 			heading: "Tech",
