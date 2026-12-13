@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.6](https://github.com/s-hirano-ist/s-private/compare/@s-hirano-ist/s-ui-v3.0.5...@s-hirano-ist/s-ui-v3.0.6) (2026-12-13)
+
+
+### Maintenance
+
+* **deps:** update npm dependencies ([62eed4a](https://github.com/s-hirano-ist/s-private/commit/62eed4a68128ef739cab2efa48ff8029c0f77bd8))
+
 ## [3.0.5](https://github.com/s-hirano-ist/s-private/compare/@s-hirano-ist/s-ui-v3.0.4...@s-hirano-ist/s-ui-v3.0.5) (2026-12-09)
 
 
