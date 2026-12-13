@@ -285,23 +285,31 @@ test.describe("RSS reader", () => {
 			await popup.close();
 			await expect(article).toBeVisible();
 			await expect(reader.getByText("1 / 1件を表示")).toBeVisible();
-			await reader
-				.getByRole("button", { name: "あとで読むに保存", exact: true })
-				.click();
-			await expect(
-				reader.getByRole("button", { name: "保存を解除" }),
-			).toHaveAttribute("aria-pressed", "true");
-			expect(
-				(
-					await db.rssSaved.findFirstOrThrow({
-						where: { userId: owner.id, url: articleUrl },
-					})
-				).imageUrl,
-			).toBe(imageUrl);
-			await reader.getByRole("button", { name: "保存を解除" }).click();
-			await expect(
-				reader.getByRole("button", { name: "あとで読むに保存", exact: true }),
-			).toHaveAttribute("aria-pressed", "false");
+			const listRefresh = Promise.withResolvers<void>();
+			const rssList = (url: URL) => url.pathname === "/api/v1/rss";
+			await page.route(rssList, async (route) => {
+				await listRefresh.promise;
+				await route.continue();
+			});
+			try {
+				const save = reader.getByRole("button", {
+					name: "あとで読むに保存",
+					exact: true,
+				});
+				const unsave = reader.getByRole("button", { name: "保存を解除" });
+				const where = { userId: owner.id, url: articleUrl };
+				await save.click();
+				await expect
+					.poll(async () => (await db.rssSaved.findFirst({ where }))?.imageUrl)
+					.toBe(imageUrl);
+				await expect(unsave).toHaveAttribute("aria-pressed", "true");
+				await unsave.click();
+				await expect.poll(() => db.rssSaved.count({ where })).toBe(0);
+				await expect(save).toHaveAttribute("aria-pressed", "false");
+			} finally {
+				listRefresh.resolve();
+				await page.unrouteAll({ behavior: "ignoreErrors" });
+			}
 			await reader
 				.getByRole("button", { name: "あとで読むに保存", exact: true })
 				.click();
@@ -314,6 +322,10 @@ test.describe("RSS reader", () => {
 			await expect(
 				page.getByRole("link", { name: "E2E unread article" }),
 			).toBeVisible();
+			await expect(
+				page.getByRole("button", { name: "保存を解除" }),
+			).toHaveAttribute("aria-pressed", "true");
+			await page.reload();
 			await expect(
 				page.getByRole("button", { name: "保存を解除" }),
 			).toHaveAttribute("aria-pressed", "true");

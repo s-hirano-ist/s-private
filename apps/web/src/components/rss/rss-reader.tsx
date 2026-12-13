@@ -440,6 +440,7 @@ export function RssReader({
 		loadMoreError,
 		hasMore,
 		invalidate,
+		updateSaved,
 	} = useRssPage(
 		initialData,
 		readPage,
@@ -487,18 +488,20 @@ export function RssReader({
 
 	function toggleSaved(entry: RssUnread | RssSaved) {
 		const id = savedIdFor(entry);
-		if (id) {
-			perform(() => services.unsaveRss(id));
-			return;
-		}
-		perform(() =>
-			services.saveRss({
+		perform(async () => {
+			if (id) {
+				await services.unsaveRss(id);
+				if (mounted.current) updateSaved(entry.url, null);
+				return;
+			}
+			const savedId = await services.saveRss({
 				url: entry.url,
 				title: entry.title,
 				publishedAt: entry.publishedAt,
 				...(entry.imageUrl ? { imageUrl: entry.imageUrl } : {}),
-			}),
-		);
+			});
+			if (mounted.current) updateSaved(entry.url, savedId);
+		});
 	}
 
 	const { entries } = entriesForView(data, view);
