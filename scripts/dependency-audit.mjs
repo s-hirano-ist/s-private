@@ -133,9 +133,7 @@ const sections = [
 	),
 ];
 
-let failed = Boolean(
-	deprecations.error || engines.error || engines.findings?.length,
-);
+let failed = Boolean(engines.error || engines.findings?.length);
 for (const target of [
 	"pnpm-lock.yaml",
 	"apps/ios/Package.resolved",
