@@ -239,8 +239,27 @@ export function useRssPage(
 		},
 		[],
 	);
+	function updateSaved(url: string, savedId: string | null) {
+		setData((current) => {
+			if (view === "unread") {
+				return {
+					...current,
+					unread: current.unread.map((entry) =>
+						entry.url === url ? { ...entry, savedId } : entry,
+					),
+				};
+			}
+			const saved = current.saved.filter((entry) => entry.url !== url);
+			return {
+				...current,
+				saved,
+				savedCount: current.savedCount - (current.saved.length - saved.length),
+			};
+		});
+	}
 	return {
 		data,
+		updateSaved,
 		loading,
 		grouped:
 			displayed.view === "unread" &&

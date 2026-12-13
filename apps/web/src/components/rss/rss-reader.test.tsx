@@ -47,7 +47,7 @@ function setup(
 	const services = {
 		loadRss: vi.fn(async (offset = 0) => ({ ...page, offset })),
 		markRssRead: vi.fn(async () => {}),
-		saveRss: vi.fn(async () => {}),
+		saveRss: vi.fn(async () => "saved"),
 		unsaveRss: vi.fn(async () => {}),
 		subscribeRss: vi.fn(async () => {}),
 		unsubscribeRss: vi.fn(async () => {}),
@@ -301,6 +301,7 @@ test("additional loading preserves usable cards and retries a failed read", asyn
 });
 
 test("removing the last saved entry adopts the server's corrected page without a second fetch", async () => {
+	const refresh = Promise.withResolvers<RssPage>();
 	const saved = {
 		id: "saved",
 		url: "https://example.com/saved",
@@ -316,13 +317,16 @@ test("removing the last saved entry adopts the server's corrected page without a
 			saved: [saved],
 			savedCount: 51,
 		})
-		.mockResolvedValue({ ...initial, offset: 0, saved: [], savedCount: 0 });
+		.mockReturnValue(refresh.promise);
 	setup({ loadRss }, "saved", { ...initial, saved: [saved], savedCount: 51 });
 	click("さらに読み込む");
 	await waitFor(() => expect(loadRss).toHaveBeenCalledTimes(1));
 	click("保存を解除");
 	await screen.findByText("あとで読む記事はありません。");
-	expect(screen.getByText("0 / 0件を表示")).toBeVisible();
+	await act(async () =>
+		refresh.resolve({ ...initial, offset: 0, saved: [], savedCount: 0 }),
+	);
+	expect(await screen.findByText("0 / 0件を表示")).toBeVisible();
 	expect(
 		screen.queryByRole("button", { name: "さらに読み込む" }),
 	).not.toBeInTheDocument();

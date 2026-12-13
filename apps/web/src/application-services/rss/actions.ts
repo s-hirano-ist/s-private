@@ -36,7 +36,7 @@ export async function markRssRead(input: RssReadInput) {
 	await (await getBackendClient()).markRssRead(input);
 }
 export async function saveRss(input: RssEntryInput) {
-	await (await getBackendClient()).saveRss(input);
+	return (await (await getBackendClient()).saveRss(input)).data.saved.id;
 }
 export async function unsaveRss(id: string) {
 	await (await getBackendClient()).unsaveRss(id);

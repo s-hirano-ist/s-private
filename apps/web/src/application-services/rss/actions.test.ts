@@ -48,7 +48,8 @@ test("forwards all mutations and lets backend failures reach the reader", async 
 	expect(client.unsubscribeRss).toHaveBeenCalledWith("feed");
 	await actions.markRssRead({ ids: ["one"] });
 	expect(client.markRssRead).toHaveBeenCalledWith({ ids: ["one"] });
-	await actions.saveRss(entry);
+	client.saveRss.mockResolvedValue({ data: { saved: { id: "saved-one" } } });
+	expect(await actions.saveRss(entry)).toBe("saved-one");
 	expect(client.saveRss).toHaveBeenCalledWith(entry);
 	await actions.unsaveRss("one");
 	expect(client.unsaveRss).toHaveBeenCalledWith("one");

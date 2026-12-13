@@ -38,7 +38,7 @@ const services = {
 	subscribeRss: fn(() => Promise.resolve(undefined)),
 	unsubscribeRss: fn(() => Promise.resolve(undefined)),
 	markRssRead: fn(() => Promise.resolve(undefined)),
-	saveRss: fn(() => Promise.resolve(undefined)),
+	saveRss: fn(() => Promise.resolve(entryId)),
 	unsaveRss: fn(() => Promise.resolve(undefined)),
 	importRss: fn(() => Promise.resolve({ added: 1, duplicates: 0, invalid: 0 })),
 };
@@ -187,29 +187,18 @@ export const Saved: Story = {
 		},
 		services: {
 			...services,
-			loadRss: fn(() =>
-				Promise.resolve({
-					...page,
-					saved: [
-						{
-							id: entryId,
-							url: "https://example.com/saved",
-							title: "保存した記事",
-							publishedAt: null,
-							savedAt: "2026-11-15T00:00:00.000Z",
-						},
-					],
-					savedCount: 1,
-				}),
-			),
+			loadRss: fn(async () => empty),
 		},
 	},
-	play: async ({ canvas }) => {
+	play: async ({ canvas, userEvent: interaction }) => {
 		await expect(
 			await canvas.findByRole("link", { name: "保存した記事" }),
 		).toBeVisible();
-		await userEvent.click(canvas.getByRole("button", { name: "保存を解除" }));
+		await interaction.click(canvas.getByRole("button", { name: "保存を解除" }));
 		await expect(services.unsaveRss).toHaveBeenCalledWith(entryId);
+		await expect(
+			await canvas.findByText("あとで読む記事はありません。"),
+		).toBeVisible();
 	},
 };
 export const Subscriptions: Story = {
@@ -607,17 +596,17 @@ export const SavedStarInUnread: Story = {
 		initialData: { ...page, unread: [{ ...page.unread[0], savedId: entryId }] },
 		services: {
 			...services,
-			loadRss: fn(async () => ({
-				...page,
-				unread: [{ ...page.unread[0], savedId: entryId }],
-			})),
+			loadRss: fn(async () => page),
 		},
 	},
-	play: async ({ canvas, args }) => {
+	play: async ({ canvas, args, userEvent: interaction }) => {
 		const star = canvas.getByRole("button", { name: "保存を解除" });
 		await expect(star).toHaveAttribute("aria-pressed", "true");
-		await userEvent.click(star);
+		await interaction.click(star);
 		await expect(args.services.unsaveRss).toHaveBeenCalledWith(entryId);
+		await expect(
+			await canvas.findByRole("button", { name: "あとで読むに保存" }),
+		).toHaveAttribute("aria-pressed", "false");
 	},
 };
 export const FailedThumbnail: Story = {
@@ -835,28 +824,35 @@ export const SavePending: Story = {
 	args: {
 		services: {
 			...services,
-			saveRss: fn(async () => undefined),
+			saveRss: fn(async () => entryId),
 			loadRss: fn(async () => page),
 		},
 	},
-	play: async ({ args, canvas }) => {
+	play: async ({ args, canvas, userEvent: interaction }) => {
 		if (!args.services.loadRss) throw new Error("A mock reader is required");
-		const save = Promise.withResolvers<undefined>();
+		const save = Promise.withResolvers<string>();
 		const read = Promise.withResolvers<RssPage>();
 		mocked(args.services.saveRss).mockReturnValueOnce(save.promise);
 		mocked(args.services.loadRss).mockReturnValueOnce(read.promise);
 		const refresh = canvas.getByRole("button", { name: "更新" });
-		await userEvent.click(
-			canvas.getByRole("button", { name: "あとで読むに保存" }),
-		);
+		const star = canvas.getByRole("button", { name: "あとで読むに保存" });
+		await interaction.click(star);
 		await expect(args.services.saveRss).toHaveBeenCalledTimes(1);
+		await expect(star).toBeDisabled();
+		await expect(star).toHaveAttribute("aria-pressed", "false");
 		await expect(refresh).toHaveAttribute("aria-busy", "true");
 		await expect(refresh).toBeDisabled();
 		await expect(refresh.querySelector(".animate-spin")).not.toBeNull();
-		save.resolve(undefined);
+		save.resolve(entryId);
 		await waitFor(() => expect(args.services.loadRss).toHaveBeenCalledTimes(1));
+		await expect(
+			canvas.getByRole("button", { name: "保存を解除" }),
+		).toHaveAttribute("aria-pressed", "true");
 		await expect(refresh).toHaveAttribute("aria-busy", "true");
-		read.resolve(args.initialData);
+		read.resolve({
+			...args.initialData,
+			unread: [{ ...page.unread[0], savedId: entryId }],
+		});
 		await waitFor(() => expect(refresh).toHaveAttribute("aria-busy", "false"));
 		await expect(refresh).toBeEnabled();
 		await expect(refresh.querySelector(".animate-spin")).toBeNull();
