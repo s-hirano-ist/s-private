@@ -67,6 +67,17 @@ describe("Generated backend client", () => {
 			expect.objectContaining({ redirect: "manual" }),
 		);
 	});
+	test("rejects the opaque redirect returned by browser fetch", async () => {
+		const response = Response.error();
+		vi.spyOn(response, "type", "get").mockReturnValue("opaqueredirect");
+		const client = createBackendClient({
+			baseURL,
+			fetch: async () => response,
+		});
+		await expect(client.listArticles()).rejects.toThrow(
+			new ApiProtocolError("Unexpected API redirect"),
+		);
+	});
 	test("returns a typed HTTP error without retrying a mutation", async () => {
 		const fetch = vi
 			.fn<typeof globalThis.fetch>()
