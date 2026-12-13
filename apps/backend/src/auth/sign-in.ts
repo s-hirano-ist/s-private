@@ -1,5 +1,14 @@
 import type { BackendAuth } from "s-private-backend/auth/web-auth";
 
+const poolConnectionTimeout = "Connection terminated due to connection timeout";
+
+export class SignInDatabaseTimeoutError extends Error {
+	constructor(cause: Error) {
+		super("Could not acquire a database connection for sign-in", { cause });
+		this.name = "SignInDatabaseTimeoutError";
+	}
+}
+
 export type SignInConfig = {
 	LOCAL_AUTH_EMAIL?: string;
 	LOCAL_AUTH_NAME?: string;
@@ -67,13 +76,31 @@ export function createSignInHandler(config: SignInConfig, deps: SignInDeps) {
 			return redirectWithCookies(new URL("/", request.url), result.headers);
 		}
 
-		const { response, headers: authHeaders } = await deps.auth.api.signInSocial(
-			{
+		const startOAuth = () =>
+			deps.auth.api.signInSocial({
 				body: { provider: "auth0", callbackURL: "/" },
 				headers: requestHeaders,
 				returnHeaders: true,
-			},
-		);
+			});
+		let result;
+		try {
+			result = await startOAuth();
+		} catch (error) {
+			// pg-pool raises this before the verification write reaches the database.
+			if (!(error instanceof Error) || error.message !== poolConnectionTimeout)
+				throw error;
+			if (request.signal.aborted) throw new SignInDatabaseTimeoutError(error);
+
+			result = await startOAuth().catch((retryError: unknown) => {
+				if (
+					retryError instanceof Error &&
+					retryError.message === poolConnectionTimeout
+				)
+					throw new SignInDatabaseTimeoutError(retryError);
+				throw retryError;
+			});
+		}
+		const { response, headers: authHeaders } = result;
 		if (!response.url) {
 			throw new Error("Auth0 sign-in did not return a redirect URL");
 		}

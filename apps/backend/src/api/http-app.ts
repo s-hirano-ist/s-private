@@ -4,6 +4,7 @@ import {
 	AuthInitializationError,
 	AUTH_RETRY_AFTER_SECONDS,
 } from "s-private-backend/auth/recoverable-auth";
+import { SignInDatabaseTimeoutError } from "s-private-backend/auth/sign-in";
 
 export function createBackendHttpApp(deps: {
 	api(request: Request): Response | Promise<Response>;
@@ -66,7 +67,12 @@ export function createBackendHttpApp(deps: {
 	);
 	app.all("/api/v1/*", (c) => deps.api(c.req.raw));
 	app.onError(async (error, c) => {
-		if (error instanceof AuthInitializationError) {
+		if (
+			error instanceof AuthInitializationError ||
+			error instanceof SignInDatabaseTimeoutError
+		) {
+			if (error instanceof SignInDatabaseTimeoutError)
+				await deps.reportError(error.cause);
 			c.header("retry-after", String(AUTH_RETRY_AFTER_SECONDS));
 			return c.json({ error: { code: "API_UNAVAILABLE" } }, 503);
 		}

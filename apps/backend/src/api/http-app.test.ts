@@ -1,5 +1,6 @@
 import { createBackendHttpApp } from "s-private-backend/api/http-app";
 import { AuthInitializationError } from "s-private-backend/auth/recoverable-auth";
+import { SignInDatabaseTimeoutError } from "s-private-backend/auth/sign-in";
 import { describe, expect, test, vi } from "vite-plus/test";
 
 function setup(publicOrigin: string | null = "https://web.example") {
@@ -64,6 +65,21 @@ describe("backend HTTP host", () => {
 			expect(reportError).not.toHaveBeenCalled();
 		},
 	);
+	test("reports an exhausted sign-in database timeout once and returns 503", async () => {
+		const { app, signIn, reportError } = setup();
+		const error = new Error("Connection terminated due to connection timeout");
+		signIn.mockRejectedValueOnce(new SignInDatabaseTimeoutError(error));
+
+		const response = await app.request("/api/sign-in");
+
+		expect(response.status).toBe(503);
+		expect(response.headers.get("retry-after")).toBe("30");
+		expect(response.headers.get("cache-control")).toBe("private, no-store");
+		expect(await response.json()).toEqual({
+			error: { code: "API_UNAVAILABLE" },
+		});
+		expect(reportError).toHaveBeenCalledExactlyOnceWith(error);
+	});
 	test("requires the BFF's validated origin when Preview has no canonical origin", async () => {
 		const { app, signIn } = setup(null);
 		expect(

@@ -4,6 +4,8 @@ import type {
 	FeedResult,
 } from "@s-hirano-ist/s-application/rss/ports";
 import type { LookupAddress } from "node:dns";
+import type { RequestOptions } from "node:http";
+import type { TcpNetConnectOpts } from "node:net";
 import { RssFetchError } from "@s-hirano-ist/s-application/rss/failure";
 import { decodeFeedXml } from "@s-hirano-ist/s-infrastructure/rss/decode";
 import { parseFeed, httpUrl } from "@s-hirano-ist/s-infrastructure/rss/parser";
@@ -105,14 +107,13 @@ async function fetchValidatedFeed(
 			throw new Error("Non-public destination");
 		}
 		signal.throwIfAborted();
-		const address = addresses[0];
 		diagnostic.stage = "http";
 		diagnostic.reason = "network_error";
 		const validatorUrlHash = createHash("sha256")
 			.update(url.href)
 			.digest("hex");
 		const validators = conditionalHeaders(lease, validatorUrlHash);
-		const response = await openResponse(url, validators, address, signal);
+		const response = await openResponse(url, validators, addresses, signal);
 		const status = response.statusCode ?? 500;
 		diagnostic.httpStatus = status;
 		if ([301, 302, 303, 307, 308].includes(status)) {
@@ -202,26 +203,29 @@ async function readResponse(
 function openResponse(
 	url: URL,
 	validators: Record<string, string>,
-	address: LookupAddress,
+	addresses: LookupAddress[],
 	signal: AbortSignal,
 ) {
+	const options: RequestOptions & Pick<TcpNetConnectOpts, "autoSelectFamily"> =
+		{
+			signal,
+			autoSelectFamily: true,
+			headers: {
+				"user-agent": "SPrivateRSS/1.0",
+				accept:
+					"application/rss+xml, application/rdf+xml, application/atom+xml, application/xml, text/xml",
+				"accept-encoding": "identity",
+				...validators,
+			},
+			lookup: (_host, lookupOptions, callback) => {
+				if (lookupOptions.all) callback(null, addresses);
+				else callback(null, addresses[0].address, addresses[0].family);
+			},
+		};
 	return new Promise<import("node:http").IncomingMessage>((resolve, reject) => {
 		const req = (url.protocol === "https:" ? httpsRequest : httpRequest)(
 			url,
-			{
-				signal,
-				headers: {
-					"user-agent": "SPrivateRSS/1.0",
-					accept:
-						"application/rss+xml, application/rdf+xml, application/atom+xml, application/xml, text/xml",
-					"accept-encoding": "identity",
-					...validators,
-				},
-				lookup: (_host, options, callback) => {
-					if (options.all) callback(null, [address]);
-					else callback(null, address.address, address.family);
-				},
-			},
+			options,
 			resolve,
 		);
 		req.on("error", reject);

@@ -23,21 +23,30 @@ const lease: FeedLease = {
 };
 const xml =
 	"<rss><channel><title>News</title><item><link>/one</link></item></channel></rss>";
-function respond(statusCode = 200, headers = {}, body: string | Buffer = xml) {
+const defaultAddresses = [{ address: "8.8.8.8", family: 4 }];
+function respond(
+	statusCode = 200,
+	headers = {},
+	body: string | Buffer = xml,
+	addresses = defaultAddresses,
+) {
 	mocks.request.mockImplementationOnce((_url, options, callback) => {
 		// Exercise the socket lookup, including Node's all-addresses variant.
 		options.lookup(
 			"example.com",
 			{ all: true },
-			(_error: unknown, addresses: unknown) => {
-				expect(addresses).toEqual([{ address: "8.8.8.8", family: 4 }]);
+			(_error: unknown, resolved: unknown) => {
+				expect(resolved).toEqual(addresses);
 			},
 		);
 		options.lookup(
 			"example.com",
 			{},
 			(_error: unknown, address: unknown, family: unknown) => {
-				expect([address, family]).toEqual(["8.8.8.8", 4]);
+				expect([address, family]).toEqual([
+					addresses[0].address,
+					addresses[0].family,
+				]);
 			},
 		);
 		const req = new PassThrough();
@@ -51,7 +60,22 @@ function respond(statusCode = 200, headers = {}, body: string | Buffer = xml) {
 beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.request.mockReset();
-	mocks.lookup.mockResolvedValue([{ address: "8.8.8.8", family: 4 }]);
+	mocks.lookup.mockResolvedValue(defaultAddresses);
+});
+test("lets Node fall back to other validated addresses for the same host", async () => {
+	const addresses = [
+		...defaultAddresses,
+		{ address: "1.1.1.1", family: 4 },
+		{ address: "2606:4700:4700::1111", family: 6 },
+	];
+	mocks.lookup.mockResolvedValueOnce(addresses);
+	respond(200, {}, xml, addresses);
+
+	await expect(fetchFeed(lease)).resolves.toMatchObject({ title: "News" });
+	expect(mocks.request).toHaveBeenCalledTimes(1);
+	expect(mocks.request.mock.calls[0][1]).toMatchObject({
+		autoSelectFamily: true,
+	});
 });
 test("pins public DNS for the socket, sends validators and parses relative article links", async () => {
 	respond(200, { etag: '"two"', "last-modified": "today" });
@@ -115,7 +139,10 @@ test("revalidates redirect DNS and rejects a rebound private target", async () =
 	respond(302, { location: "https://private.example/feed" }, "");
 	mocks.lookup
 		.mockResolvedValueOnce([{ address: "8.8.8.8", family: 4 }])
-		.mockResolvedValueOnce([{ address: "127.0.0.1", family: 4 }]);
+		.mockResolvedValueOnce([
+			...defaultAddresses,
+			{ address: "127.0.0.1", family: 4 },
+		]);
 	await expect(fetchFeed(lease)).rejects.toThrow("blocked_destination");
 	expect(mocks.request).toHaveBeenCalledTimes(1);
 });
@@ -168,6 +195,33 @@ test("propagates socket errors", async () => {
 		});
 	});
 	await expect(fetchFeed(lease)).rejects.toThrow("network_error");
+});
+test("uses the 15-second overall deadline for HTTP connection attempts", async () => {
+	const controller = new AbortController();
+	const timeout = vi
+		.spyOn(AbortSignal, "timeout")
+		.mockReturnValue(controller.signal);
+	mocks.request.mockImplementationOnce((_url, { signal }) => {
+		const req = new PassThrough();
+		return Object.assign(req, {
+			end: () => {
+				signal.addEventListener(
+					"abort",
+					() => req.emit("error", signal.reason),
+					{ once: true },
+				);
+				controller.abort();
+			},
+		});
+	});
+	try {
+		await expect(fetchFeed(lease)).rejects.toMatchObject({
+			diagnostic: { stage: "http", reason: "timeout" },
+		});
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(15_000);
+	} finally {
+		timeout.mockRestore();
+	}
 });
 
 test("DNS diagnostics contain only allowlisted codes and no query, path or raw error", async () => {

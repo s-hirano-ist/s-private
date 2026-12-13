@@ -1,5 +1,6 @@
 import {
 	createSignInHandler,
+	SignInDatabaseTimeoutError,
 	type SignInDeps,
 } from "s-private-backend/auth/sign-in";
 // @vitest-environment node
@@ -19,6 +20,9 @@ const auth = {
 const isLocalDevAuthEnabled = vi.fn(() => false);
 const findUser = vi.fn<SignInDeps["findUser"]>();
 const seedLocalDevelopmentSampleData = vi.fn<SignInDeps["seedLocalUser"]>();
+const poolTimeout = new Error(
+	"Connection terminated due to connection timeout",
+);
 const GET = createSignInHandler(env, {
 	auth,
 	isLocalDevAuthEnabled,
@@ -181,5 +185,24 @@ describe("/api/sign-in route", () => {
 			"better-auth.state=test-state",
 		);
 		expect(seedLocalDevelopmentSampleData).not.toHaveBeenCalled();
+	});
+
+	test("gives up after a second database acquisition timeout", async () => {
+		auth.api.signInSocial
+			.mockRejectedValueOnce(poolTimeout)
+			.mockRejectedValueOnce(poolTimeout);
+
+		await expect(GET(createSignInRequest())).rejects.toBeInstanceOf(
+			SignInDatabaseTimeoutError,
+		);
+		expect(auth.api.signInSocial).toHaveBeenCalledTimes(2);
+	});
+
+	test("does not retry other provider failures", async () => {
+		const error = new Error("Provider is unavailable");
+		auth.api.signInSocial.mockRejectedValueOnce(error);
+
+		await expect(GET(createSignInRequest())).rejects.toBe(error);
+		expect(auth.api.signInSocial).toHaveBeenCalledOnce();
 	});
 });
