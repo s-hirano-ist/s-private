@@ -2,6 +2,38 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.17.2](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.17.1...s-private-v4.17.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **ci:** stabilize Renovate updates and iOS swipe tests ([22f45bb](https://github.com/s-hirano-ist/s-private/commit/22f45bbd27368bd0f224deae475c45a4f9a1e8b8))
+* **deps:** resolve dependency audit findings ([bf35cbb](https://github.com/s-hirano-ist/s-private/commit/bf35cbb2bdb5776c355d6e09b447e3f89a30f830))
+* **navigation:** rename reading tab to articles ([e4f42f6](https://github.com/s-hirano-ist/s-private/commit/e4f42f674dc41808f9145b464a3110ccd0ca60d3))
+
+
+### Documentation
+
+* **ios:** stabilize RSS error accessory checks ([4ef0969](https://github.com/s-hirano-ist/s-private/commit/4ef09693d560e0ce54a9ff63bbdb3b7616c4a736))
+
+
+### Maintenance
+
+* **deps:** update dependency jdx/mise to v2026.12.7 ([c947c05](https://github.com/s-hirano-ist/s-private/commit/c947c0530b72ad481252f148f816521e90356cae))
+* **deps:** update dependency jdx/mise to v2026.12.7 ([6faff6a](https://github.com/s-hirano-ist/s-private/commit/6faff6a9aa1132fdeb29a66f5d09474d06822858))
+* **deps:** update dependency rumdl to v0.4.2 ([a5c5527](https://github.com/s-hirano-ist/s-private/commit/a5c55272ba71459a410981e2102e4787fcb77c66))
+* **deps:** update dependency rumdl to v0.4.2 ([9723c32](https://github.com/s-hirano-ist/s-private/commit/9723c3267e0de1ebd7f64351b36ed7826403c1ac))
+* **deps:** update npm dependencies ([62eed4a](https://github.com/s-hirano-ist/s-private/commit/62eed4a68128ef739cab2efa48ff8029c0f77bd8))
+* report dependency audits on pull requests ([71c7fe6](https://github.com/s-hirano-ist/s-private/commit/71c7fe60d2d25aba2091a610fc905ebecf67537e))
+* report deprecation scan outages without blocking ([29815a8](https://github.com/s-hirano-ist/s-private/commit/29815a87823f93e09ee68313346cdf5b146c30e5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @s-hirano-ist/s-ui bumped to 3.0.6
+
 ## [4.17.1](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.17.0...s-private-v4.17.1) (2026-12-11)
 
 
