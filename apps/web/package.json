@@ -18,7 +18,7 @@
 	"dependencies": {
 		"@s-hirano-ist/s-api-client": "catalog:",
 		"@s-hirano-ist/s-ui": "workspace:*",
-		"@sentry/nextjs": "11.25.0",
+		"@sentry/nextjs": "11.27.0",
 		"@t3-oss/env-nextjs": "0.13.11",
 		"@tailwindcss/typography": "catalog:",
 		"@vercel/analytics": "2.0.1",
@@ -34,7 +34,7 @@
 		"react-dom": "catalog:",
 		"react-syntax-highlighter": "16.1.2",
 		"server-only": "0.0.1",
-		"yet-another-react-lightbox": "3.33.1",
+		"yet-another-react-lightbox": "3.33.2",
 		"zod": "catalog:"
 	},
 	"browserslist": [
