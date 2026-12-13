@@ -1,0 +1,103 @@
+name: Dependency audit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Dependency audit
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.report.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: $/.github/actions/setup-pnpm
+        with:
+          install: "false"
+      - name: Install Trivy
+        env:
+          TRIVY_VERSION: "0.77.0"
+          TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+        run: |
+          archive="$RUNNER_TEMP/trivy.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
+            --output "$archive"
+          printf '%s  %s\n' "$TRIVY_SHA256" "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" trivy
+      - name: Run dependency audits
+        if: ${{ !cancelled() }}
+        run: node scripts/dependency-audit.mjs "$RUNNER_TEMP/trivy" "$RUNNER_TEMP/dependency-audit.md"
+      - name: Upload audit report
+        id: report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: dependency-audit
+          path: ${{ runner.temp }}/dependency-audit.md
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  comment:
+    name: Publish dependency audit comment
+    needs: scan
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Download audit report
+        if: ${{ needs.scan.outputs.artifact-id }}
+        uses: actions/download-artifact@v8.0.2
+        with:
+          artifact-ids: ${{ needs.scan.outputs.artifact-id }}
+          path: ${{ runner.temp }}/dependency-audit
+      - name: Update audit comment
+        if: ${{ !cancelled() }}
+        uses: actions/github-script@v9.0.0
+        env:
+          REPORT_FILE: ${{ runner.temp }}/dependency-audit/dependency-audit.md
+        with:
+          script: |
+            const { readFile } = require('node:fs/promises');
+            const issue = { ...context.repo, issue_number: context.issue.number };
+            const { data: pr } = await github.rest.pulls.get({
+              ...context.repo, pull_number: issue.issue_number,
+            });
+            const head = context.payload.pull_request.head.sha;
+            if (pr.head.sha !== head) return;
+
+            const marker = '<!-- dependency-audit-report -->';
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const report = await readFile(process.env.REPORT_FILE, 'utf8').catch(error => {
+              if (error.code !== 'ENOENT') throw error;
+              return '## Dependency audit\n\nThe audit could not produce a report.';
+            });
+            const body = `${marker}\n${report.trim()}\n\n[Workflow results](${run}) · Commit \`${head.slice(0, 12)}\``;
+            const comments = await github.paginate(github.rest.issues.listComments, issue);
+            const previous = comments.find(comment =>
+              comment.user.login === 'github-actions[bot]' && comment.body?.startsWith(marker));
+            if (previous) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: previous.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...issue, body });
+            }
