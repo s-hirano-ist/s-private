@@ -118,8 +118,9 @@ overrides:
   undici@7.29.1: 8.14.1
   'ws@>=8.21.0 <8.23.0': 8.23.2
   # Stay within the versions supported by the parent packages.
-  '@opentelemetry/sdk-trace-base@2.11.0': 2.12.1
   marked-terminal@7.3.0: 7.3.1
+  # React Scan's browser API does not load React Doctor, which still uses Sentry v10.
+  'react-scan@0.5.7>react-doctor': '-'
 
 allowBuilds:
   '@parcel/watcher': true
