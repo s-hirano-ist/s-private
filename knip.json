@@ -23,7 +23,11 @@
 			"ignoreDependencies": ["@tailwindcss/typography"]
 		},
 		"apps/web": {
-			"entry": ["public/push-service-worker.js"],
+			"entry": [
+				"open-next.config.ts",
+				"public/push-service-worker.js",
+				"src/app/**/layout.{next,workers}.tsx"
+			],
 			"ignore": ["src/infrastructures/i18n/request.ts"],
 			"ignoreDependencies": ["@types/react-syntax-highlighter"],
 			"next": {

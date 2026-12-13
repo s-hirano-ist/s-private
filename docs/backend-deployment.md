@@ -81,6 +81,40 @@ backend projectを作り直した場合は `relatedProjects` のproject IDを更
 ブラウザは公開Webの同一originのAPIを使い、SSRも同じBFF transportを使う。
 backend障害時に別ホストへmutationを再送しない。自動retryも追加しない。
 
+## Cloudflare Workers 上で Web をローカル検証する
+
+OpenNext は `apps/web` の Next.js ビルドを Workers 向けに変換する。Wrangler のローカルプレビューは `workerd` で実行し、Hono backend には HTTP で接続する。Workers の Node.js 互換機能、静的アセット、画像最適化の設定は `apps/web/wrangler.jsonc` に置く。
+
+Workers ビルドは Cache Components の段階的レンダリングを無効にして通常の SSR を使う。`experimental.useCache` で既存のキャッシュディレクティブを有効にし、認証済みデータは共有キャッシュへ保存しない。ロケールの root layout は描画を共有し、Vercel 向けの入口だけが `instant` 設定を持つ。OpenNext の Cache Components 対応が安定したら、Workers でも段階的レンダリングと静的シェルの再検証を行う。
+
+ローカルの backend を `127.0.0.1:3002` で起動し、backend の `BETTER_AUTH_URL` を `http://localhost:3000` に合わせる。Web はルートから以下のコマンドで起動する。
+
+```bash
+BACKEND_URL=http://127.0.0.1:3002 BETTER_AUTH_URL=http://localhost:3000 \
+  pnpm --filter s-private-app workers:build
+
+pnpm --filter s-private-app workers:preview --port 3000 \
+  --var BACKEND_URL:http://127.0.0.1:3002 \
+  --var BETTER_AUTH_URL:http://localhost:3000 \
+  --var LOCAL_DEV_MODE:true
+```
+
+`NEXT_PUBLIC_*` はビルド時に設定する。プレビューの server-side 変数は Wrangler の `--var` または Git 管理外の `apps/web/.dev.vars` で設定できる。ブラウザは `http://localhost:3000` から開き、backend の認証 origin と揃える。Workers のビルドと既存の `next build` は、同じ worktree の `.next` を使うため順番に実行する。
+
+外部サービスを使わずに Workers の認証ゲート、Server Action、分割アップロード、セッション分離を確認するには、既存の Playwright fixture を使う。
+
+```bash
+BACKEND_URL=http://127.0.0.1:4328 BETTER_AUTH_URL=http://localhost:4327 \
+  pnpm --filter s-private-app workers:build
+
+PLAYWRIGHT_WORKERS=true pnpm test:private-cache \
+  --grep 'proxy redirects|image optimizer|different browser sessions|successful note creation|completing a chunked upload|clearing the session'
+```
+
+本番切替時は、Workers から到達できる backend の HTTPS origin を `BACKEND_URL` に明示し、公開 Web origin を `BETTER_AUTH_URL` に設定する。同じ公開ドメインを使い、実 Auth0 の開始・callback・Cookie を検証する。Workers へのアップロードサイズは `pnpm --filter s-private-app exec wrangler deploy --dry-run --outdir /tmp/s-private-workers-bundle` で計測できる。
+
+Workers の画像最適化は同一オリジンのアセットのみを受け付ける。OpenNext には Next.js の外部画像に対するプライベートアドレスの制限がないため、Workers では RSS の外部サムネイルを表示しない。公開前に RSS の外部サムネイルも提供する場合は、取得先を制限できる画像配信方式を設定する。Sentry はローカル Workers で Node.js の診断チャネルの一部を登録できない警告が出るため、切替前に実環境でエラーとトレースの受信を確認する。
+
 ## Cronと切替時の確認
 
 独立サービスの `vercel.json` にProduction用scheduleを登録する。

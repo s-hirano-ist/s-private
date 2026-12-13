@@ -8,6 +8,8 @@ export default [
 			".pages/**",
 			".pnpm-store/**",
 			"**/.next/**",
+			"apps/web/.open-next/**",
+			"apps/web/.wrangler/**",
 			"**/.derivedData/**",
 			"**/.build/**",
 			"**/.storybook-static/**",

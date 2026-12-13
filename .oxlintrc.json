@@ -93,6 +93,8 @@
 		"packages/api-client/src/generated/**/*",
 		"**/node_modules/**/*",
 		"**/.next/**/*",
+		"apps/web/.open-next/**/*",
+		"apps/web/.wrangler/**/*",
 		"**/.storybook-static/**/*",
 		".storybook-ui-static/**/*",
 		"**/.vitest-coverage/**/*",

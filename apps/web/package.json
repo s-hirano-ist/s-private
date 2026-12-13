@@ -10,6 +10,8 @@
 	"scripts": {
 		"dev": "next dev --hostname 127.0.0.1",
 		"build": "next build",
+		"workers:build": "pnpm --filter @s-hirano-ist/s-api-client build && pnpm --filter @s-hirano-ist/s-ui build && BUILD_TARGET=workers opennextjs-cloudflare build",
+		"workers:preview": "opennextjs-cloudflare preview --local",
 		"analyze": "next experimental-analyze",
 		"start": "next start",
 		"typegen": "next typegen",
@@ -44,6 +46,7 @@
 		"last 2 Edge versions"
 	],
 	"devDependencies": {
+		"@opennextjs/cloudflare": "catalog:",
 		"@tailwindcss/postcss": "catalog:",
 		"@types/node": "catalog:",
 		"@types/react": "catalog:",
@@ -51,7 +54,8 @@
 		"@types/react-syntax-highlighter": "15.5.13",
 		"postcss": "catalog:",
 		"react-scan": "0.5.7",
-		"tailwindcss": "catalog:"
+		"tailwindcss": "catalog:",
+		"wrangler": "catalog:"
 	},
 	"private": true
 }

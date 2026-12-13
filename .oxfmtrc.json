@@ -29,6 +29,8 @@
 	"ignorePatterns": [
 		"packages/database/src/generated/**",
 		"**/.next/**",
+		"apps/web/.open-next/**",
+		"apps/web/.wrangler/**",
 		"**/dist/**",
 		"**/.storybook-static/**",
 		"**/.vitest-coverage/**",

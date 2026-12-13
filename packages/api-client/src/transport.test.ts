@@ -51,8 +51,21 @@ describe("Generated backend client", () => {
 		);
 		expect(fetch.mock.calls[0][1]).toMatchObject({
 			cache: "no-store",
-			redirect: "error",
+			redirect: "manual",
 		});
+	});
+	test("rejects a backend redirect without following it", async () => {
+		const fetch = vi
+			.fn<typeof globalThis.fetch>()
+			.mockResolvedValue(Response.redirect("https://other.example/sign-in"));
+		const client = createBackendClient({ baseURL, fetch });
+		await expect(client.listArticles()).rejects.toThrow(
+			new ApiProtocolError("Unexpected API redirect"),
+		);
+		expect(fetch).toHaveBeenCalledExactlyOnceWith(
+			expect.any(URL),
+			expect.objectContaining({ redirect: "manual" }),
+		);
 	});
 	test("returns a typed HTTP error without retrying a mutation", async () => {
 		const fetch = vi

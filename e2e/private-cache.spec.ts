@@ -59,6 +59,39 @@ test.beforeEach(async ({ context, request, page }) => {
 	);
 });
 
+test("the proxy redirects signed-out requests with CSP", async ({
+	context,
+}) => {
+	await context.clearCookies();
+	const response = await context.request.get("/ja/notes", { maxRedirects: 0 });
+	expect(response.status()).toBe(307);
+	expect(new URL(response.headers().location, response.url()).pathname).toBe(
+		"/api/sign-in",
+	);
+	expect(response.headers()["content-security-policy"]).toContain(
+		"default-src 'self'",
+	);
+});
+
+test("the image optimizer resizes a local asset", async ({ request }) => {
+	const response = await request.get("/_next/image?url=%2Flogo.png&w=64&q=75");
+	expect(response.ok()).toBe(true);
+	expect(response.headers()["content-type"]).toBe("image/png");
+	const png = await response.body();
+	expect(png.readUInt32BE(16)).toBe(64);
+	expect(png.readUInt32BE(20)).toBe(64);
+});
+
+test("the Workers image optimizer rejects remote origins", async ({
+	request,
+}) => {
+	test.skip(process.env.PLAYWRIGHT_WORKERS !== "true");
+	const response = await request.get("/_next/image", {
+		params: { url: "https://example.com/logo.png", w: 64, q: 75 },
+	});
+	expect(response.status()).toBe(400);
+});
+
 for (const domain of domains) {
 	for (const status of ["EXPORTED", "UNEXPORTED"] as const) {
 		const path = status === "EXPORTED" ? domain : `${domain}/unexported`;
@@ -155,7 +188,7 @@ test("successful note creation and deletion purge previously visited lists and d
 		page.getByRole("link", { name: /Created cache note/u }),
 	).toBeVisible();
 
-	await navigate(page, "articles/unexported");
+	await navigate(page, "books/unexported");
 	await navigate(page, "notes/unexported");
 	await expect(
 		page.getByRole("link", { name: /Created cache note/u }),
@@ -185,7 +218,7 @@ test("successful note creation and deletion purge previously visited lists and d
 	await expect(
 		page.getByRole("link", { name: /Created cache note/u }),
 	).toHaveCount(0);
-	await navigate(page, "articles/unexported");
+	await navigate(page, "books/unexported");
 	await navigate(page, "notes/unexported");
 	await expect(
 		page.getByRole("link", { name: /Created cache note/u }),

@@ -31,6 +31,9 @@ stryker.log
 
 # App
 apps/web/.next
+apps/web/.open-next/
+apps/web/.wrangler/
+apps/web/.dev.vars*
 next-env.d.ts
 .vercel
 .env.sentry-build-plugin

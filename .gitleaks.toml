@@ -44,6 +44,7 @@ paths = [
 	'''(^|/)pnpm-lock\.yaml$''',
 	'''^packages/database/src/generated/''',
 	'''(^|/)apps/web/\.next/''',
+	'''^apps/web/\.(?:open-next|wrangler)/''',
 	'''(^|/)\.storybook-static/''',
 	'''(^|/)\.storybook-ui-static/''',
 	'''(^|/)\.vitest-coverage/''',

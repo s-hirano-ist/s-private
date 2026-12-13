@@ -12,8 +12,6 @@ import { locale } from "next/root-params";
 
 const notoSansJp = Noto_Sans_JP({ subsets: ["latin"], display: "swap" });
 
-export const instant = false;
-
 export const metadata: Metadata = {
 	title: {
 		default: PAGE_NAME,
