@@ -21,6 +21,12 @@ import { createApiApp } from "s-private-backend/api/app";
 import { createApiAuth } from "s-private-backend/api/auth";
 import { createApiServices } from "s-private-backend/api/composition";
 import { createBackendHttpApp } from "s-private-backend/api/http-app";
+import {
+	recordReadDbOperation,
+	recordReadRssRetry,
+	timeApiRead,
+} from "s-private-backend/api/read-timing";
+import { TimedPgPool } from "s-private-backend/api/timed-pg-pool";
 import { createSignInHandler } from "s-private-backend/auth/sign-in";
 import { createBackendAuth } from "s-private-backend/auth/web-auth";
 import { createMediaCleanupCron } from "s-private-backend/content/cleanup-cron";
@@ -38,14 +44,20 @@ import { createLocalSampleSeeder } from "s-private-backend/shared/local-fixtures
 
 export function createBackendRuntime(env: BackendEnv) {
 	const telemetry = initializeObservability(env);
+	const readTimingEnabled =
+		env.VERCEL === "1" &&
+		(env.VERCEL_ENV === "preview" || env.VERCEL_ENV === "production");
+	const poolConfig = {
+		connectionString: env.DATABASE_URL,
+		max: 3,
+		idleTimeoutMillis: 30000,
+		connectionTimeoutMillis: 10000,
+	};
 
 	const client = new PrismaClient({
-		adapter: new PrismaPg({
-			connectionString: env.DATABASE_URL,
-			max: 3,
-			idleTimeoutMillis: 30000,
-			connectionTimeoutMillis: 10000,
-		}),
+		adapter: readTimingEnabled
+			? new PrismaPg(new TimedPgPool(poolConfig), { disposeExternalPool: true })
+			: new PrismaPg(poolConfig),
 		errorFormat: env.NODE_ENV === "production" ? "minimal" : "pretty",
 	});
 	// Report exhausted operations at HTTP/RSS boundaries, never intermediate Prisma attempts.
@@ -53,7 +65,7 @@ export function createBackendRuntime(env: BackendEnv) {
 		client,
 		(model, operation, args) =>
 			applyTenantFilter(model, operation, args, tenantContext.getStore()),
-		() => {},
+		recordReadDbOperation,
 	);
 	const storageClient = createObjectStorageClient({
 		endpoint: env.S3_ENDPOINT,
@@ -91,6 +103,7 @@ export function createBackendRuntime(env: BackendEnv) {
 		durationMs,
 		outcome,
 	}) => {
+		recordReadRssRetry({ retries, durationMs, outcome });
 		telemetry.count("rss.transaction.retries", retries, { status: outcome });
 		telemetry.duration("rss.transaction.retry.duration", durationMs, {
 			status: outcome,
@@ -149,10 +162,18 @@ export function createBackendRuntime(env: BackendEnv) {
 				reportError,
 			})
 		: undefined;
+	const api = createApiApp(apiAuth, services.reads, services.mutations);
 	const app = createBackendHttpApp({
 		mcp: mcp?.fetch,
 		telemetryMiddleware: backendTelemetry(telemetry),
-		api: createApiApp(apiAuth, services.reads, services.mutations).fetch,
+		api: (request) =>
+			readTimingEnabled
+				? timeApiRead(
+						request,
+						async () => api.fetch(request),
+						env.VERCEL_REGION,
+					)
+				: api.fetch(request),
 		auth: async (request) => (await getAuth()).handler(request),
 		signIn: async (request) =>
 			createSignInHandler(env, {

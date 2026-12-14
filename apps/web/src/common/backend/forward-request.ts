@@ -14,7 +14,11 @@ export async function forwardBackendRequest(
 	request: Request,
 	backendURL: string,
 	fetcher: typeof fetch = fetch,
-	traceHeaders: { baggage?: string; "sentry-trace"?: string } = {},
+	traceHeaders: {
+		baggage?: string;
+		"sentry-trace"?: string;
+		timingId?: string;
+	} = {},
 ): Promise<Response> {
 	const source = new URL(request.url);
 	if (!/^\/api\/(?:v1\/|auth\/|sign-in$)/u.test(source.pathname))
@@ -29,6 +33,8 @@ export async function forwardBackendRequest(
 		const value = traceHeaders[name];
 		if (value) headers.set(name, value);
 	}
+	if (traceHeaders.timingId)
+		headers.set("x-s-private-timing-id", traceHeaders.timingId);
 	headers.set("x-s-private-web-origin", source.origin);
 	// Bodyless DELETE/complete must not access the Next.js Request body proxy.
 	const hasBody =

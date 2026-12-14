@@ -11,6 +11,7 @@ const schema = z.object({
 	SENTRY_RELEASE: optional,
 	VERCEL_GIT_COMMIT_SHA: optional,
 	VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
+	VERCEL_REGION: optional,
 	LOCAL_DEV_MODE: z.enum(["true", "false"]).default("false"),
 	DATABASE_URL: z.string().min(1),
 	BETTER_AUTH_URL: z.url().optional(),

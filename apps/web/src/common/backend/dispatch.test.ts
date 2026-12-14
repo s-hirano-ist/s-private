@@ -1,17 +1,24 @@
 // @vitest-environment node
 import { dispatchBackendRequest } from "@/common/backend/dispatch";
 import * as Sentry from "@sentry/nextjs";
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 vi.mock("next/navigation", async (importOriginal) =>
 	importOriginal<typeof import("next/navigation")>(),
 );
 const state = vi.hoisted(() => ({
 	backendURL: "https://backend.example",
+	vercelEnv: undefined as "preview" | "production" | undefined,
 }));
 vi.mock("@/env", () => ({
 	env: {
 		get BACKEND_URL() {
 			return state.backendURL;
+		},
+		get VERCEL_ENV() {
+			return state.vercelEnv;
+		},
+		get VERCEL() {
+			return state.vercelEnv ? "1" : undefined;
 		},
 	},
 }));
@@ -30,6 +37,37 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	vi.unstubAllGlobals();
 	state.backendURL = "https://backend.example";
+	state.vercelEnv = undefined;
+});
+afterEach(() => vi.restoreAllMocks());
+
+test("correlates the measured upstream read without forwarding client-supplied timing IDs", async () => {
+	state.vercelEnv = "preview";
+	const log = vi.spyOn(console, "info").mockImplementation(() => {});
+	const upstream = vi.fn<typeof fetch>().mockResolvedValue(new Response());
+	vi.stubGlobal("fetch", upstream);
+	await dispatchBackendRequest(
+		new Request("https://web.example/api/v1/rss?feedId=private-feed", {
+			headers: {
+				"x-s-private-timing-id": "private-id",
+				cookie: "session=private-cookie",
+			},
+		}),
+	);
+	const forwarded = new Headers(upstream.mock.calls[0][1]?.headers);
+	const requestId = forwarded.get("x-s-private-timing-id");
+	expect(requestId).toMatch(/^[\da-f-]{36}$/u);
+	expect(log).toHaveBeenCalledOnce();
+	const [[line]] = log.mock.calls;
+	expect(JSON.parse(line as string)).toMatchObject({
+		event: "api.read.timing",
+		layer: "web",
+		requestId,
+		traceId: "12345678901234567890123456789012",
+		route: "/api/v1/rss",
+		status: 200,
+	});
+	expect(line).not.toContain("private-");
 });
 test("forwards successful responses from the configured backend", async () => {
 	const upstream = vi

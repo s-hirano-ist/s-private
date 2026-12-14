@@ -63,10 +63,13 @@ export function extendDatabase(
 		.$extends({
 			query: {
 				async $allOperations({ args, query, operation, model }) {
-					const start = Date.now();
-					const result: unknown = await query(args);
-					observe(model, operation, Date.now() - start);
-					return result;
+					const start = performance.now();
+					try {
+						const result: unknown = await query(args);
+						return result;
+					} finally {
+						observe(model, operation, performance.now() - start);
+					}
 				},
 			},
 		})

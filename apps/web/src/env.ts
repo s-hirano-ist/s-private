@@ -51,6 +51,7 @@ export const env = createEnv({
 		/** Set to "1" by Vercel on every deployment (prod & preview); absent locally. Gates dynamic baseURL resolution. */
 		VERCEL: z.string().optional(),
 		VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
+		VERCEL_REGION: z.string().optional(),
 		/** Enables the hermetic local authentication and infrastructure path. Ignored on Vercel. */
 		LOCAL_DEV_MODE: z.enum(["true", "false"]).default("false"),
 		SENTRY_AUTH_TOKEN: vercelSecret,
@@ -91,6 +92,7 @@ export const env = createEnv({
 		}),
 		VERCEL: process.env.VERCEL,
 		VERCEL_ENV: process.env.VERCEL_ENV,
+		VERCEL_REGION: process.env.VERCEL_REGION,
 		LOCAL_DEV_MODE: process.env.LOCAL_DEV_MODE,
 		SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN,
 		SENTRY_REPORT_URL: process.env.SENTRY_REPORT_URL,
