@@ -15,7 +15,7 @@ Productionの環境変数はVercelで手動管理し、PreviewはDopplerのサ�
 4. FrameworkはHonoの自動検出を使用する。入口は `apps/backend/src/index.ts` のdefault export。`api/index.ts` やNext.js adapterを追加しない。
 5. Node.jsは **26.x** を選び、ビルドログのversionがリポジトリの `.nvmrc` / `engines` を満たすことを確認する。
 6. Install Commandはworkspaceルートのlockfileを使う `pnpm install --frozen-lockfile`。Build Commandは `apps/backend/vercel.json` を使用する。最初に `node scripts/validate-env.mjs` で配置先の実環境変数を検証し、成功後にworkspaceをビルドする。Output Directoryを静的サイト用の `dist` などへ上書きしない。
-7. Functionsのregionは既存CockroachDBに近いregionを選ぶ。HTTP APIとSharpを使用するためNode.jsで実行する。Cloudflare Workersへの配置はこの構成の対象外。
+7. FunctionsのregionはCockroachDB Cloudと同じシンガポール（`sin1`）に `apps/backend/vercel.json` で固定する。HTTP APIとSharpを使用するためNode.jsで実行する。Cloudflare Workersへの配置はこの構成の対象外。
 8. 以下の環境変数を登録してから担当者がdeployする。Cron scheduleはリポジトリの設定を使用し、PreviewではCronを無効にする。
 
 Vercelの [Hono](https://vercel.com/docs/frameworks/backend/hono)、[monorepo](https://vercel.com/docs/monorepos)、[Root Directory](https://vercel.com/docs/builds/configure-a-build#root-directory) の手順に対応する。
