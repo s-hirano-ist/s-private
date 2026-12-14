@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.18.4](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.18.3...s-private-v4.18.4) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** remove legacy OpenTelemetry trace SDK ([4bf0e3d](https://github.com/s-hirano-ist/s-private/commit/4bf0e3d8f6360efd931f59e41f1ba752b95421d6))
+* recover from Sentry runtime errors ([f1ebf71](https://github.com/s-hirano-ist/s-private/commit/f1ebf71531c625d605a727b2b17bc6ccd4258358))
+* **rss:** show confirmed star changes before list refresh ([f051df2](https://github.com/s-hirano-ist/s-private/commit/f051df2172ef5c14483a7c3f162deb54fc1b6380))
+
+
+### Maintenance
+
+* **deps:** update npm dependencies ([ac642d7](https://github.com/s-hirano-ist/s-private/commit/ac642d7a0fdf5e2fe4b5d2fbc44a0303f985e86c))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @s-hirano-ist/s-ui bumped to 3.0.7
+
 ## [4.18.3](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.18.2...s-private-v4.18.3) (2026-12-13)
 
 
