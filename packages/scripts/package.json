@@ -106,7 +106,7 @@
 		"@types/node": "catalog:",
 		"@types/turndown": "5.0.6",
 		"esbuild": "0.28.2",
-		"tsx": "4.23.15",
+		"tsx": "4.23.16",
 		"typescript": "catalog:"
 	}
 }
