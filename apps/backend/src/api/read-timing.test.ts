@@ -1,5 +1,7 @@
+import type { PoolClient } from "pg";
 import { PrismaClient, PrismaPg } from "@s-hirano-ist/s-database";
 import { extendDatabase } from "@s-hirano-ist/s-infrastructure/database";
+import { Client, Pool } from "pg";
 import {
 	recordReadDbOperation,
 	recordReadRssRetry,
@@ -100,6 +102,58 @@ test("reports a failed measured read and ignores unselected routes and methods",
 	expect(line).toContain('"status":500');
 	expect(line).toContain('"kind":"web"');
 	expect(line).not.toContain(failure.message);
+});
+
+test("observes both pool acquisition styles and preserves driver errors", async () => {
+	const log = vi.spyOn(console, "info").mockImplementation(() => {});
+	const release = vi.fn();
+	const client: PoolClient = Object.assign(new Client(), { release });
+	const failure = new Error("connection failed");
+	const pool = new TimedPgPool();
+	const connectWithCallback = vi.spyOn(Pool.prototype, "connect");
+	const connectWithPromise = vi.mocked<() => Promise<PoolClient>>(
+		Pool.prototype.connect,
+	);
+	connectWithPromise.mockResolvedValueOnce(client);
+	await expect(pool.connect()).resolves.toBe(client);
+	const outsideRead = vi.fn();
+	connectWithCallback.mockImplementationOnce((callback) => {
+		callback(undefined, client, release);
+	});
+	pool.connect(outsideRead);
+	expect(outsideRead).toHaveBeenCalledExactlyOnceWith(
+		undefined,
+		client,
+		release,
+	);
+	await timeApiRead(new Request("https://api.example/api/v1/rss"), async () => {
+		connectWithPromise.mockResolvedValueOnce(client);
+		await expect(pool.connect()).resolves.toBe(client);
+		const callback = vi.fn();
+		connectWithCallback.mockImplementationOnce((onConnect) => {
+			onConnect(undefined, client, release);
+		});
+		pool.connect(callback);
+		expect(callback).toHaveBeenCalledExactlyOnceWith(
+			undefined,
+			client,
+			release,
+		);
+		connectWithPromise.mockRejectedValueOnce(failure);
+		await expect(pool.connect()).rejects.toBe(failure);
+		connectWithCallback.mockImplementationOnce((onConnect) => {
+			onConnect(failure, undefined, release);
+		});
+		pool.connect(callback);
+		expect(callback).toHaveBeenLastCalledWith(failure, undefined, release);
+		return new Response();
+	});
+	const [[line]] = log.mock.calls;
+	expect(JSON.parse(line as string)).toMatchObject({
+		dbAcquisitions: 4,
+		dbAcquireFailures: 2,
+		dbAcquireMs: expect.any(Number),
+	});
 });
 
 const connectionString = process.env.READ_TIMING_TEST_DATABASE_URL;
