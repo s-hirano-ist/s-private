@@ -56,6 +56,26 @@ backendにも既存Sentryの `NEXT_PUBLIC_SENTRY_DSN` を登録し、変更後�
 HTTP hostの未処理例外は秘密値を伏せた診断情報をVercelログとSentryへ記録し、
 レスポンス完了前に最大2秒Sentryの送信を待つ。Cookie・Authorization・OAuth queryを記録しない。
 
+### 記事一覧とRSSの遅延を計測する
+
+PreviewとProductionのVercel Runtime Logsで `api.read.timing` を検索し、Webとbackendを
+`requestId` で照合する。`traceId` がある場合はSentryの `app.backend` と `http.server` も参照する。
+対象は記事一覧・件数取得、RSS一覧・初回同期・差分同期、iOSの記事同期のGET。
+ログは固定のルート名、HTTPステータス、リージョン、経過時間と、backendでの認証、
+DB接続取得、Prisma操作、RSS再試行の時間を含む。
+
+- `dbAcquireMs` はプールからの取得時間の合計。新規接続時は接続確立時間を含む。
+- `dbOperations` はアプリから見たPrisma操作時間。DBとの通信や接続取得待ちを含むことがある。
+  DB内のSQL実行時間と競合は、同じ時間帯のCockroachDB SQL Activityで確認する。
+- `rssRetry.durationMs` は再試行した処理全体の時間。各試行とバックオフを含む。
+- 認証・接続取得・Prisma操作・再試行には重複する区間がある。各値の合計はリクエスト時間と一致しない。
+  Webの時間はバックエンドの応答ヘッダーを受け取るまで。本文転送や描画はクライアントで測る。
+
+リージョンを比較するときは計測を含む2つのPreviewを用意し、同じPreview DB・データ・
+クライアントを使う。RSSは一覧、初回同期、差分なしと差分ありを、記事はWebの一覧とiOSの
+ローカル同期を測る。ウォームアップ後のHTTP 200を各操作・各配置で30件記録し、JSTの時間窓、
+デプロイSHA、実行リージョン、件数、p50、p95をPRに記載する。Vercelのログは計測直後に取得する。
+
 ## 3. Deployment Protectionと認証を確認する
 
 backend実装は `apps/backend` に集約する。Root Directory、起動入口、Cron、環境変数は変更不要。

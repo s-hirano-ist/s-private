@@ -4,6 +4,7 @@ import * as schemas from "@s-hirano-ist/s-api-contracts/schemas";
 import { tenantContext } from "@s-hirano-ist/s-infrastructure/shared/tenant-context";
 import { bodyLimit } from "hono/body-limit";
 import { ApiError } from "s-private-backend/api/error";
+import { timeReadAuth } from "s-private-backend/api/read-timing";
 export function registerApiMiddleware(app: ApiApp, auth: ApiAuth) {
 	app.use("*", async (c, next) => {
 		c.header("cache-control", "private, no-store");
@@ -12,7 +13,9 @@ export function registerApiMiddleware(app: ApiApp, auth: ApiAuth) {
 		let responseHeaders: Headers | undefined;
 		let owner: string;
 		if (authorization === undefined) {
-			const result = await auth.getWebSession(c.req.raw.headers);
+			const result = await timeReadAuth("web", () =>
+				auth.getWebSession(c.req.raw.headers),
+			);
 			if (!result.session) throw new ApiError("UNAUTHORIZED");
 			session = schemas.sessionSchema.parse(result.session);
 			responseHeaders = result.headers;
@@ -25,7 +28,9 @@ export function registerApiMiddleware(app: ApiApp, auth: ApiAuth) {
 		} else {
 			if (authorization.startsWith("Bearer mdw_"))
 				throw new ApiError("UNAUTHORIZED");
-			owner = await auth.authenticateBearer(c.req.raw);
+			owner = await timeReadAuth("bearer", () =>
+				auth.authenticateBearer(c.req.raw),
+			);
 		}
 		c.set("owner", owner);
 		c.set("session", session);
