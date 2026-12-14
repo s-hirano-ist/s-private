@@ -10,11 +10,15 @@ export class TimedPgPool extends Pool {
 	override connect(callback?: ConnectCallback): Promise<PoolClient> | void {
 		const complete = startReadDbAcquire();
 		if (callback) {
-			if (!complete) return super.connect(callback);
-			return super.connect((error, client, release) => {
-				complete(Boolean(error));
-				callback(error, client, release);
-			});
+			super.connect(
+				complete
+					? (error, client, release) => {
+							complete(Boolean(error));
+							callback(error, client, release);
+						}
+					: callback,
+			);
+			return;
 		}
 		const pending = super.connect();
 		if (!complete) return pending;
