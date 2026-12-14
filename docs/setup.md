@@ -246,6 +246,11 @@ CockroachDB Cloud Basic は接続プーリングが内蔵で、pooled / direct �
 > ⚠️ **クラウド（dev-db / staging / prod）には `prisma migrate deploy` のみを使い、`prisma migrate dev` は使いません。**
 > CockroachDB Cloud は単一リージョンでも multi-region メタデータ enum `crdb_internal_region` を保持し、`migrate dev` / `migrate status` がこれを schema drift と誤検出して `DROP TYPE` を試み、`P3018` / `2BP01` で失敗します（[prisma#25696](https://github.com/prisma/prisma/issues/25696)）。クラウド環境への適用は引き続き`migrate deploy`のみを使います。
 
+本番で参照するテーブルや列を追加するときは、まずマイグレーション SQL の PR を
+マージし、GitHub Actions の `prisma-deploy` が本番 DB への適用に成功したことを
+確認します。その後、新しいスキーマを参照する Prisma 定義とアプリコードの PR を
+マージします。Vercel の本番公開と `prisma-deploy` は独立して実行されます。
+
 **ローカル開発はDocker上の単一ノードCockroachDB**を使用し、`pnpm dev`が`migrate deploy`を適用します。新しいmigrationは既存スキーマとの **diffフロー**で生成します:
 
 > ⚠️ **注意**: `prisma:migrate:diff` スクリプト（`prisma migrate diff --from-migrations ...`）はマイグレーションを replay するために shadow database (`datasource.shadowDatabaseUrl`) を要求するため、そのままでは DB 接続なしには動きません。DB 接続なしで差分を生成するには、下記のように git HEAD のスキーマと現スキーマを `--from-schema` で直接比較してください。

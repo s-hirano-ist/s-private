@@ -76,8 +76,12 @@ test("production Hono starts OAuth on each public Web origin", async () => {
 		VERCEL: "1",
 		VERCEL_ENV: "production",
 	} as const;
-	const { getAuth, isLocalDevAuthEnabled } = setup(config);
+	const { getAuth, isLocalDevAuthEnabled, verificationCreate } = setup(config);
+	verificationCreate.mockRejectedValueOnce(
+		new Error("Connection terminated due to connection timeout"),
+	);
 	const auth = await getAuth();
+	const reportError = vi.fn();
 	const app = createBackendHttpApp({
 		api: async () => new Response(null, { status: 401 }),
 		auth: auth.handler,
@@ -93,7 +97,7 @@ test("production Hono starts OAuth on each public Web origin", async () => {
 		cron: async () => new Response(null, { status: 401 }),
 		publicOrigin: config.BETTER_AUTH_URL,
 		isTrustedOrigin: (origin) => isTrustedWebOrigin(origin, config),
-		reportError: vi.fn(),
+		reportError,
 	});
 	for (const origin of [
 		config.BETTER_AUTH_URL,
@@ -109,6 +113,8 @@ test("production Hono starts OAuth on each public Web origin", async () => {
 		);
 		expect(response.headers.getSetCookie().length).toBeGreaterThan(0);
 	}
+	expect(verificationCreate).toHaveBeenCalledTimes(3);
+	expect(reportError).not.toHaveBeenCalled();
 });
 
 test("retries discovery failure instead of caching an instance without Auth0", async () => {

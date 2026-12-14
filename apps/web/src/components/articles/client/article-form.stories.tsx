@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { Dialog, DialogContent, DialogTitle } from "@s-hirano-ist/s-ui/dialog";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { ArticleForm } from "./article-form";
 
 const meta = {
@@ -155,6 +155,53 @@ export const PasteUrl: Story = {
 		});
 	},
 };
+
+function clipboardFailureStory(
+	clipboard: Pick<Clipboard, "readText"> | undefined,
+): Story {
+	return {
+		args: {
+			addArticle: fn(),
+			getCategories: fn(async () => []),
+		},
+		play: async ({ args, canvas, userEvent: browserUser }) => {
+			const url = canvas.getByRole("textbox", { name: "URL" });
+			const manualUrl = "https://example.com/article";
+			await browserUser.type(url, manualUrl);
+			const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+			Object.defineProperty(navigator, "clipboard", {
+				value: clipboard,
+				configurable: true,
+			});
+			try {
+				await browserUser.click(
+					canvas.getByRole("button", { name: "URLを貼り付け" }),
+				);
+				await waitFor(() => {
+					expect(
+						screen.getByText(
+							"クリップボードを読み取れませんでした。URL欄に直接貼り付けてください。",
+						),
+					).toBeVisible();
+				});
+				await expect(url).toHaveValue(manualUrl);
+				await expect(url).toHaveFocus();
+				await expect(args.addArticle).not.toHaveBeenCalled();
+			} finally {
+				if (original) Object.defineProperty(navigator, "clipboard", original);
+				else Reflect.deleteProperty(navigator, "clipboard");
+			}
+		},
+	};
+}
+
+export const ClipboardPermissionDenied = clipboardFailureStory({
+	readText: async () => {
+		throw new DOMException("Permission denied", "NotAllowedError");
+	},
+});
+
+export const ClipboardUnavailable = clipboardFailureStory(undefined);
 
 export const FillForm: Story = {
 	args: {

@@ -10,7 +10,15 @@ import { pruneRssChanges } from "@s-hirano-ist/s-infrastructure/rss/sync";
 import { tenantContext } from "@s-hirano-ist/s-infrastructure/shared/tenant-context";
 import { applyTenantFilter } from "@s-hirano-ist/s-infrastructure/shared/tenant-filter";
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import {
+	afterAll,
+	assert,
+	beforeAll,
+	describe,
+	expect,
+	test,
+	vi,
+} from "vitest";
 const connectionString = process.env.RSS_TEST_DATABASE_URL;
 const client = new PrismaClient({
 	adapter: new PrismaPg({
@@ -329,6 +337,71 @@ describe.skipIf(!connectionString)("RSS CockroachDB integration", () => {
 			validatorUrlHash: result.validatorUrlHash,
 		});
 		await asOwner(() => rss.fail(owner, retry));
+	});
+	test("backs off failed automatic refreshes while allowing manual recovery", async () => {
+		const userId = `rss-refresh-${randomUUID()}`;
+		const healthy = randomUUID();
+		const failed = randomUUID();
+		const now = Date.now();
+		const twoHoursAgo = new Date(now - 2 * 60 * 60 * 1000);
+		const sevenHoursAgo = new Date(now - 7 * 60 * 60 * 1000);
+		const claim = (id: string, force: boolean) =>
+			tenantContext.run({ userId }, () => rss.claim(userId, id, force));
+		const dueIds = async () =>
+			(
+				await tenantContext.run({ userId }, () => rss.due(new Date(now), 100))
+			).map(({ id }) => id);
+
+		try {
+			await client.rssFeed.createMany({
+				data: [
+					{ ...source, id: healthy, userId, lastFetchedAt: twoHoursAgo },
+					{
+						...source,
+						url: "https://example.com/failed",
+						id: failed,
+						userId,
+						error: "FETCH_FAILED",
+						lastFetchedAt: twoHoursAgo,
+					},
+				],
+			});
+			expect(await dueIds()).toEqual([healthy]);
+			expect(await claim(failed, false)).toBeNull();
+			expect(await claim(healthy, false)).not.toBeNull();
+
+			await client.rssFeed.update({
+				where: { id: failed },
+				data: { lastFetchedAt: sevenHoursAgo },
+			});
+			expect(await dueIds()).toEqual([failed]);
+			const automatic = await claim(failed, false);
+			assert(automatic, "Missing automatic refresh lease");
+			await tenantContext.run({ userId }, () => rss.fail(userId, automatic));
+			expect(await claim(failed, true)).toBeNull();
+
+			await client.rssFeed.update({
+				where: { id: failed },
+				data: { lastFetchedAt: twoHoursAgo },
+			});
+			const manual = await claim(failed, true);
+			assert(manual, "Missing manual refresh lease");
+			await tenantContext.run({ userId }, () =>
+				rss.complete(userId, manual, { ...result, entries: [] }),
+			);
+			expect(
+				await client.rssFeed.findUnique({ where: { id: failed } }),
+			).toMatchObject({
+				error: null,
+			});
+			await client.rssFeed.update({
+				where: { id: failed },
+				data: { lastFetchedAt: twoHoursAgo },
+			});
+			expect(await dueIds()).toEqual([failed]);
+		} finally {
+			await client.rssFeed.deleteMany({ where: { userId } });
+		}
 	});
 	test("unsubscription cascades receipts and unread while saved links survive; saves deduplicate", async () => {
 		const lease = await ownedLease();

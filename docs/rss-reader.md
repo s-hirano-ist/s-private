@@ -216,6 +216,11 @@ URLのpath・query・fragment、認証情報、記事本文、response header、
 報告先が停止してもleaseの解放を試み、他の購読の取得は継続する。DB自体のclaim・
 解放失敗は、診断後に従来どおりHTTP層へ伝播する。
 
+RSS の取得では、リダイレクト先を含む DNS 応答を検証し、取得全体の15秒の上限内で
+公開アドレスの接続候補を切り替える。Sentry の [S-PRIVATE-SENTRY-84](https://s-hirano-ist-z2.sentry.io/issues/S-PRIVATE-SENTRY-84)
+のような失敗が続く場合は、購読の最終試行から6時間後に自動再取得する。
+取得に成功した購読は1時間間隔に戻る。手動更新は最終試行から1分後に利用できる。
+
 調査には既存のSentry／Vercel MCPを使う。追加のMCPサーバーや権限は不要。
 Sentryのissue検索には `source:rss_refresh environment:production` を指定し、
 必要に応じて `rss.stage:dns` や `rss.reason:http_status` で絞る。

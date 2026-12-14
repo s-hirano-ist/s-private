@@ -18,8 +18,35 @@ import {
 } from "@s-hirano-ist/s-infrastructure/rss/sync";
 import { needsTitleRepair } from "@s-hirano-ist/s-infrastructure/rss/title-repair";
 import { createHash, randomUUID } from "node:crypto";
+
+const minute = 60_000;
+const hour = 60 * minute;
+const fetchFailed = "FETCH_FAILED";
 const hash = (identity: string) =>
 	createHash("sha256").update(identity).digest();
+
+function refreshDue(now: Date, force = false) {
+	const before = (interval: number) => ({
+		lt: new Date(now.getTime() - interval),
+	});
+	return {
+		AND: [
+			{
+				OR: force
+					? [{ lastFetchedAt: null }, { lastFetchedAt: before(minute) }]
+					: [
+							{ lastFetchedAt: null },
+							{ lastFetchedAt: before(6 * hour) },
+							{
+								lastFetchedAt: before(hour),
+								OR: [{ error: null }, { error: { not: fetchFailed } }],
+							},
+						],
+			},
+			{ OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lt: now } }] },
+		],
+	};
+}
 
 function advanceRevision(tx: Pick<DatabaseClient, "rssState">, userId: string) {
 	return tx.rssState.upsert({
@@ -185,17 +212,7 @@ export function createRssRepository(
 		},
 		due(now, limit) {
 			return db.rssFeed.findMany({
-				where: {
-					AND: [
-						{
-							OR: [
-								{ lastFetchedAt: null },
-								{ lastFetchedAt: { lt: new Date(now.getTime() - 3600000) } },
-							],
-						},
-						{ OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lt: now } }] },
-					],
-				},
+				where: refreshDue(now),
 				orderBy: [
 					{ lastFetchedAt: { sort: "asc", nulls: "first" } },
 					{ id: "asc" },
@@ -346,28 +363,11 @@ export function createRssRepository(
 						where: {
 							userId,
 							id,
-							AND: [
-								{
-									OR: [
-										{ leaseExpiresAt: null },
-										{ leaseExpiresAt: { lt: now } },
-									],
-								},
-								{
-									OR: [
-										{ lastFetchedAt: null },
-										{
-											lastFetchedAt: {
-												lt: new Date(now.getTime() - (force ? 60000 : 3600000)),
-											},
-										},
-									],
-								},
-							],
+							...refreshDue(now, force),
 						},
 						data: {
 							leaseToken: token,
-							leaseExpiresAt: new Date(now.getTime() + 60000),
+							leaseExpiresAt: new Date(now.getTime() + minute),
 						},
 					});
 					if (!result.count) return null;
@@ -481,7 +481,7 @@ export function createRssRepository(
 					data: {
 						leaseToken: null,
 						leaseExpiresAt: null,
-						error: "FETCH_FAILED",
+						error: fetchFailed,
 						lastFetchedAt: new Date(),
 					},
 				}),

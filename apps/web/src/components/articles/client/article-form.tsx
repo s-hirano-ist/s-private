@@ -29,9 +29,14 @@ export function ArticleForm({ addArticle, getCategories }: Props) {
 	const message = useTranslations("message");
 
 	const handlePasteClick = async () => {
-		const clipboardText = await navigator.clipboard.readText();
-		if (urlInputReference.current !== null)
-			urlInputReference.current.value = clipboardText;
+		try {
+			const clipboardText = await navigator.clipboard.readText();
+			if (urlInputReference.current)
+				urlInputReference.current.value = clipboardText;
+		} catch {
+			urlInputReference.current?.focus();
+			toast.error(message("clipboardPasteFailed"));
+		}
 	};
 
 	const afterSubmit = (response: ServerAction) => {
@@ -83,6 +88,7 @@ export function ArticleForm({ addArticle, getCategories }: Props) {
 			/>
 			<FormInputWithButton
 				autoComplete="off"
+				buttonAriaLabel={label("pasteUrl")}
 				buttonIcon={<ClipboardPasteIcon />}
 				buttonTestId="paste-button"
 				htmlFor="url"

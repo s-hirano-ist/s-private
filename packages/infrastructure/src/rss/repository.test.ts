@@ -229,9 +229,13 @@ test("claim atomically enforces lease and poll windows", async () => {
 		token: expect.any(String),
 	});
 	const first = db.rssFeed.updateMany.mock.calls[0][0];
-	const normalThreshold = first.where.AND[1].OR[1].lastFetchedAt.lt.getTime();
-	const now = first.where.AND[0].OR[1].leaseExpiresAt.lt.getTime();
-	expect(now - normalThreshold).toBe(3600000);
+	const now = first.where.AND[1].OR[1].leaseExpiresAt.lt.getTime();
+	expect(now - first.where.AND[0].OR[2].lastFetchedAt.lt.getTime()).toBe(
+		3_600_000,
+	);
+	expect(now - first.where.AND[0].OR[1].lastFetchedAt.lt.getTime()).toBe(
+		21_600_000,
+	);
 	db.rssFeed.findFirstOrThrow.mockResolvedValue({
 		...lease,
 		lastFetchedAt: new Date(0),
@@ -241,8 +245,8 @@ test("claim atomically enforces lease and poll windows", async () => {
 	});
 	const forced = db.rssFeed.updateMany.mock.calls[1][0];
 	expect(
-		forced.where.AND[0].OR[1].leaseExpiresAt.lt.getTime() -
-			forced.where.AND[1].OR[1].lastFetchedAt.lt.getTime(),
+		forced.where.AND[1].OR[1].leaseExpiresAt.lt.getTime() -
+			forced.where.AND[0].OR[1].lastFetchedAt.lt.getTime(),
 	).toBe(60000);
 	db.rssFeed.updateMany.mockResolvedValue({ count: 0 });
 	expect(await rss.claim("other", "feed", false)).toBeNull();
@@ -383,7 +387,11 @@ test("scheduled selection excludes fresh or leased feeds and orders the oldest a
 				{
 					OR: [
 						{ lastFetchedAt: null },
-						{ lastFetchedAt: { lt: new Date("2026-11-17T00:00:00Z") } },
+						{ lastFetchedAt: { lt: new Date("2026-11-16T19:00:00Z") } },
+						{
+							lastFetchedAt: { lt: new Date("2026-11-17T00:00:00Z") },
+							OR: [{ error: null }, { error: { not: "FETCH_FAILED" } }],
+						},
 					],
 				},
 				{ OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lt: now } }] },
