@@ -19,6 +19,15 @@ export function createRssFailureReporter(
 			redirects: failure.redirects,
 			bytes: failure.bytes,
 		};
+		if (
+			failure.stage === "http" &&
+			failure.reason === "http_status" &&
+			failure.httpStatus === 403
+		) {
+			// oxlint-disable-next-line no-console -- Upstream refusals are visible in Vercel runtime logs.
+			console.warn("RSS refresh failed", fields);
+			return;
+		}
 		// oxlint-disable-next-line no-console -- Vercel retains this diagnostic even when Sentry is unavailable.
 		console.error("RSS refresh failed", fields);
 		try {

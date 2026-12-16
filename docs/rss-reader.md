@@ -202,8 +202,9 @@ CockroachDBのserialization競合は既存のretry helperで再実行する。
 ## 取得失敗の診断
 
 RSS取得失敗は `source=rss_refresh` として、backendのVercel runtime logとSentryへ
-同じ構造で記録する。DBにログ用テーブルや履歴は追加しない。Sentryへの送信は
-既存のbackend設定を使い、失敗報告後に最大2秒のflushを待つ。
+同じ構造で記録する。配信元からの HTTP 403（`stage=http`、`reason=http_status`）は
+購読単位の取得失敗として、Vercel runtime logに警告を記録する。購読の失敗状態と
+定期取得の失敗件数にも反映する。他の失敗はSentryへの送信後に最大2秒のflushを待つ。
 
 - `feedId` と `hostname`：購読IDと失敗時の接続先ホスト。redirect先で失敗した場合はそのホスト
 - `stage`：`url`、`dns`、`http`、`body`、`decode`、`parse`、またはDB処理の `claim`、`complete`、`release`
@@ -224,8 +225,9 @@ RSS の取得では、リダイレクト先を含む DNS 応答を検証し、�
 調査には既存のSentry／Vercel MCPを使う。追加のMCPサーバーや権限は不要。
 Sentryのissue検索には `source:rss_refresh environment:production` を指定し、
 必要に応じて `rss.stage:dns` や `rss.reason:http_status` で絞る。
-issueのevent詳細に上記の診断情報が入る。Vercelではbackend projectのproductionを
-対象に、`RSS refresh failed` でruntime logを検索する。保存期間内の直近の時間範囲を使う。
+issueのevent詳細に上記の診断情報が入る。HTTP 403 を調べる場合は、Vercelのbackend
+projectでproductionのruntime logを開き、警告レベルの `RSS refresh failed` を検索して
+`httpStatus: 403` と `feedId` を確認する。保存期間内の直近の時間範囲を使う。
 
 このログは改修の本番反映後の失敗から収集する。過去の `FETCH_FAILED` の原因は復元できない。
 反映後にRSS画面の手動更新で再取得し（最短1分間隔）、記録された情報を調べる。
