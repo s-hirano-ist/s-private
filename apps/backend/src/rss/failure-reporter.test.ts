@@ -1,10 +1,11 @@
 import { createRssFailureReporter } from "s-private-backend/rss/failure-reporter";
 import { afterEach, expect, test, vi } from "vitest";
 afterEach(() => vi.restoreAllMocks());
-test("writes matching bounded diagnostics to Vercel and Sentry, then flushes before returning", async () => {
+test("logs an upstream HTTP 403 as a warning without sending it to Sentry", async () => {
+	const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
 	const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 	const captureException = vi.fn();
-	const flush = vi.fn().mockResolvedValue(true);
+	const flush = vi.fn();
 	const failure = {
 		feedId: "feed",
 		hostname: "example.com",
@@ -14,26 +15,55 @@ test("writes matching bounded diagnostics to Vercel and Sentry, then flushes bef
 		durationMs: 42,
 	};
 	await createRssFailureReporter({ captureException }, flush)(failure);
-	expect(consoleError).toHaveBeenCalledWith(
+	expect(consoleWarn).toHaveBeenCalledWith(
 		"RSS refresh failed",
 		expect.objectContaining({ source: "rss_refresh", ...failure }),
 	);
-	expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
-		tags: {
-			source: "rss_refresh",
-			"rss.stage": "http",
-			"rss.reason": "http_status",
-		},
-		extra: expect.objectContaining(failure),
-	});
-	expect(captureException.mock.calls[0][0].message).toBe(
-		"RSS refresh failed: http/http_status",
-	);
-	expect(flush).toHaveBeenCalledOnce();
-	expect(captureException.mock.invocationCallOrder[0]).toBeLessThan(
-		flush.mock.invocationCallOrder[0],
-	);
+	expect(consoleError).not.toHaveBeenCalled();
+	expect(captureException).not.toHaveBeenCalled();
+	expect(flush).not.toHaveBeenCalled();
 });
+test.each([
+	{ stage: "http", reason: "http_status", httpStatus: 429 },
+	{ stage: "http", reason: "http_status", httpStatus: 500 },
+	{ stage: "parse", reason: "invalid_xml", httpStatus: 200 },
+	{ stage: "claim", reason: "storage_error", storageCode: "P2024" },
+] as const)(
+	"logs and reports $stage/$reason ($httpStatus), then flushes",
+	async (diagnostic) => {
+		const consoleError = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => {});
+		const captureException = vi.fn();
+		const flush = vi.fn().mockResolvedValue(true);
+		const failure = {
+			feedId: "feed",
+			hostname: "example.com",
+			...diagnostic,
+			durationMs: 42,
+		};
+		await createRssFailureReporter({ captureException }, flush)(failure);
+		expect(consoleError).toHaveBeenCalledWith(
+			"RSS refresh failed",
+			expect.objectContaining({ source: "rss_refresh", ...failure }),
+		);
+		expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
+			tags: {
+				source: "rss_refresh",
+				"rss.stage": failure.stage,
+				"rss.reason": failure.reason,
+			},
+			extra: expect.objectContaining(failure),
+		});
+		expect(captureException.mock.calls[0][0].message).toBe(
+			`RSS refresh failed: ${failure.stage}/${failure.reason}`,
+		);
+		expect(flush).toHaveBeenCalledOnce();
+		expect(captureException.mock.invocationCallOrder[0]).toBeLessThan(
+			flush.mock.invocationCallOrder[0],
+		);
+	},
+);
 test("keeps console diagnostics and returns normally if Sentry throws or flush rejects", async () => {
 	const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 	const captureException = vi.fn().mockImplementationOnce(() => {
