@@ -134,7 +134,7 @@
 	},
 	"devDependencies": {
 		"@arethetypeswrong/cli": "0.18.6",
-		"@storybook/react-vite": "11.0.5",
+		"@storybook/react-vite": "11.0.7",
 		"@tailwindcss/cli": "4.3.5",
 		"@tailwindcss/postcss": "catalog:",
 		"@types/react": "catalog:",
