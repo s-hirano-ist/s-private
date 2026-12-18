@@ -2,6 +2,7 @@
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
 		"erasableSyntaxOnly": true,
+		"typeRoots": ["./node_modules/@types"],
 		"types": ["node"],
 		"module": "NodeNext",
 		"lib": ["ES2025", "DOM", "DOM.Iterable"],
