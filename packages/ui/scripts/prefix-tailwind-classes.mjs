@@ -10,8 +10,6 @@ import {
 } from "typescript/ast/is";
 import { API } from "typescript/sync";
 
-const sourceDirectory = new URL("../src/", import.meta.url);
-
 function collectFiles(directory) {
 	return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
 		const path = join(directory, entry.name);
@@ -70,14 +68,22 @@ function collectClassEdits(sourceFile) {
 	return edits;
 }
 
-using compiler = new API({ cwd: fileURLToPath(sourceDirectory) });
-for (const file of collectFiles(fileURLToPath(sourceDirectory))) {
-	const source = readFileSync(file, "utf8");
-	using parsedFile = compiler.createSourceFile(file, source);
-	const edits = collectClassEdits(parsedFile.sourceFile);
-	let output = source;
-	for (const edit of edits.toSorted((a, b) => b.start - a.start)) {
-		output = output.slice(0, edit.start) + edit.next + output.slice(edit.end);
+export function prefixTailwindClassesInDirectory(directory) {
+	using compiler = new API({ cwd: directory });
+	for (const file of collectFiles(directory)) {
+		const source = readFileSync(file, "utf8");
+		using parsedFile = compiler.createSourceFile(file, source);
+		const edits = collectClassEdits(parsedFile.sourceFile);
+		let output = source;
+		for (const edit of edits.toSorted((a, b) => b.start - a.start)) {
+			output = output.slice(0, edit.start) + edit.next + output.slice(edit.end);
+		}
+		writeFileSync(file, output);
 	}
-	writeFileSync(file, output);
+}
+
+if (import.meta.main) {
+	prefixTailwindClassesInDirectory(
+		fileURLToPath(new URL("../src/", import.meta.url)),
+	);
 }
