@@ -31,6 +31,7 @@ const nextConfig = {
 	cacheComponents: !isWorkersBuild,
 	partialPrefetching: !isWorkersBuild,
 	experimental: {
+		useTypeScriptCli: true,
 		...(isWorkersBuild ? { useCache: true } : {}),
 		authInterrupts: true,
 		globalNotFound: true,

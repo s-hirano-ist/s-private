@@ -1,17 +1,9 @@
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { API, ModuleKind } from "typescript/sync";
 import { describe, expect, test } from "vitest";
 
 const configPath = fileURLToPath(new URL("../tsconfig.json", import.meta.url));
-const config = ts.readConfigFile(configPath, ts.sys.readFile);
-const { options } = ts.parseJsonConfigFileContent(
-	config.config,
-	ts.sys,
-	fileURLToPath(new URL("../", import.meta.url)),
-);
-const compositionPath = fileURLToPath(
-	new URL("./api/composition.ts", import.meta.url),
-);
+const compositionDirectory = fileURLToPath(new URL("./api", import.meta.url));
 
 describe("backend core package resolution", () => {
 	test.each([
@@ -21,22 +13,20 @@ describe("backend core package resolution", () => {
 		"images/services/images-domain-service",
 		"notes/services/notes-domain-service",
 	])("resolves %s in Vercel and ESM type checking", (subpath) => {
+		using compiler = new API({ cwd: compositionDirectory });
+		const { options, errors } = compiler.parseConfigFile(configPath);
+		expect(errors).toEqual([]);
+		using resolver = compiler.createModuleResolver(options);
 		const specifier = `@s-hirano-ist/s-core/${subpath}`;
 		// Vercel's language service calls resolveModuleName without resolutionMode.
-		const vercelResolution = ts.resolveModuleName(
+		const vercelResolution = resolver.resolveModuleName(
 			specifier,
-			compositionPath,
-			options,
-			ts.sys,
+			compositionDirectory,
 		).resolvedModule;
-		const esmResolution = ts.resolveModuleName(
+		const esmResolution = resolver.resolveModuleName(
 			specifier,
-			compositionPath,
-			options,
-			ts.sys,
-			undefined,
-			undefined,
-			ts.ModuleKind.ESNext,
+			compositionDirectory,
+			ModuleKind.ESNext,
 		).resolvedModule;
 
 		expect(vercelResolution).toBeDefined();

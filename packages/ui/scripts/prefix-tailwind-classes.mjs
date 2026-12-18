@@ -1,6 +1,14 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import ts from "typescript";
+import { fileURLToPath } from "node:url";
+import {
+	isCallExpression,
+	isJsxAttribute,
+	isPropertyAssignment,
+	isStatement,
+	isStringLiteral,
+} from "typescript/ast/is";
+import { API } from "typescript/sync";
 
 const sourceDirectory = new URL("../src/", import.meta.url);
 
@@ -16,21 +24,20 @@ function collectFiles(directory) {
 }
 
 function isClassLiteral(node) {
-	if (ts.isPropertyAssignment(node.parent) && node.parent.name === node)
+	if (isPropertyAssignment(node.parent) && node.parent.name === node)
 		return false;
 	for (let current = node.parent; current; current = current.parent) {
 		if (
-			ts.isPropertyAssignment(current) &&
+			isPropertyAssignment(current) &&
 			current.name.getText() === "defaultVariants"
 		)
 			return false;
-		if (ts.isJsxAttribute(current))
-			return current.name.getText() === "className";
-		if (ts.isCallExpression(current)) {
+		if (isJsxAttribute(current)) return current.name.getText() === "className";
+		if (isCallExpression(current)) {
 			const callee = current.expression.getText();
 			return callee === "cn" || callee === "tv";
 		}
-		if (ts.isStatement(current)) return false;
+		if (isStatement(current)) return false;
 	}
 	return false;
 }
@@ -47,7 +54,7 @@ function prefixClasses(value) {
 function collectClassEdits(sourceFile) {
 	const edits = [];
 	const visit = (node) => {
-		if (ts.isStringLiteral(node) && isClassLiteral(node)) {
+		if (isStringLiteral(node) && isClassLiteral(node)) {
 			const next = prefixClasses(node.text);
 			if (next !== node.text) {
 				edits.push({
@@ -57,22 +64,17 @@ function collectClassEdits(sourceFile) {
 				});
 			}
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	};
 	visit(sourceFile);
 	return edits;
 }
 
-for (const file of collectFiles(sourceDirectory.pathname)) {
+using compiler = new API({ cwd: fileURLToPath(sourceDirectory) });
+for (const file of collectFiles(fileURLToPath(sourceDirectory))) {
 	const source = readFileSync(file, "utf8");
-	const sourceFile = ts.createSourceFile(
-		file,
-		source,
-		ts.ScriptTarget.Latest,
-		true,
-		ts.ScriptKind.TSX,
-	);
-	const edits = collectClassEdits(sourceFile);
+	using parsedFile = compiler.createSourceFile(file, source);
+	const edits = collectClassEdits(parsedFile.sourceFile);
 	let output = source;
 	for (const edit of edits.toSorted((a, b) => b.start - a.start)) {
 		output = output.slice(0, edit.start) + edit.next + output.slice(edit.end);

@@ -83,9 +83,9 @@
 			rangeStrategy: "replace",
 		},
 		{
-			// API generation, TypeDoc and Stryker require the JavaScript compiler API.
+			// Keep the native compiler on the minor supported by the documentation and mutation tooling.
 			matchPackageNames: ["typescript"],
-			allowedVersions: "<7",
+			allowedVersions: "7.1.x",
 		},
 		{
 			// ESLint, Execa and other consumers of this override use the v7 API.
