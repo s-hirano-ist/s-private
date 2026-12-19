@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import ts from "typescript";
+import { isArrowFunction, isVariableStatement } from "typescript/ast/is";
+import { API } from "typescript/sync";
 
 function responseContract(status, response, operationId, imports) {
 	const json = response.content?.["application/json"];
@@ -106,23 +107,21 @@ export const responseContracts: readonly ResponseContract[] = [${responseRoutes.
 );
 
 // Bind the generated fetch argument so consumers cannot accidentally omit validation/authentication.
-const source = ts.createSourceFile(
-	"backend.ts",
-	await readFile(
-		new URL("packages/api-client/src/generated/backend.ts", root),
-		"utf8",
-	),
-	ts.ScriptTarget.Latest,
-	true,
+using compiler = new API({ cwd: fileURLToPath(repoRoot) });
+const operationsFile = new URL(
+	"packages/api-client/src/generated/backend.ts",
+	root,
 );
+using parsedOperations = compiler.createSourceFile(
+	fileURLToPath(operationsFile),
+	await readFile(operationsFile, "utf8"),
+);
+const { sourceFile: source } = parsedOperations;
 const bindings = [];
 for (const statement of source.statements) {
-	if (!ts.isVariableStatement(statement)) continue;
+	if (!isVariableStatement(statement)) continue;
 	for (const declaration of statement.declarationList.declarations) {
-		if (
-			!declaration.initializer ||
-			!ts.isArrowFunction(declaration.initializer)
-		)
+		if (!declaration.initializer || !isArrowFunction(declaration.initializer))
 			continue;
 		const parameters = declaration.initializer.parameters;
 		if (parameters.at(-1)?.name.getText(source) !== "fetchFn") continue;

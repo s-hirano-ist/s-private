@@ -34,6 +34,11 @@ pnpm pages:build
 - `.pages/ui/` - Storybook iframe を横スクロールで一覧する UI gallery
 - `.pages/ui/storybook/` - gallery が埋め込む static Storybook
 
+TypeScript 7.1 の API ドキュメント生成には、
+`typedoc` の npm alias として `typedoc-ts7` を使います。
+TypeDoc 本体が 7.1 のコンパイラ API に対応したら、
+MDN リンクとパッケージ探索を確認して本体へ戻します。
+
 ### Pages Deployment
 
 `docs` workflow は `main` への push と、`main` を指定した手動実行で Pages を公開します。

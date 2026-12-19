@@ -1,6 +1,13 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
-import ts from "typescript";
+import {
+	isNoSubstitutionTemplateLiteral,
+	isStringLiteral,
+	isTemplateHead,
+	isTemplateMiddle,
+	isTemplateTail,
+} from "typescript/ast/is";
+import { API } from "typescript/sync";
 
 const root = resolve(import.meta.dirname, "..");
 const sourceDirectories = ["apps/web/src", "packages/ui/src"];
@@ -114,22 +121,17 @@ async function* sourceFiles(directory) {
 	}
 }
 
-function stringsInTsx(content, filename) {
-	const source = ts.createSourceFile(
-		filename,
-		content,
-		ts.ScriptTarget.Latest,
-		true,
-		ts.ScriptKind.TSX,
-	);
+function stringsInTsx(compiler, content, filename) {
+	using parsedFile = compiler.createSourceFile(filename, content);
+	const { sourceFile: source } = parsedFile;
 	const values = [];
 	function visit(node) {
 		if (
-			ts.isStringLiteral(node) ||
-			ts.isNoSubstitutionTemplateLiteral(node) ||
-			ts.isTemplateHead(node) ||
-			ts.isTemplateMiddle(node) ||
-			ts.isTemplateTail(node)
+			isStringLiteral(node) ||
+			isNoSubstitutionTemplateLiteral(node) ||
+			isTemplateHead(node) ||
+			isTemplateMiddle(node) ||
+			isTemplateTail(node)
 		) {
 			values.push({
 				text: node.text,
@@ -137,19 +139,20 @@ function stringsInTsx(content, filename) {
 					source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
 			});
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	}
 	visit(source);
 	return values;
 }
 
 async function main() {
+	using compiler = new API({ cwd: root });
 	const errors = [];
 	for (const directory of sourceDirectories) {
 		for await (const filename of sourceFiles(join(root, directory))) {
 			const content = await readFile(filename, "utf8");
 			const values = filename.endsWith(".tsx")
-				? stringsInTsx(content, filename)
+				? stringsInTsx(compiler, content, filename)
 				: [...content.matchAll(/@apply\s+(\S[^;]*);/gu)].map((match) => ({
 						text: match[1],
 						line: content.slice(0, match.index).split("\n").length,

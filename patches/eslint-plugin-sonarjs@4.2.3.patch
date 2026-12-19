@@ -1,0 +1,13 @@
+diff --git a/cjs/helpers/type.js b/cjs/helpers/type.js
+index 7009185a..601f8d22 100644
+--- a/cjs/helpers/type.js
++++ b/cjs/helpers/type.js
+@@ -42,7 +42,7 @@ exports.isObjectType = isObjectType;
+ exports.typeHasMethod = typeHasMethod;
+ exports.isIterable = isIterable;
+ exports.getFunctionParameterCount = getFunctionParameterCount;
+-const typescript_1 = __importDefault(require("typescript"));
++const typescript_1 = { default: require("typescript/sync") };
+ const ast_js_1 = require("./ast.js");
+ /**
+  * Returns true when `node` resolves to the built-in `Array` type.
