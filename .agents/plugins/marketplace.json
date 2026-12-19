@@ -17,6 +17,20 @@
 				"authentication": "ON_INSTALL"
 			},
 			"category": "Developer Tools"
+		},
+		{
+			"name": "pstack",
+			"source": {
+				"source": "git-subdir",
+				"url": "https://github.com/michael-denyer/pstack-claude.git",
+				"path": "./plugins/pstack",
+				"sha": "e7a33843782be4657b28b1207c24a51cb722d96e"
+			},
+			"policy": {
+				"installation": "AVAILABLE",
+				"authentication": "ON_INSTALL"
+			},
+			"category": "Developer Tools"
 		}
 	]
 }
