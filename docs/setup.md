@@ -20,6 +20,22 @@ fetch に失敗した場合や履歴が分岐している場合はセットア�
 作業ブランチの続きから開始する場合は、このセットアップによる更新が可能か確認してください。
 依存関係のインストールは上記 Quick Start に従います。
 
+## Codex で pstack を使う
+
+`s-private` の marketplace から [コミュニティ版 pstack](https://github.com/michael-denyer/pstack-claude/releases/tag/v1.0.0)
+を任意でインストールできます。
+
+1. Codex デスクトップでこのリポジトリを開き、Plugins の配布元から `s-private` を選びます。
+   一覧に出ない場合はアプリを再起動します。
+2. `pstack` を選んでインストールし、新しいチャットで `$` を入力して `poteto-mode (pstack)` を選びます。
+   `$pstack:poteto-mode` に続けて依頼内容を入力します。
+3. 初回は `Loading pstack routing` の `SessionStart` フックを未承認のままにし、スキルを手動で起動します。
+   利用時は `AGENTS.md` の作業手順と検証条件に従います。
+
+利用を終了するには、Plugins のインストール済み一覧で `pstack` をアンインストールします。
+更新時は [上流のリリース](https://github.com/michael-denyer/pstack-claude/releases) を確認し、
+`.agents/plugins/marketplace.json` の `pstack` の `source.sha` と上のリリースリンクを同じリリースに更新します。
+
 ## Static Documentation And UI Gallery
 
 GitHub Pages 用の静的成果物は `.pages/` に生成します。
