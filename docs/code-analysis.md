@@ -160,6 +160,8 @@ CI の `supplemental-lint` job で3種すべてを検査する。CI の mise act
 
 ## SonarQube Cloud（無料プランの試用）
 
+ローカルの Oxlint は `scripts/oxlint-sonarjs.mjs` から設定済みの SonarJS ルールを読み込む。SonarJS 全体を読み込むと旧 TypeScript API を使うルールも初期化されるため、ルールを追加するときはアダプターと `.oxlintrc.json` を更新する。
+
 既存のlint・jscpd・dependency-cruiserを維持し、追加の問題検出と品質の推移を2〜4週間評価する。
 Web・backend・共通packagesのTypeScript/JavaScriptを1つの非公開プロジェクトとして解析する。
 iOS、生成コード、依存パッケージ、ビルド成果物、Story、ベンチマークは対象外。

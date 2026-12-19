@@ -1,17 +1,35 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { API, ModuleKind } from "typescript/sync";
 import { describe, expect, test } from "vitest";
 
 const configPath = fileURLToPath(new URL("../tsconfig.json", import.meta.url));
-const config = ts.readConfigFile(configPath, ts.sys.readFile);
-const { options } = ts.parseJsonConfigFileContent(
-	config.config,
-	ts.sys,
-	fileURLToPath(new URL("../", import.meta.url)),
-);
-const compositionPath = fileURLToPath(
-	new URL("./api/composition.ts", import.meta.url),
-);
+const compositionDirectory = fileURLToPath(new URL("./api", import.meta.url));
+
+test("resolves Node types from Vercel's temporary compiler project", async () => {
+	const directory = await mkdtemp(join(tmpdir(), "backend-tsconfig-"));
+	const temporaryConfig = join(directory, "tsconfig.json");
+	try {
+		await writeFile(
+			temporaryConfig,
+			JSON.stringify({
+				extends: configPath,
+				files: [fileURLToPath(new URL("./index.ts", import.meta.url))],
+				include: [],
+			}),
+		);
+		using compiler = new API({ cwd: directory });
+		const { fileNames, options, errors } =
+			compiler.parseConfigFile(temporaryConfig);
+		expect(errors).toEqual([]);
+		using program = compiler.createProgram(fileNames, options);
+		expect(program.getProgramDiagnostics()).toEqual([]);
+	} finally {
+		await rm(directory, { recursive: true, force: true });
+	}
+});
 
 describe("backend core package resolution", () => {
 	test.each([
@@ -21,22 +39,20 @@ describe("backend core package resolution", () => {
 		"images/services/images-domain-service",
 		"notes/services/notes-domain-service",
 	])("resolves %s in Vercel and ESM type checking", (subpath) => {
+		using compiler = new API({ cwd: compositionDirectory });
+		const { options, errors } = compiler.parseConfigFile(configPath);
+		expect(errors).toEqual([]);
+		using resolver = compiler.createModuleResolver(options);
 		const specifier = `@s-hirano-ist/s-core/${subpath}`;
 		// Vercel's language service calls resolveModuleName without resolutionMode.
-		const vercelResolution = ts.resolveModuleName(
+		const vercelResolution = resolver.resolveModuleName(
 			specifier,
-			compositionPath,
-			options,
-			ts.sys,
+			compositionDirectory,
 		).resolvedModule;
-		const esmResolution = ts.resolveModuleName(
+		const esmResolution = resolver.resolveModuleName(
 			specifier,
-			compositionPath,
-			options,
-			ts.sys,
-			undefined,
-			undefined,
-			ts.ModuleKind.ESNext,
+			compositionDirectory,
+			ModuleKind.ESNext,
 		).resolvedModule;
 
 		expect(vercelResolution).toBeDefined();

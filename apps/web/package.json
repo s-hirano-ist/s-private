@@ -55,6 +55,7 @@
 		"postcss": "catalog:",
 		"react-scan": "0.5.7",
 		"tailwindcss": "catalog:",
+		"typescript": "catalog:",
 		"wrangler": "catalog:"
 	},
 	"private": true

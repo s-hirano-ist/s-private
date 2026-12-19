@@ -64,7 +64,7 @@
 			"name": "eslint-js",
 			"specifier": "oxlint-plugin-eslint"
 		},
-		"eslint-plugin-sonarjs",
+		{ "name": "sonarjs", "specifier": "./scripts/oxlint-sonarjs.mjs" },
 		"eslint-plugin-perfectionist",
 		{
 			"name": "unicorn-js",
