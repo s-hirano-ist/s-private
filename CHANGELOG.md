@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.19.1](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.19.0...s-private-v4.19.1) (2026-12-19)
+
+
+### Documentation
+
+* **application:** pin media lease loss between uploads ([60e475b](https://github.com/s-hirano-ist/s-private/commit/60e475b974885ebb91144c701fafdd822466b63b))
+* collect coverage from shared package source ([199f589](https://github.com/s-hirano-ist/s-private/commit/199f5892130d5d3ea352be64490679f9778c0245))
+
+
+### Maintenance
+
+* **application:** share leased media variant uploads ([18787ac](https://github.com/s-hirano-ist/s-private/commit/18787ac5e7e3669e96e535690652fd2f00c6534c))
+* **codex:** add pstack to project marketplace ([1d27b80](https://github.com/s-hirano-ist/s-private/commit/1d27b801db8d8745b6d2ccdd788ea6dedec5810c))
+* **codex:** pstack をプロジェクトの Plugins に追加 ([5231de2](https://github.com/s-hirano-ist/s-private/commit/5231de2238410b04e5beeefa8303917fc0dd25c3))
+* **codex:** pstack をプロジェクト作業に必須化 ([6f42fa4](https://github.com/s-hirano-ist/s-private/commit/6f42fa49cf33aa06e9d97ebc61daffbe562df557))
+* **codex:** require the pstack workflow ([e0f0d41](https://github.com/s-hirano-ist/s-private/commit/e0f0d418c3ef0e90f349e26b545567a7aa087ca9))
+* **knip:** register the pstack prompt hook ([f53ab03](https://github.com/s-hirano-ist/s-private/commit/f53ab0304f73f724cde81b613cef7ae7b1e72c31))
+* remove redundant agent and media prose ([1634de7](https://github.com/s-hirano-ist/s-private/commit/1634de71ff99e2185c61df740f38e6d658f64314))
+
 ## [4.19.0](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.18.4...s-private-v4.19.0) (2026-12-19)
 
 
