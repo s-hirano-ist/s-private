@@ -18,6 +18,7 @@
 			},
 			"entry": [
 				".harness/hooks/check-fix.mjs",
+				".harness/hooks/require-pstack.mjs",
 				"scripts/init-local-search.mjs"
 			],
 			"ignoreDependencies": ["@tailwindcss/typography"]
