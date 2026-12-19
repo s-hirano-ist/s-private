@@ -6,19 +6,11 @@ React Compiler (`reactCompiler: true`) が有効な環境で、コンポーネ�
 
 `@/components/common/dev/profiler-wrapper` が提供する開発専用の `<Profiler>` ラッパー。
 
-### Props
-
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `id` | `string` | (必須) | Profiler の識別子 |
-| `enabled` | `boolean` | `true` | `false` の場合は計測せず `children` をそのまま返す。本番で無効化に使う |
-| `threshold` | `number` | `16` | 警告閾値 (ms)。超過時に `console.warn` を出力 |
-| `onCollect` | `(result: ProfilerResult) => void` | - | プログラマティックにデータを収集するコールバック |
-| `children` | `React.ReactNode` | (必須) | 計測対象のコンポーネント |
+引数と既定値は [ProfilerWrapper の実装](../apps/web/src/components/common/dev/profiler-wrapper.tsx) を参照。
 
 ### Production での挙動
 
-`enabled` prop が `false` の場合、`children` をそのまま返しオーバーヘッドゼロ（デフォルトは `true`）。本番では呼び出し側で `enabled={process.env.NODE_ENV === "development"}` のように渡して無効化する（`BaseCardStackWrapper` での実例を参照）。
+`enabled` が `false` の場合は `<Profiler>` を描画せず、`children` を返す。本番で計測を無効にする例は [BaseCardStackWrapper](../apps/web/src/components/common/layouts/cards/base-card-stack.tsx) を参照。
 
 ### 使用例
 

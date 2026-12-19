@@ -11,7 +11,7 @@ Zenn記事「[Webサービス公開前のチェックリスト](https://zenn.dev
 
 ### 1. プロジェクト確認
 - プロジェクトの構成を把握
-- 使用している技術スタック（Auth0、Auth.js、Prisma等）を確認
+- 使用している技術スタック（Auth0、Better Auth、Prisma等）を確認
 - GitHub Issuesの既存課題を確認し重複を避ける
 
 ### 2. チェック実行
@@ -224,6 +224,6 @@ export const metadata: Metadata = {
 ## 注意事項
 - GitHub Issuesの既存課題と重複しないよう確認する
 - CRITICALとHIGHの問題を優先的に検出する
-- プロジェクト固有の設計（Auth0、Auth.js等）を考慮する
+- プロジェクト固有の設計（Auth0、Better Auth等）を考慮する
 - Next.js 16のベストプラクティスに従う
 - 過度な指摘を避け、実用的な改善を提案する

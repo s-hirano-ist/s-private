@@ -111,35 +111,7 @@ draft: false
 
 ## 5. ペイロード構造
 
-```typescript
-type ContentType = "articles" | "books" | "notes";
-
-type QdrantPayload = {
-  type: "markdown_note" | "bookmark_json";
-  content_type: ContentType;   // コンテンツ種別
-  top_heading: string;         // カテゴリ/見出しルート
-  doc_id: string;              // "file:{path}" or "db:{type}:{id}"
-  chunk_id: string;            // "{doc_id}#{index}"
-  title: string;               // セクションタイトル
-  url?: string;                // ブックマークのみ
-  heading_path: string[];      // 見出し階層パス
-  text: string;                // チャンクテキスト本文
-  search_context?: string[];   // 文書タイトル、書籍の著者やタグなど
-  search_text?: string;        // ハイブリッドコレクションのBM25索引用テキスト
-  content_hash: string;        // SHA256先頭16文字（変更検出用）
-};
-
-type SearchResult = {
-  score: number;
-  text: string;
-  title: string;
-  url?: string;
-  heading_path: string[];
-  type: "markdown_note" | "bookmark_json";
-  content_type: ContentType;
-  doc_id: string;
-};
-```
+チャンクと検索結果の項目は [config.ts](src/config.ts) の `QdrantPayload` と `SearchResult` を参照。ハイブリッド検索用の `search_text` は [保存時](src/qdrant-client.ts) に索引用ペイロードへ追加する。
 
 ## 6. Embedding
 
@@ -164,29 +136,10 @@ type SearchResult = {
 
 ## 8. Ingestパイプライン
 
-ソース: `packages/search/src/ingest.ts`, `packages/scripts/src/rag/ingest.ts`
+[Ingestの実装](src/ingest.ts) に入出力型、バッチサイズ、再試行間隔を定義する。[CLI](../scripts/src/rag/ingest.ts) がファイルを読み取り、チャンクを渡す。
 
-```text
-ファイル一覧(glob) → パース(chunker) → 変更検出(hash比較) → バッチEmbed(20件) → Qdrant Upsert
-```
-
-```typescript
-type IngestOptions = {
-  force?: boolean;  // true で変更検出をバイパスし全チャンクを再処理
-};
-
-type IngestResult = {
-  totalChunks: number;
-  changedChunks: number;
-  skippedChunks: number;
-};
-```
-
-- 変更検出: `content_hash` で差分のみ処理（`force: true` でバイパス可能）。ハイブリッド版は検索に使うメタデータとモデルも変更検出に含める。
-- 全入力の解析が成功し、変更を投入した後で孤立チャンクを削除する。
-- バッチサイズ: 20
-- リトライ: 最大3回、2秒間隔
-- バッチ間ディレイ: 100ms
+- 変更検出は `content_hash` を使う。`force: true` で全チャンクを再処理する。ハイブリッド版では検索用メタデータとモデルも変更検出に含める。
+- 全入力の解析と変更の投入が成功した後に、孤立チャンクを削除する。
 
 ## 9. 検索フロー
 
