@@ -7,11 +7,11 @@ import type { IStorageService } from "@s-hirano-ist/s-application/content/storag
 import type { EventDispatcher } from "@s-hirano-ist/s-application/events/ports";
 import type { IImagesCommandRepository } from "@s-hirano-ist/s-core/images/repositories/images-command-repository.interface";
 import type { ImagesDomainService } from "@s-hirano-ist/s-core/images/services/images-domain-service";
+import { uploadMediaVariants } from "@s-hirano-ist/s-application/content/media-upload";
 import {
 	withOperationPhase,
 	type OperationPhaseContext,
 } from "@s-hirano-ist/s-application/diagnostics/operation-phase-error";
-import { withStoragePhase } from "@s-hirano-ist/s-application/diagnostics/storage-phase-error";
 import {
 	directCommit,
 	type MutationCommit,
@@ -57,13 +57,11 @@ export async function createImage(
 			originalBuffer,
 		} = parsedData;
 
-		// Domain business rule validation
 		await withOperationPhase(
 			{ ...phaseContext, phase: "validate-domain" },
 			() => imagesDomainService.ensureNoDuplicate(path, userId),
 		);
 
-		// Create entity with value objects and domain event
 		const [image, event] = await withOperationPhase(
 			{ ...phaseContext, phase: "create-entity" },
 			async () =>
@@ -83,27 +81,12 @@ export async function createImage(
 			contentType,
 		};
 
-		await assertActive();
-		await withStoragePhase(
-			{
-				phase: "upload-original",
-				path: image.path,
-				isThumbnail: false,
-				additionalContext: storageContext,
-			},
-			() => storageService.uploadImage(image.path, originalBuffer, false),
+		await uploadMediaVariants(
+			{ path: image.path, originalBuffer, thumbnailBuffer },
+			storageService,
+			assertActive,
+			storageContext,
 		);
-		await assertActive();
-		await withStoragePhase(
-			{
-				phase: "upload-thumbnail",
-				path: image.path,
-				isThumbnail: true,
-				additionalContext: storageContext,
-			},
-			() => storageService.uploadImage(image.path, thumbnailBuffer, true),
-		);
-		// Cache invalidation is handled in repository
 		await assertActive();
 		await commit(async () => {
 			await withOperationPhase(
@@ -113,7 +96,6 @@ export async function createImage(
 			return image.id;
 		});
 
-		// Dispatch domain event
 		await withOperationPhase({ ...phaseContext, phase: "dispatch-event" }, () =>
 			eventDispatcher.dispatch(event),
 		);
@@ -128,7 +110,6 @@ export async function deleteImage(
 	deps: DeleteImageDeps,
 ): Promise<void> {
 	const { commandRepository, eventDispatcher } = deps;
-	// Cache invalidation is handled in repository
 	const { result, jobId } = await deps.transactions.run(async () => {
 		const deleted = await commandRepository.deleteById(id, userId);
 		const queuedId = deleted.path
@@ -139,7 +120,6 @@ export async function deleteImage(
 	if (jobId) await deps.deletionQueue.process(jobId);
 	const { path } = result;
 
-	// Dispatch domain event
 	await eventDispatcher.dispatch(
 		new ImageDeletedEvent({
 			path,

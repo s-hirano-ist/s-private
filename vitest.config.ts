@@ -5,7 +5,7 @@ import { defineConfig } from "vite-plus/test/config";
 
 const sourceAliases = ["application", "infrastructure"].map((name) => ({
 	find: new RegExp(
-		`^@s-hirano-ist/s-${name}/(rss|notifications|widget)/(.*)$`,
+		`^@s-hirano-ist/s-${name}/(batch|books|content|images|rss|notifications|widget)/(.*)$`,
 		"u",
 	),
 	replacement: fileURLToPath(

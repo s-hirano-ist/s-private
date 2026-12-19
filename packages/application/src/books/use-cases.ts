@@ -7,11 +7,11 @@ import type { IStorageService } from "@s-hirano-ist/s-application/content/storag
 import type { EventDispatcher } from "@s-hirano-ist/s-application/events/ports";
 import type { IBooksCommandRepository } from "@s-hirano-ist/s-core/books/repositories/books-command-repository.interface";
 import type { BooksDomainService } from "@s-hirano-ist/s-core/books/services/books-domain-service";
+import { uploadMediaVariants } from "@s-hirano-ist/s-application/content/media-upload";
 import {
 	withOperationPhase,
 	type OperationPhaseContext,
 } from "@s-hirano-ist/s-application/diagnostics/operation-phase-error";
-import { withStoragePhase } from "@s-hirano-ist/s-application/diagnostics/storage-phase-error";
 import {
 	directCommit,
 	type MutationCommit,
@@ -48,7 +48,6 @@ export async function createBook(
 		} = deps;
 		const booksDomainService = domainServiceFactory.createBooksDomainService();
 
-		// Domain business rule validation
 		await withOperationPhase(
 			{ ...phaseContext, phase: "validate-domain" },
 			() =>
@@ -66,39 +65,13 @@ export async function createBook(
 			isbn: parsedData.isbn,
 		};
 
-		// Upload image to MinIO (original + thumbnail)
-		await assertActive();
-		await withStoragePhase(
-			{
-				phase: "upload-original",
-				path: parsedData.path,
-				isThumbnail: false,
-				additionalContext: storageContext,
-			},
-			() =>
-				storageService.uploadImage(
-					parsedData.path,
-					parsedData.originalBuffer,
-					false,
-				),
-		);
-		await assertActive();
-		await withStoragePhase(
-			{
-				phase: "upload-thumbnail",
-				path: parsedData.path,
-				isThumbnail: true,
-				additionalContext: storageContext,
-			},
-			() =>
-				storageService.uploadImage(
-					parsedData.path,
-					parsedData.thumbnailBuffer,
-					true,
-				),
+		await uploadMediaVariants(
+			parsedData,
+			storageService,
+			assertActive,
+			storageContext,
 		);
 
-		// Create entity with value objects and domain event
 		const [book, event] = await withOperationPhase(
 			{ ...phaseContext, phase: "create-entity" },
 			async () =>
@@ -113,7 +86,6 @@ export async function createBook(
 				}),
 		);
 
-		// Persist (cache invalidation is handled in repository)
 		await assertActive();
 		await commit(async () => {
 			await withOperationPhase(
@@ -123,7 +95,6 @@ export async function createBook(
 			return book.id;
 		});
 
-		// Dispatch domain event
 		await withOperationPhase({ ...phaseContext, phase: "dispatch-event" }, () =>
 			eventDispatcher.dispatch(event),
 		);
@@ -138,7 +109,6 @@ export async function deleteBook(
 	deps: DeleteBookDeps,
 ): Promise<void> {
 	const { commandRepository, eventDispatcher } = deps;
-	// Cache invalidation is handled in repository
 	const { result, jobId } = await deps.transactions.run(async () => {
 		const deleted = await commandRepository.deleteById(id, userId);
 		const queuedId = deleted.imagePath
@@ -149,7 +119,6 @@ export async function deleteBook(
 	if (jobId) await deps.deletionQueue.process(jobId);
 	const { title } = result;
 
-	// Dispatch domain event
 	await eventDispatcher.dispatch(
 		new BookDeletedEvent({
 			title,
