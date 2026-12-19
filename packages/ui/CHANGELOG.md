@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.0.8](https://github.com/s-hirano-ist/s-private/compare/@s-hirano-ist/s-ui-v3.0.7...@s-hirano-ist/s-ui-v3.0.8) (2026-12-19)
+
+
+### Documentation
+
+* **ui:** cover native Tailwind class migration ([79dcbad](https://github.com/s-hirano-ist/s-private/commit/79dcbad5a21e4f531030547885803ed3a32d8d1f))
+
+
+### Maintenance
+
+* **deps:** migrate tooling to TypeScript 7.1 ([3972461](https://github.com/s-hirano-ist/s-private/commit/397246109d275e998f5dd1a45b94f465abfeddee))
+* **deps:** update npm dependencies ([0ae3b8e](https://github.com/s-hirano-ist/s-private/commit/0ae3b8e2ceb81c7402f962417f8fed3fa1b2f1f6))
+* **deps:** update npm dependencies ([c387019](https://github.com/s-hirano-ist/s-private/commit/c3870190136591c1c7b4dbc0f7151b79ee0d4c8e))
+
 ## [3.0.7](https://github.com/s-hirano-ist/s-private/compare/@s-hirano-ist/s-ui-v3.0.6...@s-hirano-ist/s-ui-v3.0.7) (2026-12-14)
 
 

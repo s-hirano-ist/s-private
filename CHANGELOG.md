@@ -2,6 +2,50 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.19.0](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.18.4...s-private-v4.19.0) (2026-12-19)
+
+
+### Features
+
+* **observability:** measure latency of content reads ([9b5cefc](https://github.com/s-hirano-ist/s-private/commit/9b5cefc20626b7889f694ece4e22061534abb7b6))
+
+
+### Bug Fixes
+
+* **backend:** resolve Node types in Vercel compiler projects ([70fda77](https://github.com/s-hirano-ist/s-private/commit/70fda779f226342a8455e9638c380b6218690a7f))
+* **ci:** regenerate the Renovate npm lockfile ([8b5959a](https://github.com/s-hirano-ist/s-private/commit/8b5959a33c109072407a58e42808f97fc44182e1))
+* **observability:** preserve pg callback return semantics ([137d6f7](https://github.com/s-hirano-ist/s-private/commit/137d6f7242c91d15c68cea7da01cab2f9a5d94d4))
+* **rss:** report upstream 403 responses as warnings ([f86c719](https://github.com/s-hirano-ist/s-private/commit/f86c719e82496aeb1fad30bdd2cfe7da00d87eb8))
+
+
+### Documentation
+
+* **observability:** cover pg acquisition outcomes ([4c33344](https://github.com/s-hirano-ist/s-private/commit/4c33344a04d850dd5270375b64214ec47ae49121))
+* **ui:** cover native Tailwind class migration ([79dcbad](https://github.com/s-hirano-ist/s-private/commit/79dcbad5a21e4f531030547885803ed3a32d8d1f))
+
+
+### Maintenance
+
+* **backend:** run Vercel functions in Singapore ([fe0ab2f](https://github.com/s-hirano-ist/s-private/commit/fe0ab2ff9b6d7312f2fbb743c174d337ccaaf6e3))
+* **deps:** migrate tooling to TypeScript 7.1 ([3972461](https://github.com/s-hirano-ist/s-private/commit/397246109d275e998f5dd1a45b94f465abfeddee))
+* **deps:** update dependency apple/swift-http-types to v1.9.0 ([247b975](https://github.com/s-hirano-ist/s-private/commit/247b975fd6cd8078032333adb2256a811a70ae73))
+* **deps:** update github actions dependencies ([c63d1f5](https://github.com/s-hirano-ist/s-private/commit/c63d1f56abc937965905561120b1a1775d3353c8))
+* **deps:** update npm dependencies ([0ae3b8e](https://github.com/s-hirano-ist/s-private/commit/0ae3b8e2ceb81c7402f962417f8fed3fa1b2f1f6))
+* **deps:** update npm dependencies ([c387019](https://github.com/s-hirano-ist/s-private/commit/c3870190136591c1c7b4dbc0f7151b79ee0d4c8e))
+* **deps:** update tooling dependencies ([71ea2d2](https://github.com/s-hirano-ist/s-private/commit/71ea2d215538e4ba2e099e7bce3a9ed20584b522))
+* **pnpm:** remove deprecated catalog pruning setting ([96c9657](https://github.com/s-hirano-ist/s-private/commit/96c965722e7bee718e2479068eccfeb68c4133b7))
+* **pnpm:** 非推奨のカタログ自動削除設定を外す ([fd8e425](https://github.com/s-hirano-ist/s-private/commit/fd8e42504229afbf99f3710857ed8346e09c37ef))
+* **renovate:** allow TypeScript updates beyond 7.1 ([d066afe](https://github.com/s-hirano-ist/s-private/commit/d066afe911b0aeeb50b4acbf8d1c52bbf760af77))
+* **renovate:** TypeScript 7.1 の更新制限を外す ([8a83df1](https://github.com/s-hirano-ist/s-private/commit/8a83df124a4c43dd3bd46f7c6471ae66799563cd))
+* 記事・RSSの遅延を計測しバックエンドをシンガポールへ移す ([2c9f2da](https://github.com/s-hirano-ist/s-private/commit/2c9f2daf6771ab9736ffe397134a7fce629c5fcc))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @s-hirano-ist/s-ui bumped to 3.0.8
+
 ## [4.18.4](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.18.3...s-private-v4.18.4) (2026-12-14)
 
 
