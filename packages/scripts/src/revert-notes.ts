@@ -5,7 +5,7 @@ import {
 	type UserId,
 } from "@s-hirano-ist/s-core/shared-kernel/entities/common-entity";
 import { createPrismaClient } from "@s-hirano-ist/s-database";
-import { createNotesCommandRepository } from "@s-hirano-ist/s-infrastructure/batch/notes-command-repository";
+import { createBatchCommandRepository } from "@s-hirano-ist/s-infrastructure/batch/batch-command-repository";
 import { runCli, cliNotifications } from "./lib/cli-observability.js";
 
 async function main() {
@@ -25,7 +25,7 @@ async function main() {
 	const userId: UserId = makeUserId(env.USERNAME_TO_EXPORT ?? "");
 
 	try {
-		const commandRepository = createNotesCommandRepository(prisma);
+		const commandRepository = createBatchCommandRepository(prisma, prisma.note);
 		const batchService = new NotesBatchApplicationService(commandRepository);
 
 		const result = await batchService.revertNotes(userId);
