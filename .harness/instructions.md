@@ -16,38 +16,6 @@ Next.js + TypeScript + Clean Architectureベースのコンテンツ管理シス
 - Skillを追加・削除したら `pnpm harness:sync` でリンクを同期し、`pnpm harness:check` で検証すること。
 - `apps/ios/`配下のSwiftUIアプリを変更、ビルド、テスト、Simulatorデバッグするときは`develop-ios-app` Skillを使用する。現在のworktree内のXcode projectとDerivedDataだけを使い、主checkoutや別worktreeの生成物を参照しないこと。
 
-## 技術スタック
-
-- Next.js (App Router, Server Actions) + Hono (共通backend)
-- TypeScript + Zod
-- Prisma + CockroachDB
-- Shadcn/ui + Tailwind CSS
-- Auth0 + Better Auth
-- Backblaze B2（本番・Preview）/ MinIO（ローカル開発用）、AWS SDK v3 / S3互換API
-- Qdrant（Vector Database）+ Qdrant Cloud Inference（本番・Preview）/ Hugging Face TEI（ローカル）
-
-## コマンド
-
-- `pnpm dev` - 開発サーバー
-- `pnpm build` - ビルド
-- `pnpm check:agent` - AIエージェント向けの標準完了検証（format、typecheck、lint、依存境界、packages build、test）
-- `pnpm test` - テスト実行
-- `pnpm lint` - oxlint（TypeScript/JavaScript、type-aware）+ ESLint（YAML/JSON）
-- `pnpm lint:fix` - oxlint + ESLint自動修正
-- `pnpm lint:md` - rumdl（Markdown）
-- `pnpm lint:secret` - Gitleaks（秘密情報）
-- `pnpm deps:check` - dependency-cruiser（Clean Architecture層境界の強制を含む）
-- `pnpm format` - Vite+経由のoxfmt（Prettier互換。フォーマット + import並べ替え + Tailwindクラス並べ替え。Biomeから移行済み）
-- `pnpm format:check` - Vite+経由のoxfmtフォーマットチェック（書き込みなし）
-- `pnpm --filter @s-hirano-ist/s-database prisma:migrate:diff` - 新規マイグレーションSQL生成（既存マイグレーション群とschema.prismaのdiff。ルートにスクリプトは無く packages/database にのみ存在。`--from-migrations` はシャドウDBを必要とする。`migrate dev` はクラウドの `crdb_internal_region` drift で失敗するため不使用）
-- `pnpm prisma:deploy` - マイグレーション適用（クラウドはこちらを使う）
-- `pnpm storybook` - Storybook起動
-- `pnpm storybook:agent` - AIエージェント向けにStorybookを非対話で空きポートに起動
-- `mise run ios:generate` - 現在のworktree内にXcodeプロジェクトを生成
-- `mise run ios:build` - iOS 27 Simulator向けビルド
-- `mise run ios:test` - iOS単体テストとUIテスト
-- `mise run ios:run` - iPhone 17 Simulatorへインストールして起動
-
 ## AIエージェントの作業完了
 
 - コードを変更したタスクでは、完了を報告する前に `pnpm check:agent` を成功させること。
@@ -60,53 +28,15 @@ Next.js + TypeScript + Clean Architectureベースのコンテンツ管理シス
 - 長時間タスクで自動的に実装・検証・修正を反復する場合だけ Codex の `/goal` を使い、目的、変更範囲、検証コマンド、停止条件を明記すること。
 - 外部承認や外部サービス障害で検証またはPR作成ができない場合は無限に再試行せず、実行済みの検証とブロッカーを報告すること。
 
-## ディレクトリ構造
-
-- `packages/core/` - ドメイン層（entities, repositories, services, shared-kernel）
-- `packages/ui/` - React 19汎用デザインシステム（Next.js・アプリ固有ロジック禁止、明示的subpath exports）
-- `packages/database/` - データベース層（Prisma ORM・マイグレーション）
-- `packages/notification/` - 通知サービス（Pushover）
-- `packages/storage/` - AWS SDK v3のS3互換ストレージクライアント
-- `packages/scripts/` - データ操作CLI・CLI用DI（リポジトリのビルド補助はルートの `scripts/`）
-- `packages/application/` - HTTP・CLIで共有するユースケース・入出力・port
-- `packages/infrastructure/` - Prisma・storage・画像処理・検索・配信adapter
-- `packages/image-processing/` - 共有画像処理
-- `apps/backend/` - Hono HTTP host・環境設定・DI・認証protocol・Cron入口
-- `packages/api-contracts/` - Hono + Zodの共通HTTP契約
-- `packages/api-client/` - Orval生成client・DTO・検証schema
-- `apps/web/src/application-services/` - WebのServer Action API adapter
-- `apps/web/src/infrastructures/` - Webのi18n・ブラウザ認証・セキュリティ
-- `apps/web/src/loaders/` - データローダー層
-- `packages/search/` - RAG検索ライブラリ（Qdrant・Embedding APIクライアント）
-- `apps/web/src/app/[locale]/` - Next.js App Router（i18n対応: en/ja）
-
-## 主要ドメイン
-
-`articles`, `notes`, `images`, `books` - 各コンテンツのCRUDと状態管理（UNEXPORTED → LAST_UPDATED → EXPORTED）
-
 ## 設計方針
 
 - Clean Architecture + ドメイン駆動設計
 - 共通Hono backendが `/api/v1` の認証・所有者検証・tenant context・ドメインルール・mutationを担う。WebのServer Actionは生成client呼び出しと表示結果変換を行う。
-- Webは薄いSSR/BFFとし、backend・core・DB・storageへの直接依存を禁止する。`BACKEND_URL` は必須で、埋め込みbackendへのfallbackは行わない。
+- Webの `BACKEND_URL` は必須。埋め込みbackendへのfallbackは設けない。
 - OpenAPIはGit管理し、OrvalとSwiftの生成ソースはGit管理せずbuild・typecheck前に再生成する。
 - 各ドメインは独立（cross-domain import禁止）
 - Zod schemaで入力バリデーション
 - 絶対パスimport必須（`../../*`禁止）
-
-## 外部サービス
-
-- CockroachDB Cloud + Prisma ORM
-- Backblaze B2（本番・Previewのオブジェクトストレージ）、MinIO（ローカル）
-- Sentry（エラー監視）+ Pushover（通知）
-- Auth0 + Better Auth（認証）
-- next-intl（i18n）
-- Qdrant Cloud Inference（本番・Previewのembedding）、Hugging Face TEI（ローカルDocker）
-- Qdrant（ベクトルデータベース）
-
-## 環境設定
-
-環境変数はローカル環境では`.env.local`、Preview/Production環境ではVercel Dashboardで管理します。Doppler MCPも環境変数管理に使用します。Miseがプロジェクトルートの`.env.local`を読み込み、`pnpm dev`がDocker依存サービスの起動、migration、検索初期化、独立backendとNext.js起動を順番に実行します。環境変数定義はWebの`apps/web/src/env.ts`とbackendの`apps/backend/src/env.ts`を参照してください。初回セットアップ: `mise install` → `pnpm install` → `pnpm dev`。
 
 ## 詳細資料
 

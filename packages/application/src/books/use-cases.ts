@@ -48,7 +48,6 @@ export async function createBook(
 		} = deps;
 		const booksDomainService = domainServiceFactory.createBooksDomainService();
 
-		// Domain business rule validation
 		await withOperationPhase(
 			{ ...phaseContext, phase: "validate-domain" },
 			() =>
@@ -66,7 +65,6 @@ export async function createBook(
 			isbn: parsedData.isbn,
 		};
 
-		// Upload image to MinIO (original + thumbnail)
 		await assertActive();
 		await withStoragePhase(
 			{
@@ -98,7 +96,6 @@ export async function createBook(
 				),
 		);
 
-		// Create entity with value objects and domain event
 		const [book, event] = await withOperationPhase(
 			{ ...phaseContext, phase: "create-entity" },
 			async () =>
@@ -113,7 +110,6 @@ export async function createBook(
 				}),
 		);
 
-		// Persist (cache invalidation is handled in repository)
 		await assertActive();
 		await commit(async () => {
 			await withOperationPhase(
@@ -123,7 +119,6 @@ export async function createBook(
 			return book.id;
 		});
 
-		// Dispatch domain event
 		await withOperationPhase({ ...phaseContext, phase: "dispatch-event" }, () =>
 			eventDispatcher.dispatch(event),
 		);
@@ -138,7 +133,6 @@ export async function deleteBook(
 	deps: DeleteBookDeps,
 ): Promise<void> {
 	const { commandRepository, eventDispatcher } = deps;
-	// Cache invalidation is handled in repository
 	const { result, jobId } = await deps.transactions.run(async () => {
 		const deleted = await commandRepository.deleteById(id, userId);
 		const queuedId = deleted.imagePath
@@ -149,7 +143,6 @@ export async function deleteBook(
 	if (jobId) await deps.deletionQueue.process(jobId);
 	const { title } = result;
 
-	// Dispatch domain event
 	await eventDispatcher.dispatch(
 		new BookDeletedEvent({
 			title,

@@ -57,13 +57,11 @@ export async function createImage(
 			originalBuffer,
 		} = parsedData;
 
-		// Domain business rule validation
 		await withOperationPhase(
 			{ ...phaseContext, phase: "validate-domain" },
 			() => imagesDomainService.ensureNoDuplicate(path, userId),
 		);
 
-		// Create entity with value objects and domain event
 		const [image, event] = await withOperationPhase(
 			{ ...phaseContext, phase: "create-entity" },
 			async () =>
@@ -103,7 +101,6 @@ export async function createImage(
 			},
 			() => storageService.uploadImage(image.path, thumbnailBuffer, true),
 		);
-		// Cache invalidation is handled in repository
 		await assertActive();
 		await commit(async () => {
 			await withOperationPhase(
@@ -113,7 +110,6 @@ export async function createImage(
 			return image.id;
 		});
 
-		// Dispatch domain event
 		await withOperationPhase({ ...phaseContext, phase: "dispatch-event" }, () =>
 			eventDispatcher.dispatch(event),
 		);
@@ -128,7 +124,6 @@ export async function deleteImage(
 	deps: DeleteImageDeps,
 ): Promise<void> {
 	const { commandRepository, eventDispatcher } = deps;
-	// Cache invalidation is handled in repository
 	const { result, jobId } = await deps.transactions.run(async () => {
 		const deleted = await commandRepository.deleteById(id, userId);
 		const queuedId = deleted.path
@@ -139,7 +134,6 @@ export async function deleteImage(
 	if (jobId) await deps.deletionQueue.process(jobId);
 	const { path } = result;
 
-	// Dispatch domain event
 	await eventDispatcher.dispatch(
 		new ImageDeletedEvent({
 			path,
