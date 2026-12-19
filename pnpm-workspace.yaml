@@ -100,7 +100,6 @@ catalog:
   zod: 4.6.7
 
 catalogMode: prefer
-catalogPrune: true
 savePrefix: ''
 
 # Security fixes outside the versions currently selected by upstream packages.
