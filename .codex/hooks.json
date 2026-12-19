@@ -1,6 +1,18 @@
 {
-	"description": "Shared repository validation hook for Codex.",
+	"description": "Required pstack workflow and repository validation for Codex.",
 	"hooks": {
+		"UserPromptSubmit": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"$(git rev-parse --show-toplevel)/.harness/hooks/require-pstack.mjs\"",
+						"timeout": 10,
+						"statusMessage": "Checking required pstack invocation"
+					}
+				]
+			}
+		],
 		"Stop": [
 			{
 				"hooks": [

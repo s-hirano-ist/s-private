@@ -4,6 +4,7 @@ Next.js + TypeScript + Clean Architectureベースのコンテンツ管理シス
 `docs/**` にはより詳細な設計等のルールが記載されています。必要に応じて参照してください。
 また、新たな設計パターンを追加する場合は、`docs/**` の設計該当箇所に適宜内容を追加してください。
 
+- Codex での作業は `pstack@s-private` の `$pstack:poteto-mode` から開始する。スキルを読み込めない場合や適用できない場合は、その旨を伝えて停止する。pstack のプレイブックにもこのリポジトリの作業手順と検証条件を適用する。
 - UI、frontend、Reactの開発前に、必ず現在のworktreeで`pnpm exec storybook skills stories`を実行し、その指示に従うこと。コンポーネントまたはstoryを作成・編集する前には`pnpm exec storybook skills write-story`も実行すること。
 - Storybookの調査、変更検出、テスト、レビューには`pnpm exec storybook tools ...`を使用する。直接Storybook MCPツールが公開されていることを前提にしない。`[requires running Storybook]`と表示される操作でのみ`pnpm storybook:agent`を起動し、ポートを固定せず、現在のworktreeからCLIに対象instanceを解決させること。
 - 新しい worktree で実装を始める前に `git fetch origin main` を実行し、作業起点が最新の `origin/main` を含むことを確認する。含まない場合は、既存の変更を保護したうえで `origin/main` を取り込んでから編集する。worktree 作成時の自動更新を前提にしないこと。

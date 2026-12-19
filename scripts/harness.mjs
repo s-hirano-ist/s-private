@@ -275,6 +275,28 @@ function validateHookConfiguration() {
 	if (!claudeCommand?.includes(".harness/hooks/check-fix.mjs")) {
 		errors.push("Stop hooks must invoke the canonical check-fix hook.");
 	}
+	const promptHooks = codexHooks.hooks?.UserPromptSubmit;
+	if (
+		!promptHooks?.some((group) =>
+			group.hooks?.some((hook) =>
+				hook.command?.includes(".harness/hooks/require-pstack.mjs"),
+			),
+		)
+	) {
+		errors.push("Codex must run the required pstack hook before submission.");
+	}
+	const marketplace = readJson(
+		path.join(repoRoot, ".agents", "plugins", "marketplace.json"),
+	);
+	if (
+		!marketplace?.plugins?.some(
+			(plugin) =>
+				plugin.name === "pstack" &&
+				plugin.policy?.installation === "INSTALLED_BY_DEFAULT",
+		)
+	) {
+		errors.push("The repository marketplace must install pstack by default.");
+	}
 }
 
 function validateLink(linkPath, targetPath) {

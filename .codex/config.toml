@@ -1,5 +1,9 @@
 [features]
 goals = true
+hooks = true
+
+[plugins."pstack@s-private"]
+enabled = true
 
 [plugins."build-ios-apps@s-private"]
 enabled = true

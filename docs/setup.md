@@ -22,17 +22,18 @@ fetch に失敗した場合や履歴が分岐している場合はセットア�
 
 ## Codex で pstack を使う
 
-`s-private` の marketplace から [コミュニティ版 pstack](https://github.com/michael-denyer/pstack-claude/releases/tag/v1.0.0)
-を任意でインストールできます。
+このリポジトリの Codex 作業には、`s-private` の marketplace で配布する
+[コミュニティ版 pstack](https://github.com/michael-denyer/pstack-claude/releases/tag/v1.0.0) が必要です。
+信頼済みプロジェクトでは既定のインストール対象になり、プロジェクト設定で有効になります。
 
-1. Codex デスクトップでこのリポジトリを開き、Plugins の配布元から `s-private` を選びます。
-   一覧に出ない場合はアプリを再起動します。
-2. `pstack` を選んでインストールし、新しいチャットで `$` を入力して `poteto-mode (pstack)` を選びます。
-   `$pstack:poteto-mode` に続けて依頼内容を入力します。
-3. 初回は `Loading pstack routing` の `SessionStart` フックを未承認のままにし、スキルを手動で起動します。
+1. Codex でこのリポジトリを信頼済みとして開き、Plugins の `s-private` に `pstack` が表示されることを確認します。
+   スキルが見つからない場合は、同じ配布元で `pstack` をインストールして新しいセッションを開きます。
+2. Codex CLI の `/hooks` でプロジェクトの `Checking required pstack invocation` を確認し、信頼します。
+   このフックは、信頼されたローカル Codex で pstack の未導入や指定漏れを検出して送信を止めます。
+3. 依頼と作業中の追加指示は、毎回 `$pstack:poteto-mode` から始めます。
+   デスクトップでは `$` メニューの `poteto-mode (pstack)` を先頭に挿入できます。
    利用時は `AGENTS.md` の作業手順と検証条件に従います。
 
-利用を終了するには、Plugins のインストール済み一覧で `pstack` をアンインストールします。
 更新時は [上流のリリース](https://github.com/michael-denyer/pstack-claude/releases) を確認し、
 `.agents/plugins/marketplace.json` の `pstack` の `source.sha` と上のリリースリンクを同じリリースに更新します。
 
