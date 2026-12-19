@@ -1,6 +1,6 @@
 ---
 name: review-ddd-structure
-description: packages/core・apps/backend・apps/web/srcのディレクトリ構造や依存方向をDDDとClean Architectureの観点でレビューし、改善候補をGitHub Issuesへ記録する。レイヤー境界や構成の監査を依頼されたときに使用する。
+description: DDDとClean Architectureの観点からレイヤーの配置と依存方向をレビューし、改善候補をGitHub Issuesへ記録する。レイヤー境界や構成の監査を依頼されたときに使用する。
 ---
 
 # Review DDD Structure Skill
@@ -19,8 +19,9 @@ description: packages/core・apps/backend・apps/web/srcのディレクトリ構
 
 #### レイヤー分離
 - **ドメイン層** (`packages/core/`): entities, events, repositories, services, types, shared-kernel
-- **アプリケーション層** (`apps/backend/src/{domain}/`): ユースケース
-- **インフラ層** (`apps/backend/`): repository等の技術的実装。`apps/backend/`で構成する
+- **アプリケーション層** (`packages/application/src/`): ユースケースと依存先の port
+- **インフラ層** (`packages/infrastructure/src/`): 永続化・外部サービスの adapter
+- **HTTP host** (`apps/backend/src/`): 依存の組み立てと HTTP の入口
 - **プレゼンテーション層** (`apps/web/src/app/` = Next.js App Router のルート/ページ、`apps/web/src/components/` および `packages/ui/` = UIコンポーネント)
 
 Webの `apps/web/src/application-services/` は生成API clientのadapterとし、core・backend・DBへの直接依存を禁止する。

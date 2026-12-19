@@ -12,8 +12,7 @@ Next.jsアプリ（`s-private-app`）のクライアントバンドルサイズ�
 ### 1. ビルド＆分析
 
 ```bash
-# 最新のビルドを実施
-pnpm --filter s-private-app build
+SKIP_ENV_VALIDATION=true pnpm build
 ```
 
 ビルドが完了するまで待機する。
