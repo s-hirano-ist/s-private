@@ -22,20 +22,6 @@ import {
  *               UNEXPORTED (revert)
  * ```
  *
- * @example
- * ```typescript
- * const commandRepo = createArticlesCommandRepository(prisma);
- * const batchService = new ArticlesBatchApplicationService(commandRepo);
- *
- * // Reset: finalize previous batch and mark new items
- * const result = await batchService.resetArticles(userId);
- * console.log(`Finalized: ${result.finalized.count}, Marked: ${result.marked.count}`);
- *
- * // Revert: undo the marking if something went wrong
- * const revertResult = await batchService.revertArticles(userId);
- * console.log(`Reverted: ${revertResult.count}`);
- * ```
- *
  * @see {@link IBatchCommandRepository} for repository interface
  * @see {@link ResetStatusResult} for reset operation result
  */
