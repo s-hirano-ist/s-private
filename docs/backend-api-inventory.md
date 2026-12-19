@@ -4,36 +4,9 @@ Issue #2812 のHTTP入口と共通化判断。契約の正本は [OpenAPI](opena
 
 ## 共通API
 
-以下は `/api/v1` 配下の36操作。原則としてBearerまたはWeb session cookieを使い、共通middlewareで所有者・tenantを確立する。Cookieによる変更操作には信頼済みOriginが必要。`GET /session` はWeb session cookieのみを受け付ける。
+[OpenAPI の `paths`](openapi/backend-v1.json) に `/api/v1` の全操作を定義する。原則としてBearerまたはWeb session cookieを使い、共通middlewareで所有者・tenantを確立する。Cookieによる変更操作には信頼済みOriginが必要。`GET /session` はWeb session cookieのみを受け付ける。
 
 JSON request bodyは4 MiB、upload chunkは `uploadChunkSize`（1 MiB）まで。JSON制限の対象は契約のrequest bodyから導出する。JSON成功応答は `jsonResponse` で契約検証・余分な項目の除去・status付き返却を行い、不正な出力は500として監視へ送る。204とmedia streamは専用処理とする。
-
-| メソッド | パス | 用途 | 処理先 |
-| --- | --- | --- | --- |
-| GET | `/articles`, `/notes`, `/images`, `/books` | 状態別一覧（4操作） | `reads.page(domain)` |
-| GET | `/articles/count`, `/notes/count`, `/images/count`, `/books/count` | 状態別件数（4操作） | `reads.count(domain)` |
-| GET | `/articles/{id}`, `/notes/{id}`, `/images/{id}`, `/books/{id}` | 詳細（4操作） | `reads.detail(domain)` |
-| DELETE | `/articles/{id}`, `/notes/{id}`, `/images/{id}`, `/books/{id}` | UNEXPORTEDのみ削除（4操作） | `writes.remove(domain)` |
-| POST | `/articles` | 冪等な記事作成 | `writes.article` |
-| POST | `/notes` | 冪等なノート作成 | `writes.note` |
-| GET | `/books/isbn/{isbn}` | ISBN検索 | `reads.lookup(books)` |
-| GET | `/notes/title/{title}` | タイトル検索 | `reads.lookup(notes)` |
-| GET | `/categories` | カテゴリ一覧 | `reads.categories` |
-| GET | `/sync/head` | 同期開始cursor | `reads.head` |
-| GET | `/sync/snapshot` | 初回同期のページ取得 | `reads.snapshot` |
-| GET | `/sync/changes` | 差分同期 | `reads.changes` |
-| GET | `/search` | 横断検索 | `reads.search` |
-| POST | `/uploads` | upload作成・再開 | `uploads.start` |
-| GET | `/uploads/{id}` | upload状態 | `uploads.get` |
-| DELETE | `/uploads/{id}` | upload取消 | `uploads.cancel` |
-| PUT | `/uploads/{id}/chunks/{part}` | 分割binary送信 | `uploads.put` |
-| POST | `/uploads/{id}/complete` | upload完了・コンテンツ作成 | `uploads.complete` |
-| GET | `/media/{domain}/{id}/{variant}` | 原本・縮小画像stream | `reads.media` |
-| GET | `/session` | Web session取得 | `context.session` |
-| POST | `/push/subscriptions/status` | Push登録状態 | `push.status` |
-| POST | `/push/subscriptions` | Push登録 | `push.subscribe` |
-| DELETE | `/push/subscriptions` | Push解除 | `push.unsubscribe` |
-| POST | `/push/test` | Pushテスト送信 | `push.test` |
 
 ## Host固有の入口
 

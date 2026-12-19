@@ -44,15 +44,7 @@ pnpm exec storybook tools test run
 
 ## AI Agent Completion Checks
 
-`pnpm check:agent` is the standard completion gate for code changes made by an AI agent. It fails fast and runs the following checks in order:
-
-1. Formatting check
-2. OpenAPI snapshot check and client generation
-3. Type checking with environment validation skipped
-4. Type-aware linting with environment validation skipped
-5. Clean Architecture dependency checks
-6. Workspace package builds required by the test suite
-7. All Vitest projects, including Storybook browser tests
+Run `pnpm check:agent` before completing code changes. The command stops at the first failure. See the `check:agent` script in [package.json](../package.json) for the check order.
 
 Install dependencies with `pnpm install --frozen-lockfile` before running the command. Add checks that are specific to the change when necessary. For example, run `pnpm build` for application build or environment configuration changes, Prisma checks for database changes, and Playwright tests for E2E behavior.
 
