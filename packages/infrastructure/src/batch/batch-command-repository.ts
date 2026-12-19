@@ -10,26 +10,22 @@ import type {
 } from "@s-hirano-ist/s-core/shared-kernel/entities/common-entity";
 import { type Status, withTransactionRetry } from "@s-hirano-ist/s-database";
 
-type PrismaClientLike = {
+type StatusModel = {
+	updateMany(args: {
+		data: { exportedAt?: Date; status: Status };
+		where: { status: Status; userId: string };
+	}): Promise<{ count: number }>;
+};
+
+type BatchTransactionClient = {
 	$transaction: <T extends Promise<{ count: number }>[]>(
 		queries: [...T],
 	) => Promise<{ [K in keyof T]: { count: number } }>;
-	note: {
-		updateMany: (args: {
-			data: { exportedAt?: Date; status: Status };
-			where: { status: Status; userId: string };
-		}) => Promise<{ count: number }>;
-	};
 };
 
-/**
- * Creates a Notes batch command repository for bulk operations.
- *
- * @param prisma - The Prisma client or transaction client
- * @returns An IBatchCommandRepository implementation for notes
- */
-export function createNotesCommandRepository(
-	prisma: PrismaClientLike,
+export function createBatchCommandRepository(
+	prisma: BatchTransactionClient,
+	model: StatusModel,
 ): IBatchCommandRepository {
 	return {
 		async bulkUpdateStatus(
@@ -37,14 +33,14 @@ export function createNotesCommandRepository(
 		): Promise<BulkUpdateResult> {
 			const { userId, fromStatus, toStatus, exportedAt } = params;
 
-			const result = await prisma.note.updateMany({
+			const result = await model.updateMany({
 				where: {
-					userId: userId,
+					userId,
 					status: fromStatus,
 				},
 				data: {
 					status: toStatus,
-					...(exportedAt && { exportedAt: exportedAt }),
+					...(exportedAt && { exportedAt }),
 				},
 			});
 
@@ -57,19 +53,19 @@ export function createNotesCommandRepository(
 		): Promise<ResetStatusResult> {
 			const [finalized, marked] = await withTransactionRetry(() =>
 				prisma.$transaction([
-					prisma.note.updateMany({
+					model.updateMany({
 						where: {
-							userId: userId,
+							userId,
 							status: "LAST_UPDATED",
 						},
 						data: {
 							status: "EXPORTED",
-							exportedAt: exportedAt,
+							exportedAt,
 						},
 					}),
-					prisma.note.updateMany({
+					model.updateMany({
 						where: {
-							userId: userId,
+							userId,
 							status: "UNEXPORTED",
 						},
 						data: {

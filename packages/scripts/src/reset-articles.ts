@@ -5,7 +5,7 @@ import {
 	type UserId,
 } from "@s-hirano-ist/s-core/shared-kernel/entities/common-entity";
 import { createPrismaClient } from "@s-hirano-ist/s-database";
-import { createArticlesCommandRepository } from "@s-hirano-ist/s-infrastructure/batch/articles-command-repository";
+import { createBatchCommandRepository } from "@s-hirano-ist/s-infrastructure/batch/batch-command-repository";
 import { runCli, cliNotifications } from "./lib/cli-observability.js";
 
 async function main() {
@@ -27,7 +27,10 @@ async function main() {
 	async function resetArticles() {
 		// DDD: Create repository and domain service
 		// Transaction is handled internally by repository's resetStatus method
-		const commandRepository = createArticlesCommandRepository(prisma);
+		const commandRepository = createBatchCommandRepository(
+			prisma,
+			prisma.article,
+		);
 		const batchService = new ArticlesBatchApplicationService(commandRepository);
 
 		// Execute batch reset through domain service

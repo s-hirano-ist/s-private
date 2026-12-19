@@ -5,7 +5,7 @@ import {
 	type UserId,
 } from "@s-hirano-ist/s-core/shared-kernel/entities/common-entity";
 import { createPrismaClient } from "@s-hirano-ist/s-database";
-import { createImagesCommandRepository } from "@s-hirano-ist/s-infrastructure/batch/images-command-repository";
+import { createBatchCommandRepository } from "@s-hirano-ist/s-infrastructure/batch/batch-command-repository";
 import { runCli, cliNotifications } from "./lib/cli-observability.js";
 
 async function main() {
@@ -27,7 +27,10 @@ async function main() {
 	async function resetImages() {
 		// DDD: Create repository and domain service
 		// Transaction is handled internally by repository's resetStatus method
-		const commandRepository = createImagesCommandRepository(prisma);
+		const commandRepository = createBatchCommandRepository(
+			prisma,
+			prisma.image,
+		);
 		const batchService = new ImagesBatchApplicationService(commandRepository);
 
 		const result = await batchService.resetImages(userId);
