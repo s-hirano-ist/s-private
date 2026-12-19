@@ -171,7 +171,7 @@ blockExoticSubdeps: true
 
 ### Workspace Catalog
 
-複数workspaceで同じバージョンを使う外部依存は、`pnpm-workspace.yaml`のdefault catalogを正本とし、各`package.json`から`catalog:`で参照する。`catalogMode: prefer`は既存catalogと互換な追加・更新で再利用を優先し、`catalogPrune: true`は未使用エントリを削除する。公開APIを表すpeer dependencyの範囲と、ローカル依存を表す`workspace:*`はcatalogへ移さない。
+複数workspaceで同じバージョンを使う外部依存は、`pnpm-workspace.yaml`のdefault catalogを正本とし、各`package.json`から`catalog:`で参照する。`catalogMode: prefer`は既存catalogと互換な追加・更新で再利用を優先する。Renovateが更新できる平坦な`catalog`形式を使い、最後の参照を削除するときは対応するcatalogエントリも削除する。公開APIを表すpeer dependencyの範囲と、ローカル依存を表す`workspace:*`はcatalogへ移さない。
 
 ### Frozen Lockfiles in CI/CD
 
