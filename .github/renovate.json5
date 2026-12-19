@@ -83,11 +83,6 @@
 			rangeStrategy: "replace",
 		},
 		{
-			// Keep the native compiler on the minor supported by the documentation and mutation tooling.
-			matchPackageNames: ["typescript"],
-			allowedVersions: "7.1.x",
-		},
-		{
 			// ESLint, Execa and other consumers of this override use the v7 API.
 			matchManagers: ["npm"],
 			matchPackageNames: ["cross-spawn"],
