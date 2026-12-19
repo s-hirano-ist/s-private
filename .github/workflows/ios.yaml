@@ -42,7 +42,7 @@ jobs:
       - name: Install XcodeGen
         uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.10
+          version: 2026.12.13
           install_args: aqua:yonaskolb/XcodeGen
 
       - name: Verify complete test distribution
