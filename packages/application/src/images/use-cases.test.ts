@@ -79,6 +79,29 @@ test("persists the owner only after both objects have been stored", async () => 
 		}),
 	);
 });
+test("stops before writing the thumbnail when the media lock is lost", async () => {
+	const f = fixture();
+	const lockError = new Error("media lock lost");
+	const assertActive = vi
+		.fn<() => Promise<void>>()
+		.mockResolvedValue(undefined);
+	f.deps.mediaLock.run = async (_domain, _path, work) => work(assertActive);
+	f.uploadImage.mockImplementationOnce(async () => {
+		assertActive.mockRejectedValue(lockError);
+	});
+
+	await expect(createImage(input, f.deps, { action: "addImage" })).rejects.toBe(
+		lockError,
+	);
+
+	expect(f.uploadImage).toHaveBeenCalledExactlyOnceWith(
+		input.path,
+		input.originalBuffer,
+		false,
+	);
+	expect(f.create).not.toHaveBeenCalled();
+	expect(f.dispatch).not.toHaveBeenCalled();
+});
 test("rejects duplicates before writing any object, record or event", async () => {
 	const f = fixture();
 	f.ensureNoDuplicate.mockRejectedValue(new DuplicateError());
