@@ -603,8 +603,8 @@ afterSubmit={(response) => toast[response.success ? "success" : "error"](message
 
 | ファイル | 内容 |
 |---------|------|
-| `/app/src/components/common/forms/generic-form-wrapper.tsx` | Next.js Server Action用`GenericFormWrapper` + `useFormValues`（アプリ固有） |
-| `/app/src/components/common/forms/fields/` | 値復元とi18nを扱うアプリ用フィールド |
+| [generic-form-wrapper.tsx](../apps/web/src/components/common/forms/generic-form-wrapper.tsx) | Next.js Server Action用`GenericFormWrapper` + `useFormValues`（アプリ固有） |
+| [フォームフィールド](../apps/web/src/components/common/forms/fields/) | 値復元とi18nを扱うアプリ用フィールド |
 | `/packages/ui/src/field.tsx` | 状態管理を持たない汎用Field compound components |
 
 ## Cache Invalidation Pattern
