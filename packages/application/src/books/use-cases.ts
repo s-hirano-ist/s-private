@@ -7,11 +7,11 @@ import type { IStorageService } from "@s-hirano-ist/s-application/content/storag
 import type { EventDispatcher } from "@s-hirano-ist/s-application/events/ports";
 import type { IBooksCommandRepository } from "@s-hirano-ist/s-core/books/repositories/books-command-repository.interface";
 import type { BooksDomainService } from "@s-hirano-ist/s-core/books/services/books-domain-service";
+import { uploadMediaVariants } from "@s-hirano-ist/s-application/content/media-upload";
 import {
 	withOperationPhase,
 	type OperationPhaseContext,
 } from "@s-hirano-ist/s-application/diagnostics/operation-phase-error";
-import { withStoragePhase } from "@s-hirano-ist/s-application/diagnostics/storage-phase-error";
 import {
 	directCommit,
 	type MutationCommit,
@@ -65,35 +65,11 @@ export async function createBook(
 			isbn: parsedData.isbn,
 		};
 
-		await assertActive();
-		await withStoragePhase(
-			{
-				phase: "upload-original",
-				path: parsedData.path,
-				isThumbnail: false,
-				additionalContext: storageContext,
-			},
-			() =>
-				storageService.uploadImage(
-					parsedData.path,
-					parsedData.originalBuffer,
-					false,
-				),
-		);
-		await assertActive();
-		await withStoragePhase(
-			{
-				phase: "upload-thumbnail",
-				path: parsedData.path,
-				isThumbnail: true,
-				additionalContext: storageContext,
-			},
-			() =>
-				storageService.uploadImage(
-					parsedData.path,
-					parsedData.thumbnailBuffer,
-					true,
-				),
+		await uploadMediaVariants(
+			parsedData,
+			storageService,
+			assertActive,
+			storageContext,
 		);
 
 		const [book, event] = await withOperationPhase(

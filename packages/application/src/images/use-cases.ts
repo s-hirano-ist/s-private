@@ -7,11 +7,11 @@ import type { IStorageService } from "@s-hirano-ist/s-application/content/storag
 import type { EventDispatcher } from "@s-hirano-ist/s-application/events/ports";
 import type { IImagesCommandRepository } from "@s-hirano-ist/s-core/images/repositories/images-command-repository.interface";
 import type { ImagesDomainService } from "@s-hirano-ist/s-core/images/services/images-domain-service";
+import { uploadMediaVariants } from "@s-hirano-ist/s-application/content/media-upload";
 import {
 	withOperationPhase,
 	type OperationPhaseContext,
 } from "@s-hirano-ist/s-application/diagnostics/operation-phase-error";
-import { withStoragePhase } from "@s-hirano-ist/s-application/diagnostics/storage-phase-error";
 import {
 	directCommit,
 	type MutationCommit,
@@ -81,25 +81,11 @@ export async function createImage(
 			contentType,
 		};
 
-		await assertActive();
-		await withStoragePhase(
-			{
-				phase: "upload-original",
-				path: image.path,
-				isThumbnail: false,
-				additionalContext: storageContext,
-			},
-			() => storageService.uploadImage(image.path, originalBuffer, false),
-		);
-		await assertActive();
-		await withStoragePhase(
-			{
-				phase: "upload-thumbnail",
-				path: image.path,
-				isThumbnail: true,
-				additionalContext: storageContext,
-			},
-			() => storageService.uploadImage(image.path, thumbnailBuffer, true),
+		await uploadMediaVariants(
+			{ path: image.path, originalBuffer, thumbnailBuffer },
+			storageService,
+			assertActive,
+			storageContext,
 		);
 		await assertActive();
 		await commit(async () => {
