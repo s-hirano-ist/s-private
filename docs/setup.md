@@ -37,6 +37,16 @@ fetch に失敗した場合や履歴が分岐している場合はセットア�
 更新時は [上流のリリース](https://github.com/michael-denyer/pstack-claude/releases) を確認し、
 `.agents/plugins/marketplace.json` の `pstack` の `source.sha` と上のリリースリンクを同じリリースに更新します。
 
+### pstack で PR を監視する
+
+Codex のシェルで `bun --version` と `gh auth status` が成功し、`gh` で対象リポジトリを読み取れることを確認します。
+同梱の監視スクリプトを初めて実行する際は、公開 npm レジストリから依存関係を取得できる必要があります。
+
+pstack の Babysit プレイブックを使います。状態だけを確認するときは、同梱の `watch-pr` に `--status-only` を渡します。
+push 後は `gh pr view <PR番号> --json headRefOid` で最新 SHA を取得し、`--head` に指定します。
+`gh pr checks <PR番号> --watch` で必須チェックと変更に関係する CI の結果を確認します。
+GitHub Actions が失敗した場合は `gh run view <実行ID> --log-failed`、外部チェックが失敗した場合はチェックの詳細リンクを開きます。
+
 ## Static Documentation And UI Gallery
 
 GitHub Pages 用の静的成果物は `.pages/` に生成します。
