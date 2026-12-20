@@ -1,4 +1,7 @@
-import type { RssService } from "@s-hirano-ist/s-application/rss/service";
+import type {
+	RssCommands,
+	RssQueries,
+} from "@s-hirano-ist/s-application/rss/service";
 import type { WidgetRepository } from "@s-hirano-ist/s-application/widget/dashboard";
 import type { PushService } from "s-private-backend/api/push-service";
 import type { ReadService } from "s-private-backend/api/read-service";
@@ -10,7 +13,10 @@ import { registerContentRoutes } from "s-private-backend/api/content-routes";
 import { apiErrorResponse } from "s-private-backend/api/error-handler";
 import { registerApiMiddleware } from "s-private-backend/api/middleware";
 import { registerReadRoutes } from "s-private-backend/api/read-routes";
-import { registerRssRoutes } from "s-private-backend/api/rss-routes";
+import {
+	registerRssCommandRoutes,
+	registerRssReadRoutes,
+} from "s-private-backend/api/rss-routes";
 import { registerUploadRoutes } from "s-private-backend/api/upload-routes";
 import {
 	registerWidgetCountsRoute,
@@ -20,9 +26,10 @@ import { registerWriteRoutes } from "s-private-backend/api/write-routes";
 export function createApiApp(
 	auth: ApiAuth,
 	reads: ReadService,
+	rssReads: RssQueries,
 	mutations: {
 		push: PushService;
-		rss: RssService;
+		rss: RssCommands;
 		uploads: UploadService;
 		widget: WidgetRepository;
 		writes: WriteService;
@@ -43,7 +50,8 @@ export function createApiApp(
 	);
 	app.notFound((c) => c.json({ error: { code: "NOT_FOUND" } }, 404));
 	// Specific lookups must precede the shared /{id} routes.
-	registerRssRoutes(app, mutations.rss);
+	registerRssReadRoutes(app, rssReads);
+	registerRssCommandRoutes(app, mutations.rss);
 	registerReadRoutes(app, reads);
 	registerContentRoutes(app, reads, mutations.writes);
 	registerWriteRoutes(app, mutations.writes, mutations.push);

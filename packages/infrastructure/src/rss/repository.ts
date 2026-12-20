@@ -1,4 +1,7 @@
-import type { RssRepository } from "@s-hirano-ist/s-application/rss/ports";
+import type {
+	RssCommandRepository,
+	RssQueryRepository,
+} from "@s-hirano-ist/s-application/rss/ports";
 import type {
 	EntryInput,
 	FeedInput,
@@ -56,28 +59,12 @@ function advanceRevision(tx: Pick<DatabaseClient, "rssState">, userId: string) {
 	});
 }
 
-export function createRssRepository(
+export function createRssQueryRepository(
 	db: DatabaseClient,
 	onRetryComplete?: (result: TransactionRetryResult) => void,
-): RssRepository {
+): RssQueryRepository {
 	const retry = <T>(work: () => Promise<T>) =>
 		withTransactionRetry(work, { onComplete: onRetryComplete });
-	const mutate = (
-		userId: string,
-		write: (
-			tx: Pick<DatabaseClient, "rssFeed" | "rssUnread" | "rssSaved">,
-		) => Promise<{ changes?: RssChange[]; count: number }>,
-	) =>
-		retry(() =>
-			db.$transaction(async (tx) => {
-				const { count, changes = [] } = await write(tx);
-				if (count > 0) {
-					const { revision } = await advanceRevision(tx, userId);
-					await recordChanges(tx, userId, revision, changes);
-				}
-				return count;
-			}),
-		);
 	return {
 		...createRssSyncRepository(db, retry),
 		async page(
@@ -210,17 +197,45 @@ export function createRssRepository(
 				}),
 			);
 		},
-		due(now, limit) {
-			return db.rssFeed.findMany({
-				where: refreshDue(now),
-				orderBy: [
-					{ lastFetchedAt: { sort: "asc", nulls: "first" } },
-					{ id: "asc" },
-				],
-				take: limit,
-				select: { id: true, userId: true },
-			});
-		},
+	};
+}
+
+export function createRssDueQuery(db: DatabaseClient) {
+	return (now: Date, limit: number) =>
+		db.rssFeed.findMany({
+			where: refreshDue(now),
+			orderBy: [
+				{ lastFetchedAt: { sort: "asc", nulls: "first" } },
+				{ id: "asc" },
+			],
+			take: limit,
+			select: { id: true, userId: true },
+		});
+}
+
+export function createRssCommandRepository(
+	db: DatabaseClient,
+	onRetryComplete?: (result: TransactionRetryResult) => void,
+): RssCommandRepository {
+	const retry = <T>(work: () => Promise<T>) =>
+		withTransactionRetry(work, { onComplete: onRetryComplete });
+	const mutate = (
+		userId: string,
+		write: (
+			tx: Pick<DatabaseClient, "rssFeed" | "rssUnread" | "rssSaved">,
+		) => Promise<{ changes?: RssChange[]; count: number }>,
+	) =>
+		retry(() =>
+			db.$transaction(async (tx) => {
+				const { count, changes = [] } = await write(tx);
+				if (count > 0) {
+					const { revision } = await advanceRevision(tx, userId);
+					await recordChanges(tx, userId, revision, changes);
+				}
+				return count;
+			}),
+		);
+	return {
 		async subscribe(userId: string, input: FeedInput) {
 			const count = await mutate(userId, (tx) =>
 				tx.rssFeed.createMany({

@@ -1,6 +1,6 @@
 import { PrismaClient, PrismaPg } from "@s-hirano-ist/s-database";
 import { extendDatabase } from "@s-hirano-ist/s-infrastructure/database";
-import { createRssRepository } from "@s-hirano-ist/s-infrastructure/rss/repository";
+import { createRssQueryRepository } from "@s-hirano-ist/s-infrastructure/rss/repository";
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { describe, expect, test } from "vitest";
@@ -37,7 +37,7 @@ describe.skipIf(!connectionString)("RSS page performance", () => {
 			(_model, _operation, args) => args,
 			() => {},
 		);
-		const rss = createRssRepository(db);
+		const rss = createRssQueryRepository(db);
 		const userId = "rss-performance-owner";
 		const feeds = Array.from({ length: 100 }, (_, i) => ({
 			id: randomUUID(),

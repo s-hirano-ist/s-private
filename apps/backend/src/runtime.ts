@@ -7,7 +7,10 @@ import { SystemEventHandler } from "@s-hirano-ist/s-infrastructure/events/system
 import { createMobileChunkStore } from "@s-hirano-ist/s-infrastructure/mobile/s3-chunk-store";
 import { createBackendNotificationService } from "@s-hirano-ist/s-infrastructure/notifications/pushover-service";
 import { ServerLogger } from "@s-hirano-ist/s-infrastructure/observability/server-logger";
-import { createRssRepository } from "@s-hirano-ist/s-infrastructure/rss/repository";
+import {
+	createRssDueQuery,
+	type createRssQueryRepository,
+} from "@s-hirano-ist/s-infrastructure/rss/repository";
 import { pruneRssChanges } from "@s-hirano-ist/s-infrastructure/rss/sync";
 import { createVectorSearch } from "@s-hirano-ist/s-infrastructure/search/vector-search";
 import { createBooksStorageService } from "@s-hirano-ist/s-infrastructure/shared/books-storage-service";
@@ -98,7 +101,7 @@ export function createBackendRuntime(env: BackendEnv) {
 		logging: new LoggingEventHandler(logger),
 		system: new SystemEventHandler(logger),
 	})();
-	const rssRetryComplete: Parameters<typeof createRssRepository>[1] = ({
+	const rssRetryComplete: Parameters<typeof createRssQueryRepository>[1] = ({
 		retries,
 		durationMs,
 		outcome,
@@ -154,7 +157,8 @@ export function createBackendRuntime(env: BackendEnv) {
 	const mcp = mcpConfig
 		? createMcpApp(mcpConfig, {
 				reads: services.reads,
-				rss: services.mutations.rss,
+				rssReads: services.rssReads,
+				rssCommands: services.mutations.rss,
 				writes: services.mutations.writes,
 				uploads: services.mutations.uploads,
 				accounts: services.mobile.accounts,
@@ -162,7 +166,13 @@ export function createBackendRuntime(env: BackendEnv) {
 				reportError,
 			})
 		: undefined;
-	const api = createApiApp(apiAuth, services.reads, services.mutations);
+	const api = createApiApp(
+		apiAuth,
+		services.reads,
+		services.rssReads,
+		services.mutations,
+	);
+	const rssDue = createRssDueQuery(database);
 	const app = createBackendHttpApp({
 		mcp: mcp?.fetch,
 		telemetryMiddleware: backendTelemetry(telemetry),
@@ -201,7 +211,7 @@ export function createBackendRuntime(env: BackendEnv) {
 				),
 			due: (now, limit) =>
 				tenantContext.run({ userId: "rss-cron", system: true }, () =>
-					createRssRepository(database, rssRetryComplete).due(now, limit),
+					rssDue(now, limit),
 				),
 			refresh: (userId, id) =>
 				tenantContext.run({ userId }, () =>

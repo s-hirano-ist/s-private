@@ -2,10 +2,14 @@ import type {
 	FeedLease,
 	FeedResult,
 } from "@s-hirano-ist/s-application/rss/ports";
-import { createRssService } from "@s-hirano-ist/s-application/rss/service";
+import { createRssCommands } from "@s-hirano-ist/s-application/rss/service";
 import { PrismaClient, PrismaPg } from "@s-hirano-ist/s-database";
 import { extendDatabase } from "@s-hirano-ist/s-infrastructure/database";
-import { createRssRepository } from "@s-hirano-ist/s-infrastructure/rss/repository";
+import {
+	createRssCommandRepository,
+	createRssDueQuery,
+	createRssQueryRepository,
+} from "@s-hirano-ist/s-infrastructure/rss/repository";
 import { pruneRssChanges } from "@s-hirano-ist/s-infrastructure/rss/sync";
 import { tenantContext } from "@s-hirano-ist/s-infrastructure/shared/tenant-context";
 import { applyTenantFilter } from "@s-hirano-ist/s-infrastructure/shared/tenant-filter";
@@ -33,7 +37,9 @@ const db = extendDatabase(
 		applyTenantFilter(model, operation, args, tenantContext.getStore()),
 	() => {},
 );
-const rss = createRssRepository(db);
+const commands = createRssCommandRepository(db);
+const rss = { ...createRssQueryRepository(db), ...commands };
+const due = createRssDueQuery(db);
 const owner = "rss-integration-owner";
 const asOwner = <T>(work: () => Promise<T>) =>
 	tenantContext.run({ userId: owner }, work);
@@ -169,7 +175,7 @@ describe.skipIf(!connectionString)("RSS CockroachDB integration", () => {
 			title: `Saved ${index}`,
 			publishedAt: "2026-11-22T00:00:00Z",
 		}));
-		const service = createRssService(rss, vi.fn(), vi.fn());
+		const service = createRssCommands(commands, vi.fn(), vi.fn());
 		const run = <T>(work: () => Promise<T>) =>
 			tenantContext.run({ userId }, work);
 		try {
@@ -257,19 +263,19 @@ describe.skipIf(!connectionString)("RSS CockroachDB integration", () => {
 			],
 		});
 		try {
-			const due = await tenantContext.run(
+			const dueFeeds = await tenantContext.run(
 				{ userId: "rss-cron", system: true },
-				() => rss.due(now, 100),
+				() => due(now, 100),
 			);
-			expect(due).toEqual(
+			expect(dueFeeds).toEqual(
 				expect.arrayContaining([
 					{ id: ids[0], userId },
 					{ id: ids[1], userId: "rss-cron-other" },
 				]),
 			);
-			expect(due.map((feed) => feed.id)).not.toContain(ids[2]);
-			expect(due.map((feed) => feed.id)).not.toContain(ids[3]);
-			expect(await rss.due(now, 1)).toHaveLength(1);
+			expect(dueFeeds.map((feed) => feed.id)).not.toContain(ids[2]);
+			expect(dueFeeds.map((feed) => feed.id)).not.toContain(ids[3]);
+			expect(await due(now, 1)).toHaveLength(1);
 		} finally {
 			await client.rssFeed.deleteMany({ where: { id: { in: ids } } });
 		}
@@ -313,7 +319,7 @@ describe.skipIf(!connectionString)("RSS CockroachDB integration", () => {
 		);
 		expect((await rss.page(owner, 0)).unreadCount).toBe(0);
 		expect((await rss.page(owner, 0)).savedCount).toBe(1);
-		expect(await client.rssSeen.count()).toBe(1);
+		expect(await client.rssSeen.count({ where: { feedId: lease.id } })).toBe(1);
 	});
 	test("stale lease cannot commit after recovery, failure preserves entries and validators", async () => {
 		const stale = await ownedLease();
@@ -354,9 +360,9 @@ describe.skipIf(!connectionString)("RSS CockroachDB integration", () => {
 		const claim = (id: string, force: boolean) =>
 			tenantContext.run({ userId }, () => rss.claim(userId, id, force));
 		const dueIds = async () =>
-			(
-				await tenantContext.run({ userId }, () => rss.due(new Date(now), 100))
-			).map(({ id }) => id);
+			(await tenantContext.run({ userId }, () => due(new Date(now), 100)))
+				.filter((feed) => feed.userId === userId)
+				.map(({ id }) => id);
 
 		try {
 			await client.rssFeed.createMany({

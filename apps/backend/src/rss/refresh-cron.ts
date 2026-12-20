@@ -1,4 +1,4 @@
-import type { RssService } from "@s-hirano-ist/s-application/rss/service";
+import type { RssCommands } from "@s-hirano-ist/s-application/rss/service";
 
 export function createRssRefreshCron(
 	config: { BACKEND_CRON_ENABLED: boolean; CRON_SECRET?: string },
@@ -16,7 +16,7 @@ export function createRssRefreshCron(
 		due(now: Date, limit: number): Promise<{ id: string; userId: string }[]>;
 		now?: () => number;
 		pruneChanges?: (now: Date) => Promise<void>;
-		refresh(owner: string, id: string): ReturnType<RssService["refresh"]>;
+		refresh(owner: string, id: string): ReturnType<RssCommands["refresh"]>;
 		report(error: unknown): unknown;
 	},
 ) {

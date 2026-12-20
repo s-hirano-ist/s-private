@@ -1,4 +1,7 @@
-import type { RssService } from "@s-hirano-ist/s-application/rss/service";
+import type {
+	RssCommands,
+	RssQueries,
+} from "@s-hirano-ist/s-application/rss/service";
 import type { JWTPayload, JSONWebKeySet } from "jose";
 import type { ReadService } from "s-private-backend/api/read-service";
 import {
@@ -103,7 +106,7 @@ function rssPage(owner: string) {
 		savedCount: 1,
 	};
 }
-function setup(page?: RssService["page"]) {
+function setup(page?: RssQueries["page"]) {
 	const assertOwner = async (owner: string) => {
 		await new Promise<void>((resolve) => {
 			setImmediate(resolve);
@@ -225,7 +228,7 @@ function setup(page?: RssService["page"]) {
 					},
 		),
 	};
-	const rss = {
+	const rssCommands = {
 		subscribe: vi.fn(async (owner, _input) => {
 			await assertOwner(owner);
 			return true;
@@ -242,7 +245,7 @@ function setup(page?: RssService["page"]) {
 			};
 		}),
 		import: vi.fn(
-			async (owner: string, input: Parameters<RssService["import"]>[1]) => {
+			async (owner: string, input: Parameters<RssCommands["import"]>[1]) => {
 				await assertOwner(owner);
 				return {
 					added: input.feeds.length + input.saved.length,
@@ -251,6 +254,8 @@ function setup(page?: RssService["page"]) {
 				};
 			},
 		),
+	};
+	const rssReads = {
 		page: vi.fn(
 			page ??
 				(async (owner: string, _offset: number, _feedId?: string) => {
@@ -260,7 +265,8 @@ function setup(page?: RssService["page"]) {
 		),
 	};
 	const deps = {
-		rss,
+		rssReads,
+		rssCommands,
 		writes,
 		uploads,
 		reads: reads as unknown as ReadService,
@@ -299,7 +305,16 @@ function setup(page?: RssService["page"]) {
 		await connection.connect(transport);
 		return connection;
 	}
-	return { deps, reads, rss, writes, uploads, request, client };
+	return {
+		deps,
+		reads,
+		rssReads,
+		rssCommands,
+		writes,
+		uploads,
+		request,
+		client,
+	};
 }
 
 test("publishes resource metadata without authentication, with the real Auth0 issuer", async () => {
@@ -587,7 +602,7 @@ test("MCP and metadata remain absent when the backend has no MCP handler", async
 });
 
 test("RSS listing preserves results across repeated calls, forwards pagination and supports empty pages", async () => {
-	const { client, rss } = setup();
+	const { client, rssReads, rssCommands } = setup();
 	const connection = await client(await token());
 	try {
 		const tool = (await connection.listTools()).tools.find(
@@ -607,14 +622,14 @@ test("RSS listing preserves results across repeated calls, forwards pagination a
 			expect(result.isError).not.toBe(true);
 			expect(result.structuredContent).toEqual(rssPage("alice"));
 		}
-		expect(rss.page).toHaveBeenLastCalledWith(
+		expect(rssReads.page).toHaveBeenLastCalledWith(
 			"alice",
 			0,
 			undefined,
 			"all",
 			undefined,
 		);
-		rss.page.mockResolvedValueOnce({
+		rssReads.page.mockResolvedValueOnce({
 			...rssPage("alice"),
 			unread: [],
 			saved: [],
@@ -629,20 +644,23 @@ test("RSS listing preserves results across repeated calls, forwards pagination a
 			unreadCount: 1,
 			savedCount: 1,
 		});
-		expect(rss.page).toHaveBeenLastCalledWith(
+		expect(rssReads.page).toHaveBeenLastCalledWith(
 			"alice",
 			50,
 			feedId,
 			"all",
 			undefined,
 		);
+		expect(rssCommands.subscribe).not.toHaveBeenCalled();
+		expect(rssCommands.save).not.toHaveBeenCalled();
+		expect(rssCommands.import).not.toHaveBeenCalled();
 	} finally {
 		await connection.close();
 	}
 });
 
 test("RSS listing rejects invalid arguments and hides repository failures", async () => {
-	const { client, rss, deps } = setup();
+	const { client, rssReads, deps } = setup();
 	const connection = await client(await token());
 	try {
 		for (const args of [
@@ -657,7 +675,7 @@ test("RSS listing rejects invalid arguments and hides repository failures", asyn
 					.isError,
 			).toBe(true);
 		}
-		expect(rss.page).not.toHaveBeenCalled();
+		expect(rssReads.page).not.toHaveBeenCalled();
 		for (const name of [
 			"read_rss",
 			"refresh_rss",
@@ -668,7 +686,9 @@ test("RSS listing rejects invalid arguments and hides repository failures", asyn
 				connection.callTool({ name, arguments: {} }),
 			).rejects.toThrow("not found");
 		}
-		rss.page.mockRejectedValueOnce(new Error("private RSS database contents"));
+		rssReads.page.mockRejectedValueOnce(
+			new Error("private RSS database contents"),
+		);
 		const result = await connection.callTool({
 			name: "list_rss",
 			arguments: {},
@@ -702,14 +722,14 @@ test.skipIf(!process.env.RSS_TEST_DATABASE_URL)(
 			await import("@s-hirano-ist/s-infrastructure/database");
 		const { applyTenantFilter } =
 			await import("@s-hirano-ist/s-infrastructure/shared/tenant-filter");
-		const { createRssRepository } =
+		const { createRssQueryRepository } =
 			await import("@s-hirano-ist/s-infrastructure/rss/repository");
-		const { createRssService } =
+		const { createRssQueries } =
 			await import("@s-hirano-ist/s-application/rss/service");
 		const db = new PrismaClient({
 			adapter: new PrismaPg({ connectionString }),
 		});
-		const repository = createRssRepository(
+		const repository = createRssQueryRepository(
 			extendDatabase(
 				db,
 				(model, operation, args) =>
@@ -717,9 +737,7 @@ test.skipIf(!process.env.RSS_TEST_DATABASE_URL)(
 				() => {},
 			),
 		);
-		const fetchFeed = vi.fn();
-		const reportFailure = vi.fn();
-		const service = createRssService(repository, fetchFeed, reportFailure);
+		const service = createRssQueries(repository);
 		const { client } = setup(service.page);
 		const where = { userId: { in: ["alice", "bob"] } };
 		const snapshot = async () => ({
@@ -811,14 +829,13 @@ test.skipIf(!process.env.RSS_TEST_DATABASE_URL)(
 				arguments: { offset: 50 },
 			});
 			expect(nextPage.structuredContent).toMatchObject({
-				unread: [],
-				saved: [],
+				offset: 0,
+				unread: [expect.objectContaining({ feedId: createdFeeds[0] })],
+				saved: [expect.objectContaining({ id: createdSaved[0] })],
 				unreadCount: 1,
 				savedCount: 1,
 			});
 			expect(await snapshot()).toEqual(before);
-			expect(fetchFeed).not.toHaveBeenCalled();
-			expect(reportFailure).not.toHaveBeenCalled();
 		} finally {
 			await Promise.all(connections.map((connection) => connection.close()));
 			await db.rssFeed.deleteMany({ where: { id: { in: createdFeeds } } });
@@ -872,7 +889,7 @@ const mutationCalls = [
 ] as const;
 
 test("read-only tokens cannot execute any additions; create-only tokens cannot read", async () => {
-	const { client, writes, uploads, rss, reads } = setup();
+	const { client, writes, uploads, rssCommands, reads } = setup();
 	const readOnly = await client(await token());
 	const createOnly = await client(await token({ scope: "content:create" }));
 	try {
@@ -897,9 +914,9 @@ test("read-only tokens cannot execute any additions; create-only tokens cannot r
 			uploads.start,
 			uploads.put,
 			uploads.complete,
-			rss.subscribe,
-			rss.save,
-			rss.import,
+			rssCommands.subscribe,
+			rssCommands.save,
+			rssCommands.import,
 		])
 			expect(mock).toHaveBeenCalledTimes(1);
 		expect(uploads.put).toHaveBeenCalledWith(
@@ -908,7 +925,7 @@ test("read-only tokens cannot execute any additions; create-only tokens cannot r
 			0,
 			Buffer.from("abc"),
 		);
-		expect(rss.import).toHaveBeenCalledWith("alice", {
+		expect(rssCommands.import).toHaveBeenCalledWith("alice", {
 			feeds: [{ title: "Feed", url: "https://example.com/import", folder: "" }],
 			saved: [],
 			invalid: 0,
@@ -987,7 +1004,7 @@ test("media byte pages and upload state require ownership and preserve data", as
 });
 
 test("rejects malformed additions before service calls and preserves safe failure codes", async () => {
-	const { client, writes, uploads, rss, deps } = setup();
+	const { client, writes, uploads, rssCommands, deps } = setup();
 	const connection = await client(
 		await token({ scope: "content:read content:create" }),
 	);
@@ -1048,9 +1065,9 @@ test("rejects malformed additions before service calls and preserves safe failur
 			writes.note,
 			uploads.start,
 			uploads.put,
-			rss.subscribe,
-			rss.save,
-			rss.import,
+			rssCommands.subscribe,
+			rssCommands.save,
+			rssCommands.import,
 		])
 			expect(mock).not.toHaveBeenCalled();
 		for (const code of [

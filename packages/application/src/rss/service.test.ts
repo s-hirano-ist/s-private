@@ -1,9 +1,12 @@
 import type {
-	RssRepository,
+	RssCommandRepository,
 	FeedLease,
 } from "@s-hirano-ist/s-application/rss/ports";
 import { RssFetchError } from "@s-hirano-ist/s-application/rss/failure";
-import { createRssService } from "@s-hirano-ist/s-application/rss/service";
+import {
+	createRssCommands,
+	createRssQueries,
+} from "@s-hirano-ist/s-application/rss/service";
 import { expect, test, vi } from "vitest";
 const lease: FeedLease = {
 	id: "feed",
@@ -19,10 +22,6 @@ const lease: FeedLease = {
 };
 function repository() {
 	return {
-		due: vi.fn(),
-		bootstrap: vi.fn(),
-		changes: vi.fn(),
-		page: vi.fn(),
 		subscribe: vi.fn(),
 		unsubscribe: vi.fn(),
 		read: vi.fn(),
@@ -31,10 +30,10 @@ function repository() {
 		unsave: vi.fn(),
 		claim: vi.fn(),
 		complete: vi
-			.fn<RssRepository["complete"]>()
+			.fn<RssCommandRepository["complete"]>()
 			.mockResolvedValue({ status: "applied", changed: true }),
 		fail: vi.fn(),
-	} satisfies RssRepository;
+	} satisfies RssCommandRepository;
 }
 test("a claimed feed failure releases its lease without preventing another feed completing", async () => {
 	const repo = repository();
@@ -52,7 +51,7 @@ test("a claimed feed failure releases its lease without preventing another feed 
 			etag: null,
 			lastModified: null,
 		});
-	const service = createRssService(repo, fetch, vi.fn());
+	const service = createRssCommands(repo, fetch, vi.fn());
 	expect(await service.refresh("owner", ["bad", "good", "busy"])).toEqual([
 		{ id: "bad", status: "failed" },
 		{ id: "good", status: "updated", changed: true },
@@ -66,7 +65,7 @@ test("import reports invalid and duplicate metadata without creating unread entr
 	const repo = repository();
 	repo.subscribe.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
 	repo.saveMany.mockResolvedValue(0);
-	const service = createRssService(repo, vi.fn(), vi.fn());
+	const service = createRssCommands(repo, vi.fn(), vi.fn());
 	expect(
 		await service.import("owner", {
 			feeds: [lease, lease],
@@ -87,7 +86,7 @@ test("imports 1000 saved entries with ten bulk writes and counts duplicate rows"
 		url: `https://example.com/${index}`,
 		publishedAt: null,
 	}));
-	const service = createRssService(repo, vi.fn(), vi.fn());
+	const service = createRssCommands(repo, vi.fn(), vi.fn());
 	expect(
 		await service.import("owner", { feeds: [], saved, invalid: 2 }),
 	).toEqual({
@@ -108,7 +107,7 @@ test("imports 1000 saved entries with ten bulk writes and counts duplicate rows"
 
 test("an empty or entirely invalid import performs no saved writes", async () => {
 	const repo = repository();
-	const service = createRssService(repo, vi.fn(), vi.fn());
+	const service = createRssCommands(repo, vi.fn(), vi.fn());
 	expect(
 		await service.import("owner", { feeds: [], saved: [], invalid: 3 }),
 	).toEqual({
@@ -129,7 +128,7 @@ test("a failed bulk write stops the import before later batches", async () => {
 		publishedAt: null,
 	}));
 	await expect(
-		createRssService(repo, vi.fn(), vi.fn()).import("owner", {
+		createRssCommands(repo, vi.fn(), vi.fn()).import("owner", {
 			feeds: [],
 			saved,
 			invalid: 0,
@@ -138,13 +137,17 @@ test("a failed bulk write stops the import before later batches", async () => {
 	expect(repo.saveMany).toHaveBeenCalledTimes(2);
 });
 
-test("owner-scoped operations forward filters and mutations", async () => {
-	const repo = repository();
-	const service = createRssService(repo, vi.fn(), vi.fn());
-	await service.page("owner", 50, "feed");
-	expect(repo.page).toHaveBeenCalledWith("owner", 50, "feed");
-	await service.page("owner", 0, "feed", "unread", 7, "oldest");
-	expect(repo.page).toHaveBeenLastCalledWith(
+test("owner-scoped queries forward filters", async () => {
+	const page = vi.fn();
+	const queries = createRssQueries({
+		page,
+		bootstrap: vi.fn(),
+		changes: vi.fn(),
+	});
+	await queries.page("owner", 50, "feed");
+	expect(page).toHaveBeenCalledWith("owner", 50, "feed");
+	await queries.page("owner", 0, "feed", "unread", 7, "oldest");
+	expect(page).toHaveBeenLastCalledWith(
 		"owner",
 		0,
 		"feed",
@@ -152,6 +155,11 @@ test("owner-scoped operations forward filters and mutations", async () => {
 		7,
 		"oldest",
 	);
+});
+
+test("owner-scoped commands forward mutations", async () => {
+	const repo = repository();
+	const service = createRssCommands(repo, vi.fn(), vi.fn());
 	await service.subscribe("owner", lease);
 	expect(repo.subscribe).toHaveBeenCalledWith("owner", lease);
 	await service.unsubscribe("owner", "feed");
@@ -182,7 +190,7 @@ test("reports safe feed context and continues refreshing when diagnostics are un
 	const report = vi
 		.fn()
 		.mockRejectedValue(new Error("diagnostics unavailable"));
-	const service = createRssService(
+	const service = createRssCommands(
 		repo,
 		vi.fn().mockRejectedValue(raw),
 		report,
@@ -216,7 +224,7 @@ test("distinguishes database claim, commit and release errors without serializin
 		etag: null,
 		lastModified: null,
 	});
-	const service = createRssService(repo, fetch, report);
+	const service = createRssCommands(repo, fetch, report);
 	repo.claim.mockRejectedValueOnce(raw);
 	await expect(service.refresh("owner", ["feed"])).rejects.toThrow(raw);
 	expect(report).toHaveBeenLastCalledWith(
@@ -257,7 +265,7 @@ test("preserves structured fetch diagnostics and identifies the failed subscript
 		bytes: 0,
 		durationMs: 99,
 	};
-	await createRssService(
+	await createRssCommands(
 		repo,
 		vi.fn().mockRejectedValue(new RssFetchError(diagnostic)),
 		report,
@@ -280,7 +288,11 @@ test("manual refresh bypasses old validators and requests metadata repair", asyn
 		lastModified: null,
 	};
 	const fetch = vi.fn().mockResolvedValue(result);
-	await createRssService(repo, fetch, vi.fn()).refresh("owner", ["feed"], true);
+	await createRssCommands(repo, fetch, vi.fn()).refresh(
+		"owner",
+		["feed"],
+		true,
+	);
 	expect(fetch).toHaveBeenCalledWith({
 		...withValidators,
 		etag: null,
@@ -296,13 +308,6 @@ test("records stage durations without exposing content or changing outcomes when
 	const repo = repository();
 	repo.claim.mockResolvedValue(lease);
 	repo.complete.mockResolvedValue({ status: "applied", changed: false });
-	repo.page.mockResolvedValue({
-		feeds: [],
-		unread: [],
-		saved: [],
-		unreadCount: 0,
-		savedCount: 0,
-	});
 	const observe = vi.fn((_stage: string, _duration: number) => {
 		throw new Error("metrics unavailable");
 	});
@@ -313,16 +318,14 @@ test("records stage durations without exposing content or changing outcomes when
 		lastModified: null,
 		title: "",
 	});
-	const service = createRssService(repo, fetch, vi.fn(), observe);
+	const service = createRssCommands(repo, fetch, vi.fn(), observe);
 	expect(await service.refresh("owner", [lease.id])).toEqual([
 		{ id: lease.id, status: "updated", changed: false },
 	]);
-	await service.page("owner", 0, undefined, "unread");
 	expect(observe.mock.calls.map((call) => call[0])).toEqual([
 		"claim",
 		"fetch",
 		"complete",
-		"page",
 	]);
 });
 
@@ -331,11 +334,34 @@ test("skips a refresh when its lease is lost before completion", async () => {
 	repo.claim.mockResolvedValue(lease);
 	repo.complete.mockResolvedValue({ status: "lease_lost" });
 	const report = vi.fn();
-	const service = createRssService(repo, vi.fn().mockResolvedValue({}), report);
+	const service = createRssCommands(
+		repo,
+		vi.fn().mockResolvedValue({}),
+		report,
+	);
 
 	expect(await service.refresh("owner", [lease.id])).toEqual([
 		{ id: lease.id, status: "skipped" },
 	]);
 	expect(repo.fail).not.toHaveBeenCalled();
 	expect(report).not.toHaveBeenCalled();
+});
+
+test("returns a page even if recording its duration throws", async () => {
+	const page = vi.fn().mockResolvedValue({
+		feeds: [],
+		unread: [],
+		saved: [],
+		unreadCount: 0,
+		savedCount: 0,
+	});
+	const observe = vi.fn(() => {
+		throw new Error("metrics unavailable");
+	});
+	const queries = createRssQueries(
+		{ bootstrap: vi.fn(), changes: vi.fn(), page },
+		observe,
+	);
+	expect(await queries.page("owner", 0)).toMatchObject({ unreadCount: 0 });
+	expect(observe).toHaveBeenCalledExactlyOnceWith("page", expect.any(Number));
 });

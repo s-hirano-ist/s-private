@@ -5,21 +5,20 @@ import type {
 import type {
 	RssFeedReader,
 	RssImport,
-	RssRepository,
+	RssCommandRepository,
+	RssQueryRepository,
 } from "@s-hirano-ist/s-application/rss/ports";
 import type { EntryInput, FeedInput } from "@s-hirano-ist/s-core/rss/types";
 import { RssFetchError } from "@s-hirano-ist/s-application/rss/failure";
-export function createRssService(
-	repository: RssRepository,
-	fetchFeed: RssFeedReader,
-	reportFailure: RssFailureReporter,
-	observe?: (
-		stage: "page" | "claim" | "fetch" | "complete",
-		durationMs: number,
-	) => void,
-) {
-	async function measure<T>(
-		stage: "page" | "claim" | "fetch" | "complete",
+type RssTimingStage = "page" | "claim" | "fetch" | "complete";
+export type RssTimingObserver = (
+	stage: RssTimingStage,
+	durationMs: number,
+) => void;
+
+function createMeasurement(observe?: RssTimingObserver) {
+	return async function measure<T>(
+		stage: RssTimingStage,
 		work: () => Promise<T>,
 	): Promise<T> {
 		const started = performance.now();
@@ -32,7 +31,32 @@ export function createRssService(
 				/* Keep diagnostics independent of reader operations. */
 			}
 		}
-	}
+	};
+}
+
+export function createRssQueries(
+	repository: RssQueryRepository,
+	observe?: RssTimingObserver,
+) {
+	const measure = createMeasurement(observe);
+	return {
+		bootstrap: (...args: Parameters<RssQueryRepository["bootstrap"]>) =>
+			repository.bootstrap(...args),
+		changes: (...args: Parameters<RssQueryRepository["changes"]>) =>
+			repository.changes(...args),
+		page: (...args: Parameters<RssQueryRepository["page"]>) =>
+			measure("page", () => repository.page(...args)),
+	};
+}
+export type RssQueries = ReturnType<typeof createRssQueries>;
+
+export function createRssCommands(
+	repository: RssCommandRepository,
+	fetchFeed: RssFeedReader,
+	reportFailure: RssFailureReporter,
+	observe?: RssTimingObserver,
+) {
+	const measure = createMeasurement(observe);
 	async function report(
 		error: unknown,
 		feedId: string,
@@ -70,12 +94,6 @@ export function createRssService(
 		}
 	}
 	return {
-		bootstrap: (...args: Parameters<RssRepository["bootstrap"]>) =>
-			repository.bootstrap(...args),
-		changes: (...args: Parameters<RssRepository["changes"]>) =>
-			repository.changes(...args),
-		page: (...args: Parameters<RssRepository["page"]>) =>
-			measure("page", () => repository.page(...args)),
 		subscribe: (owner: string, input: FeedInput) =>
 			repository.subscribe(owner, input),
 		unsubscribe: (owner: string, id: string) =>
@@ -154,4 +172,4 @@ export function createRssService(
 		},
 	};
 }
-export type RssService = ReturnType<typeof createRssService>;
+export type RssCommands = ReturnType<typeof createRssCommands>;

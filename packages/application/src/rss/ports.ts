@@ -29,7 +29,7 @@ export type FeedCompletion =
 	| { changed: boolean; status: "applied" }
 	| { status: "lease_lost" };
 
-export type RssRepository = {
+export type RssQueryRepository = {
 	bootstrap(
 		owner: string,
 		view: "unread" | "saved",
@@ -41,14 +41,6 @@ export type RssRepository = {
 		throughRevision?: number,
 		cursor?: string,
 	): Promise<RssChanges>;
-	claim(owner: string, id: string, force: boolean): Promise<FeedLease | null>;
-	complete(
-		owner: string,
-		lease: FeedLease,
-		result: FeedResult,
-	): Promise<FeedCompletion>;
-	due(now: Date, limit: number): Promise<{ id: string; userId: string }[]>;
-	fail(owner: string, lease: FeedLease): Promise<void>;
 	page(
 		owner: string,
 		offset: number,
@@ -57,6 +49,16 @@ export type RssRepository = {
 		snapshotRevision?: number,
 		sort?: RssSort,
 	): Promise<RssPage>;
+};
+
+export type RssCommandRepository = {
+	claim(owner: string, id: string, force: boolean): Promise<FeedLease | null>;
+	complete(
+		owner: string,
+		lease: FeedLease,
+		result: FeedResult,
+	): Promise<FeedCompletion>;
+	fail(owner: string, lease: FeedLease): Promise<void>;
 	read(
 		owner: string,
 		input: { feedId?: string; ids?: string[]; snapshotRevision?: number },

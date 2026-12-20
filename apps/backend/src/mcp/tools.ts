@@ -1,5 +1,8 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
-import type { RssService } from "@s-hirano-ist/s-application/rss/service";
+import type {
+	RssCommands,
+	RssQueries,
+} from "@s-hirano-ist/s-application/rss/service";
 import type { OperationalTelemetry } from "@s-hirano-ist/s-infrastructure/observability/operational-telemetry";
 import type { ReadService } from "s-private-backend/api/read-service";
 import type { UploadService } from "s-private-backend/api/upload-service";
@@ -28,7 +31,8 @@ export type McpToolDeps = {
 		"search" | "page" | "detail" | "count" | "categories" | "lookup" | "media"
 	>;
 	reportError(error: unknown): unknown;
-	rss: Pick<RssService, "page" | "subscribe" | "save" | "import">;
+	rssCommands: Pick<RssCommands, "subscribe" | "save" | "import">;
+	rssReads: Pick<RssQueries, "page">;
 	telemetry: OperationalTelemetry;
 	uploads: Pick<UploadService, "start" | "get" | "put" | "complete">;
 	writes: Pick<WriteService, "article" | "note">;
@@ -190,7 +194,7 @@ export function createContentMcpServer(
 		schemas.rssListQuerySchema.strict(),
 		schemas.rssPageSchema,
 		(input, owner) =>
-			deps.rss.page(
+			deps.rssReads.page(
 				owner,
 				input.offset,
 				input.feedId,
@@ -302,7 +306,9 @@ export function createContentMcpServer(
 		"Add an RSS subscription without fetching the feed or modifying existing subscriptions. A duplicate URL returns added=false.",
 		schemas.rssFeedInputSchema.strict(),
 		schemas.rssAddedSchema,
-		async (input, owner) => ({ added: await deps.rss.subscribe(owner, input) }),
+		async (input, owner) => ({
+			added: await deps.rssCommands.subscribe(owner, input),
+		}),
 		MCP_CREATE_SCOPE,
 	);
 	register(
@@ -311,7 +317,7 @@ export function createContentMcpServer(
 		schemas.rssEntryInputSchema.strict(),
 		schemas.rssAddedSchema,
 		async (input, owner) => ({
-			added: (await deps.rss.save(owner, input)).added,
+			added: (await deps.rssCommands.save(owner, input)).added,
 		}),
 		MCP_CREATE_SCOPE,
 	);
@@ -321,7 +327,7 @@ export function createContentMcpServer(
 		schemas.rssImportInputSchema.strict(),
 		schemas.rssImportResultSchema,
 		(input, owner) =>
-			deps.rss.import(owner, parseRssImport(input.kind, input.content)),
+			deps.rssCommands.import(owner, parseRssImport(input.kind, input.content)),
 		MCP_CREATE_SCOPE,
 	);
 	return server;
