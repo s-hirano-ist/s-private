@@ -111,16 +111,18 @@ export function createRssService(
 							),
 						);
 						stage = "complete";
-						const changed = await measure("complete", () =>
+						const completion = await measure("complete", () =>
 							repository.complete(owner, claimed, {
 								...result,
 								repairMetadata: force,
 							}),
 						);
+						if (completion.status === "lease_lost")
+							return { id, status: "skipped" as const };
 						return {
 							id,
 							status: "updated" as const,
-							...(typeof changed === "boolean" ? { changed } : {}),
+							changed: completion.changed,
 						};
 					} catch (error) {
 						await report(error, id, stage, started, lease);

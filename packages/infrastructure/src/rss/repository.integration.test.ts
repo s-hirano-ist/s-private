@@ -317,18 +317,24 @@ describe.skipIf(!connectionString)("RSS CockroachDB integration", () => {
 	});
 	test("stale lease cannot commit after recovery, failure preserves entries and validators", async () => {
 		const stale = await ownedLease();
+		const before = await rss.page(owner, 0);
 		await client.rssFeed.update({
 			where: { id: stale.id },
 			data: { leaseExpiresAt: new Date(0) },
 		});
+		const completion = () =>
+			asOwner(() =>
+				rss.complete(owner, stale, {
+					...result,
+					entries: [{ ...result.entries[0], identity: "stale" }],
+				}),
+			);
+		expect(await completion()).toEqual({ status: "lease_lost" });
 		const current = await ownedLease();
-		await asOwner(() =>
-			rss.complete(owner, stale, {
-				...result,
-				entries: [{ ...result.entries[0], identity: "stale" }],
-			}),
-		);
-		expect((await rss.page(owner, 0)).unreadCount).toBe(0);
+		expect(await completion()).toEqual({ status: "lease_lost" });
+		const after = await rss.page(owner, 0);
+		expect(after.unread).toEqual(before.unread);
+		expect(after.snapshotRevision).toBe(before.snapshotRevision);
 		await asOwner(() => rss.fail(owner, current));
 		expect((await rss.page(owner, 0)).feeds[0].error).toBe("FETCH_FAILED");
 		const retry = await ownedLease();

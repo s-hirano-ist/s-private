@@ -153,6 +153,30 @@ test("mark-all requires an explicit snapshot boundary and refresh batches are bo
 	expect(repository.read).not.toHaveBeenCalled();
 	expect(repository.claim).not.toHaveBeenCalled();
 });
+test.each([
+	[{ status: "lease_lost" }, { status: "skipped" }],
+	[
+		{ status: "applied", changed: false },
+		{ status: "updated", changed: false },
+	],
+])("RSS refresh maps completion %j to %j", async (completion, expected) => {
+	const { app, repository } = fixture();
+	const id = randomUUID();
+	repository.claim.mockResolvedValue({ id });
+	repository.complete.mockResolvedValue(completion);
+
+	const response = await app.request("https://web.example/api/v1/rss/refresh", {
+		method: "POST",
+		headers: {
+			authorization: "Bearer valid",
+			"content-type": "application/json",
+		},
+		body: JSON.stringify({ ids: [id] }),
+	});
+	expect(response.status).toBe(200);
+	expect(await response.json()).toEqual({ data: [{ id, ...expected }] });
+});
+
 test("invalid exports return a validation error rather than partially writing arbitrary data", async () => {
 	const { app, repository } = fixture();
 	const response = await app.request("https://web.example/api/v1/rss/import", {

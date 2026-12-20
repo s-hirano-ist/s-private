@@ -409,24 +409,24 @@ test("completion reports whether article or visible metadata changed", async () 
 	const { db, rss } = fixture();
 	expect(
 		await rss.complete("owner", lease, { ...result, notModified: true }),
-	).toBe(false);
+	).toEqual({ status: "applied", changed: false });
 	expect(
 		await rss.complete(
 			"owner",
 			{ ...lease, error: "FETCH_FAILED" },
 			{ ...result, notModified: true },
 		),
-	).toBe(true);
+	).toEqual({ status: "applied", changed: true });
 	db.rssSeen.findMany.mockResolvedValue([
 		{ hash: createHash("sha256").update("one").digest() },
 	]);
 	expect(
 		await rss.complete("owner", lease, { ...result, title: lease.title }),
-	).toBe(false);
+	).toEqual({ status: "applied", changed: false });
 	expect(db.rssState.upsert).not.toHaveBeenCalled();
 	expect(
 		await rss.complete("owner", lease, { ...result, title: "Renamed" }),
-	).toBe(true);
+	).toEqual({ status: "applied", changed: true });
 });
 
 test("saving an already saved URL returns the original row without overwriting its metadata", async () => {

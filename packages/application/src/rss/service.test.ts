@@ -30,7 +30,9 @@ function repository() {
 		saveMany: vi.fn(),
 		unsave: vi.fn(),
 		claim: vi.fn(),
-		complete: vi.fn(),
+		complete: vi
+			.fn<RssRepository["complete"]>()
+			.mockResolvedValue({ status: "applied", changed: true }),
 		fail: vi.fn(),
 	} satisfies RssRepository;
 }
@@ -53,7 +55,7 @@ test("a claimed feed failure releases its lease without preventing another feed 
 	const service = createRssService(repo, fetch, vi.fn());
 	expect(await service.refresh("owner", ["bad", "good", "busy"])).toEqual([
 		{ id: "bad", status: "failed" },
-		{ id: "good", status: "updated" },
+		{ id: "good", status: "updated", changed: true },
 		{ id: "busy", status: "skipped" },
 	]);
 	expect(repo.fail).toHaveBeenCalledWith("owner", { ...lease, id: "bad" });
@@ -293,7 +295,7 @@ test("manual refresh bypasses old validators and requests metadata repair", asyn
 test("records stage durations without exposing content or changing outcomes when metrics fail", async () => {
 	const repo = repository();
 	repo.claim.mockResolvedValue(lease);
-	repo.complete.mockResolvedValue(false);
+	repo.complete.mockResolvedValue({ status: "applied", changed: false });
 	repo.page.mockResolvedValue({
 		feeds: [],
 		unread: [],
@@ -322,4 +324,18 @@ test("records stage durations without exposing content or changing outcomes when
 		"complete",
 		"page",
 	]);
+});
+
+test("skips a refresh when its lease is lost before completion", async () => {
+	const repo = repository();
+	repo.claim.mockResolvedValue(lease);
+	repo.complete.mockResolvedValue({ status: "lease_lost" });
+	const report = vi.fn();
+	const service = createRssService(repo, vi.fn().mockResolvedValue({}), report);
+
+	expect(await service.refresh("owner", [lease.id])).toEqual([
+		{ id: lease.id, status: "skipped" },
+	]);
+	expect(repo.fail).not.toHaveBeenCalled();
+	expect(report).not.toHaveBeenCalled();
 });

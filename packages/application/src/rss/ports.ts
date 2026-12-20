@@ -25,6 +25,10 @@ export type FeedResult = {
 	title: string;
 	validatorUrlHash: string | null;
 };
+export type FeedCompletion =
+	| { changed: boolean; status: "applied" }
+	| { status: "lease_lost" };
+
 export type RssRepository = {
 	bootstrap(
 		owner: string,
@@ -42,7 +46,7 @@ export type RssRepository = {
 		owner: string,
 		lease: FeedLease,
 		result: FeedResult,
-	): Promise<boolean>;
+	): Promise<FeedCompletion>;
 	due(now: Date, limit: number): Promise<{ id: string; userId: string }[]>;
 	fail(owner: string, lease: FeedLease): Promise<void>;
 	page(

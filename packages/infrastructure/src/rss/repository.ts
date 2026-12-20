@@ -408,8 +408,9 @@ export function createRssRepository(
 									}),
 						},
 					});
-					if (!locked.count) return false;
-					if (result.notModified) return Boolean(lease.error);
+					if (!locked.count) return { status: "lease_lost" };
+					if (result.notModified)
+						return { status: "applied", changed: Boolean(lease.error) };
 					const titleChanged =
 						Boolean(result.title) && result.title !== lease.title;
 					const changes = result.repairMetadata
@@ -442,11 +443,13 @@ export function createRssRepository(
 							const { revision } = await advanceRevision(tx, userId);
 							await recordChanges(tx, userId, revision, changes);
 						}
-						return (
-							titleChanged ||
-							Boolean(lease.error) ||
-							Boolean(result.repairMetadata)
-						);
+						return {
+							status: "applied",
+							changed:
+								titleChanged ||
+								Boolean(lease.error) ||
+								Boolean(result.repairMetadata),
+						};
 					}
 					await tx.rssSeen.createMany({
 						data: [...unique.keys()].map((key) => ({
@@ -470,7 +473,7 @@ export function createRssRepository(
 					for (const row of data)
 						changes.push({ kind: "unreadUpsert", unread: unreadEntry(row) });
 					await recordChanges(tx, userId, state.revision, changes);
-					return true;
+					return { status: "applied", changed: true };
 				}),
 			);
 		},
