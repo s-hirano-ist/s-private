@@ -33,13 +33,6 @@ export type ImageData = {
 	width?: number | null;
 };
 
-type SlideImage = {
-	alt: string;
-	height?: number;
-	src: string;
-	width?: number;
-};
-
 type ImageClickableProps = {
 	image: ImageData;
 	onImageClick: () => void;
@@ -64,96 +57,81 @@ function ImageClickable({ image, onImageClick }: ImageClickableProps) {
 	);
 }
 
-type ImageStackGridProps = {
-	data: ImageData[];
-	lastElementRef?: (node: HTMLElement | null) => void;
-	onImageClick: (index: number) => void;
-	renderOverlay?: (image: ImageData) => React.ReactNode;
-};
-
-function ImageStackGrid({
-	data,
-	lastElementRef,
-	onImageClick,
-	renderOverlay,
-}: ImageStackGridProps) {
-	return (
-		<div className="grid grid-cols-2 gap-2 px-4 pt-6 pb-4 sm:grid-cols-4">
-			{data.map((image, i) => (
-				<div
-					className="relative"
-					key={image.id || image.originalPath}
-					ref={i === data.length - 1 ? lastElementRef : undefined}
-					style={{
-						contentVisibility: "auto",
-						containIntrinsicSize: "auto 96px",
-					}}
-				>
-					<ImageClickable image={image} onImageClick={() => onImageClick(i)} />
-					{renderOverlay?.(image)}
-				</div>
-			))}
-		</div>
-	);
-}
-
 type ImageStackProps = {
 	data: ImageData[];
 	lastElementRef?: (node: HTMLElement | null) => void;
 };
 
-export function ImageStack({ data, lastElementRef }: ImageStackProps) {
-	const [open, setOpen] = useState(false);
+type ImageStackContentProps = ImageStackProps & {
+	renderOverlay?: (image: ImageData) => React.ReactNode;
+};
+
+function ImageStackContent({
+	data,
+	lastElementRef,
+	renderOverlay,
+}: ImageStackContentProps) {
 	const [index, setIndex] = useState(0);
-	const [lightboxComponent, setLightboxComponent] =
-		useState<LightboxComponent>();
+	const [lightbox, setLightbox] = useState<LightboxComponent | null>(null);
 	const t = useTranslations("statusCode");
 
 	if (data.length === 0)
 		return <StatusCodeView statusCode="204" statusCodeString={t("204")} />;
 
-	const slides: SlideImage[] = data.map((image) => ({
-		src: image.originalPath,
-		width: image.width || undefined,
-		height: image.height || undefined,
-		alt: image.alt ?? `Image ${image.originalPath}`,
-	}));
-
-	const Lightbox = lightboxComponent;
-
 	const handleImageClick = (imageIndex: number) => {
 		haptic();
 		setIndex(imageIndex);
 		void loadLightbox().then((component) => {
-			setLightboxComponent(() => component);
-			setOpen(true);
+			setLightbox(() => component);
 			return null;
 		});
 	};
 
+	const Lightbox = lightbox;
 	return (
 		<>
-			<ImageStackGrid
-				data={data}
-				lastElementRef={lastElementRef}
-				onImageClick={handleImageClick}
-			/>
-			{open && Lightbox ? (
+			<div className="grid grid-cols-2 gap-2 px-4 pt-6 pb-4 sm:grid-cols-4">
+				{data.map((image, i) => (
+					<div
+						className="relative"
+						key={image.id || image.originalPath}
+						ref={i === data.length - 1 ? lastElementRef : undefined}
+						style={{
+							contentVisibility: "auto",
+							containIntrinsicSize: "auto 96px",
+						}}
+					>
+						<ImageClickable
+							image={image}
+							onImageClick={() => handleImageClick(i)}
+						/>
+						{renderOverlay?.(image)}
+					</div>
+				))}
+			</div>
+			{Lightbox ? (
 				<Lightbox
-					close={() => setOpen(false)}
+					close={() => setLightbox(null)}
 					index={index}
-					open={open}
-					slides={slides}
+					open
+					slides={data.map((image) => ({
+						src: image.originalPath,
+						width: image.width || undefined,
+						height: image.height || undefined,
+						alt: image.alt ?? `Image ${image.originalPath}`,
+					}))}
 				/>
 			) : null}
 		</>
 	);
 }
 
-type EditableImageStackProps = {
-	data: ImageData[];
+export function ImageStack({ data, lastElementRef }: ImageStackProps) {
+	return <ImageStackContent data={data} lastElementRef={lastElementRef} />;
+}
+
+type EditableImageStackProps = ImageStackProps & {
 	deleteAction: DeleteAction;
-	lastElementRef?: (node: HTMLElement | null) => void;
 };
 
 export function EditableImageStack({
@@ -161,57 +139,20 @@ export function EditableImageStack({
 	deleteAction,
 	lastElementRef,
 }: EditableImageStackProps) {
-	const [open, setOpen] = useState(false);
-	const [index, setIndex] = useState(0);
-	const [lightboxComponent, setLightboxComponent] =
-		useState<LightboxComponent>();
-	const t = useTranslations("statusCode");
-
-	if (data.length === 0)
-		return <StatusCodeView statusCode="204" statusCodeString={t("204")} />;
-
-	const slides: SlideImage[] = data.map((image) => ({
-		src: image.originalPath,
-		width: image.width || undefined,
-		height: image.height || undefined,
-		alt: image.alt ?? `Image ${image.originalPath}`,
-	}));
-
-	const Lightbox = lightboxComponent;
-
 	return (
-		<>
-			<ImageStackGrid
-				data={data}
-				lastElementRef={lastElementRef}
-				onImageClick={(i) => {
-					setIndex(i);
-					haptic();
-					void loadLightbox().then((component) => {
-						setLightboxComponent(() => component);
-						setOpen(true);
-						return null;
-					});
-				}}
-				renderOverlay={(image) =>
-					image.id ? (
-						<DeleteButtonWithModal
-							deleteAction={deleteAction}
-							id={image.id}
-							title={image.alt ?? image.originalPath}
-						/>
-					) : null
-				}
-			/>
-			{open && Lightbox ? (
-				<Lightbox
-					close={() => setOpen(false)}
-					index={index}
-					open={open}
-					slides={slides}
-				/>
-			) : null}
-		</>
+		<ImageStackContent
+			data={data}
+			lastElementRef={lastElementRef}
+			renderOverlay={(image) =>
+				image.id ? (
+					<DeleteButtonWithModal
+						deleteAction={deleteAction}
+						id={image.id}
+						title={image.alt ?? image.originalPath}
+					/>
+				) : null
+			}
+		/>
 	);
 }
 
