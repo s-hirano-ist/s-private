@@ -70,7 +70,12 @@ function appFixture() {
 		isTrustedOrigin: () => false,
 		reportError: reporter.captureException,
 	};
-	return createApiApp(auth, services.reads, services.mutations);
+	return createApiApp(
+		auth,
+		services.reads,
+		services.rssReads,
+		services.mutations,
+	);
 }
 function request(
 	app: ReturnType<typeof appFixture>,

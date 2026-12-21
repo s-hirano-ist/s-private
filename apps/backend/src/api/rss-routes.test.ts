@@ -1,14 +1,20 @@
 import type { ApiAuth, ApiEnvironment } from "s-private-backend/api/types";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { createRssService } from "@s-hirano-ist/s-application/rss/service";
+import {
+	createRssCommands,
+	createRssQueries,
+} from "@s-hirano-ist/s-application/rss/service";
 import { randomUUID } from "node:crypto";
 import { apiErrorResponse } from "s-private-backend/api/error-handler";
 import { registerApiMiddleware } from "s-private-backend/api/middleware";
-import { registerRssRoutes } from "s-private-backend/api/rss-routes";
+import {
+	registerRssCommandRoutes,
+	registerRssReadRoutes,
+} from "s-private-backend/api/rss-routes";
+import { createRssRefreshCron } from "s-private-backend/rss/refresh-cron";
 import { expect, test, vi } from "vitest";
-function fixture() {
-	const repository = {
-		due: vi.fn(),
+function readRepository() {
+	return {
 		bootstrap: vi.fn(),
 		changes: vi.fn(),
 		page: vi.fn().mockResolvedValue({
@@ -21,6 +27,10 @@ function fixture() {
 			unreadCount: 0,
 			savedCount: 0,
 		}),
+	};
+}
+function commandRepository() {
+	return {
 		subscribe: vi.fn().mockResolvedValue(true),
 		unsubscribe: vi.fn(),
 		read: vi.fn(),
@@ -40,6 +50,8 @@ function fixture() {
 		complete: vi.fn(),
 		fail: vi.fn(),
 	};
+}
+function fixture() {
 	const auth: ApiAuth = {
 		authenticateBearer: vi.fn().mockResolvedValue("owner"),
 		getWebSession: vi.fn().mockResolvedValue({ session: null }),
@@ -54,17 +66,29 @@ function fixture() {
 	}).basePath("/api/v1");
 	registerApiMiddleware(app, auth);
 	app.onError((error) => apiErrorResponse(error, auth.reportError));
-	registerRssRoutes(app, createRssService(repository, vi.fn(), vi.fn()));
+	return { app, auth };
+}
+function readFixture() {
+	const { app, auth } = fixture();
+	const repository = readRepository();
+	registerRssReadRoutes(app, createRssQueries(repository));
 	return { app, repository, auth };
 }
+function commandFixture() {
+	const { app } = fixture();
+	const repository = commandRepository();
+	const commands = createRssCommands(repository, vi.fn(), vi.fn());
+	registerRssCommandRoutes(app, commands);
+	return { app, repository, commands };
+}
 test("unauthenticated RSS calls are rejected before repository access", async () => {
-	const { app, repository } = fixture();
+	const { app, repository } = readFixture();
 	const response = await app.request("https://web.example/api/v1/rss");
 	expect(response.status).toBe(401);
 	expect(repository.page).not.toHaveBeenCalled();
 });
 test("RSS pages use the authenticated owner and never cache private metadata", async () => {
-	const { app, repository } = fixture();
+	const { app, repository } = readFixture();
 	const response = await app.request(
 		"https://web.example/api/v1/rss?offset=50",
 		{ headers: { authorization: "Bearer valid" } },
@@ -81,7 +105,7 @@ test("RSS pages use the authenticated owner and never cache private metadata", a
 	);
 });
 test("RSS sync validates cursors and scopes changes to the authenticated owner", async () => {
-	const { app, repository } = fixture();
+	const { app, repository } = readFixture();
 	const headers = { authorization: "Bearer valid" };
 	repository.bootstrap.mockResolvedValue({
 		count: 0,
@@ -121,7 +145,7 @@ test("RSS sync validates cursors and scopes changes to the authenticated owner",
 	);
 });
 test("mark-all requires an explicit snapshot boundary and refresh batches are bounded", async () => {
-	const { app, repository } = fixture();
+	const { app, repository } = commandFixture();
 	const init = {
 		method: "POST",
 		headers: {
@@ -153,8 +177,60 @@ test("mark-all requires an explicit snapshot boundary and refresh batches are bo
 	expect(repository.read).not.toHaveBeenCalled();
 	expect(repository.claim).not.toHaveBeenCalled();
 });
+test.each([
+	[{ status: "lease_lost" }, { status: "skipped" }],
+	[
+		{ status: "applied", changed: false },
+		{ status: "updated", changed: false },
+	],
+])(
+	"RSS refresh maps completion %j to %j in the API and cron summary",
+	async (completion, expected) => {
+		const { app, repository, commands } = commandFixture();
+		const id = randomUUID();
+		repository.claim.mockResolvedValue({ id });
+		repository.complete.mockResolvedValue(completion);
+
+		const response = await app.request(
+			"https://web.example/api/v1/rss/refresh",
+			{
+				method: "POST",
+				headers: {
+					authorization: "Bearer valid",
+					"content-type": "application/json",
+				},
+				body: JSON.stringify({ ids: [id] }),
+			},
+		);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ data: [{ id, ...expected }] });
+
+		const cron = createRssRefreshCron(
+			{ BACKEND_CRON_ENABLED: true, CRON_SECRET: "secret" },
+			{
+				due: async () => [{ id, userId: "owner" }],
+				refresh: (owner, feedId) => commands.refresh(owner, [feedId]),
+				report: vi.fn(),
+			},
+		);
+		const summary = await cron(
+			new Request("https://backend.example/api/cron/rss-refresh", {
+				headers: { authorization: "Bearer secret" },
+			}),
+		);
+		expect(summary.status).toBe(200);
+		expect(await summary.json()).toEqual({
+			processed: 1,
+			updated: Number(expected.status === "updated"),
+			skipped: Number(expected.status === "skipped"),
+			failed: 0,
+			deferred: 0,
+		});
+	},
+);
+
 test("invalid exports return a validation error rather than partially writing arbitrary data", async () => {
-	const { app, repository } = fixture();
+	const { app, repository } = commandFixture();
 	const response = await app.request("https://web.example/api/v1/rss/import", {
 		method: "POST",
 		headers: {
@@ -168,7 +244,7 @@ test("invalid exports return a validation error rather than partially writing ar
 });
 
 test("authenticated RSS mutations forward the owner and parsed input", async () => {
-	const { app, repository } = fixture();
+	const { app, repository } = commandFixture();
 	const id = "00000000-0000-4000-8000-000000000001";
 	const call = (path: string, method: string, body?: unknown) =>
 		app.request(`https://web.example/api/v1/rss${path}`, {
@@ -216,7 +292,7 @@ test("authenticated RSS mutations forward the owner and parsed input", async () 
 });
 
 test("starred import writes one metadata batch for the authenticated owner and reports duplicates", async () => {
-	const { app, repository } = fixture();
+	const { app, repository } = commandFixture();
 	const items = Array.from({ length: 100 }, (_, index) => ({
 		title: `Saved ${index}`,
 		canonical: [{ href: `https://example.com/${index}` }],
@@ -259,7 +335,9 @@ test("starred import writes one metadata batch for the authenticated owner and r
 });
 
 test("snapshot query and mark-all boundary are forwarded only for the authenticated owner", async () => {
-	const { app, repository } = fixture();
+	const { app, repository } = commandFixture();
+	const reads = readRepository();
+	registerRssReadRoutes(app, createRssQueries(reads));
 	const headers = {
 		authorization: "Bearer valid",
 		"content-type": "application/json",
@@ -272,7 +350,7 @@ test("snapshot query and mark-all boundary are forwarded only for the authentica
 			)
 		).status,
 	).toBe(200);
-	expect(repository.page).toHaveBeenLastCalledWith(
+	expect(reads.page).toHaveBeenLastCalledWith(
 		"owner",
 		0,
 		undefined,
@@ -322,7 +400,7 @@ test("snapshot query and mark-all boundary are forwarded only for the authentica
 });
 
 test("a single request can mark more than 100 explicit RSS article IDs as read", async () => {
-	const { app, repository } = fixture();
+	const { app, repository } = commandFixture();
 	const ids = Array.from({ length: 201 }, () => randomUUID());
 	const response = await app.request("https://web.example/api/v1/rss/read", {
 		method: "POST",
@@ -337,7 +415,7 @@ test("a single request can mark more than 100 explicit RSS article IDs as read",
 });
 
 test("final database failures reach the HTTP reporter once and never expose database details", async () => {
-	const { app, repository, auth } = fixture();
+	const { app, repository, auth } = readFixture();
 	const error = Object.assign(new Error("private database detail"), {
 		code: "P2034",
 	});

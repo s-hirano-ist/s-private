@@ -662,6 +662,7 @@ Hobbyのjitterは15分とし、PreviewではscheduleとbackendのCronを無効�
 
 coreでドメインごとにCommand/Query repository interfaceを分離し、`packages/infrastructure/src/{domain}/` のPrisma実装で永続化する。
 Commandは所有者条件と操作ごとに必要な状態条件で書き込みを行い、Queryは認証済みtenant内を読み取る。Next.jsのcache・Cookie・画面更新をrepositoryへ持ち込まない。
+RSSでは一覧と同期を読み取り用の契約にまとめ、HTTPの参照ルートとMCPの `list_rss` に渡す。購読・既読化・保存・フィード更新はコマンド用の契約に置き、同期用の変更履歴も更新と同じトランザクションで記録する。Cronは更新対象の選択と更新コマンドを個別に呼ぶ。
 これはrepositoryの責務分離であり、別DBやイベントソーシングを導入したCQRSではない。
 
 ## Dependency Injection Factory Pattern

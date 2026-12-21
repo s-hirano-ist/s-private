@@ -1,4 +1,7 @@
-import type { RssService } from "@s-hirano-ist/s-application/rss/service";
+import type {
+	RssCommands,
+	RssQueries,
+} from "@s-hirano-ist/s-application/rss/service";
 import type { WidgetRepository } from "@s-hirano-ist/s-application/widget/dashboard";
 import type { PushService } from "s-private-backend/api/push-service";
 import type { ReadService } from "s-private-backend/api/read-service";
@@ -71,17 +74,19 @@ function fixture() {
 		unsubscribe: vi.fn<PushService["unsubscribe"]>(),
 		test: vi.fn<PushService["test"]>(),
 	};
+	const rssReads = {
+		bootstrap: vi.fn<RssQueries["bootstrap"]>(),
+		changes: vi.fn<RssQueries["changes"]>(),
+		page: vi.fn<RssQueries["page"]>(),
+	};
 	const rss = {
-		bootstrap: vi.fn<RssService["bootstrap"]>(),
-		changes: vi.fn<RssService["changes"]>(),
-		page: vi.fn<RssService["page"]>(),
-		subscribe: vi.fn<RssService["subscribe"]>(),
-		unsubscribe: vi.fn<RssService["unsubscribe"]>(),
-		read: vi.fn<RssService["read"]>(),
-		save: vi.fn<RssService["save"]>(),
-		unsave: vi.fn<RssService["unsave"]>(),
-		refresh: vi.fn<RssService["refresh"]>(),
-		import: vi.fn<RssService["import"]>(),
+		subscribe: vi.fn<RssCommands["subscribe"]>(),
+		unsubscribe: vi.fn<RssCommands["unsubscribe"]>(),
+		read: vi.fn<RssCommands["read"]>(),
+		save: vi.fn<RssCommands["save"]>(),
+		unsave: vi.fn<RssCommands["unsave"]>(),
+		refresh: vi.fn<RssCommands["refresh"]>(),
+		import: vi.fn<RssCommands["import"]>(),
 	};
 	const widget = {
 		register: vi.fn<WidgetRepository["register"]>(),
@@ -96,7 +101,13 @@ function fixture() {
 		reads,
 		writes,
 		uploads,
-		app: createApiApp(auth, reads, { writes, uploads, push, rss, widget }),
+		app: createApiApp(auth, reads, rssReads, {
+			writes,
+			uploads,
+			push,
+			rss,
+			widget,
+		}),
 	};
 }
 describe("Shared Hono API boundary", () => {

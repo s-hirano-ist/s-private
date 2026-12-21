@@ -1,4 +1,4 @@
-import type { RssRepository } from "@s-hirano-ist/s-application/rss/ports";
+import type { RssQueryRepository } from "@s-hirano-ist/s-application/rss/ports";
 import type { RssChange } from "@s-hirano-ist/s-core/rss/types";
 import type { DatabaseClient } from "@s-hirano-ist/s-infrastructure/database";
 
@@ -70,7 +70,7 @@ function hasRevisionGap(
 export function createRssSyncRepository(
 	db: DatabaseClient,
 	retry: <T>(work: () => Promise<T>) => Promise<T>,
-): Pick<RssRepository, "bootstrap" | "changes"> {
+): Pick<RssQueryRepository, "bootstrap" | "changes"> {
 	return {
 		bootstrap(userId, view, cursor) {
 			return retry(() =>

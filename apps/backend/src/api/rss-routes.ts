@@ -1,10 +1,13 @@
-import type { RssService } from "@s-hirano-ist/s-application/rss/service";
+import type {
+	RssCommands,
+	RssQueries,
+} from "@s-hirano-ist/s-application/rss/service";
 import type { ApiApp } from "s-private-backend/api/types";
 import * as routes from "@s-hirano-ist/s-api-contracts/routes";
 import * as schemas from "@s-hirano-ist/s-api-contracts/schemas";
 import { parseRssImport } from "@s-hirano-ist/s-infrastructure/rss/import";
 import { jsonResponse } from "s-private-backend/api/response";
-export function registerRssRoutes(app: ApiApp, rss: RssService) {
+export function registerRssReadRoutes(app: ApiApp, rss: RssQueries) {
 	app.openapi(routes.rssPageRoute, async (c) => {
 		const query = c.req.valid("query");
 		return jsonResponse(
@@ -39,6 +42,9 @@ export function registerRssRoutes(app: ApiApp, rss: RssService) {
 			200,
 		);
 	});
+}
+
+export function registerRssCommandRoutes(app: ApiApp, rss: RssCommands) {
 	app.openapi(routes.rssSubscribeRoute, async (c) =>
 		jsonResponse(
 			c,

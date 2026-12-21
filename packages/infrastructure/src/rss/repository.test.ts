@@ -3,7 +3,11 @@ import type {
 	FeedResult,
 } from "@s-hirano-ist/s-application/rss/ports";
 import type { DatabaseClient } from "@s-hirano-ist/s-infrastructure/database";
-import { createRssRepository } from "@s-hirano-ist/s-infrastructure/rss/repository";
+import {
+	createRssCommandRepository,
+	createRssDueQuery,
+	createRssQueryRepository,
+} from "@s-hirano-ist/s-infrastructure/rss/repository";
 import { createHash } from "node:crypto";
 import { expect, test, vi } from "vitest";
 function fixture() {
@@ -28,7 +32,15 @@ function fixture() {
 		$transaction: vi.fn(),
 	};
 	db.$transaction.mockImplementation((work) => work(db));
-	return { db, rss: createRssRepository(db as unknown as DatabaseClient) };
+	const database = db as unknown as DatabaseClient;
+	return {
+		db,
+		rss: {
+			...createRssQueryRepository(database),
+			...createRssCommandRepository(database),
+		},
+		due: createRssDueQuery(database),
+	};
 }
 const lease: FeedLease = {
 	id: "feed",
@@ -378,9 +390,9 @@ test("view-specific reads omit hidden lists and empty unread pages omit star loo
 	expect(db.rssSaved.count).not.toHaveBeenCalled();
 });
 test("scheduled selection excludes fresh or leased feeds and orders the oldest attempts first", async () => {
-	const { db, rss } = fixture();
+	const { db, due } = fixture();
 	const now = new Date("2026-11-17T01:00:00Z");
-	await rss.due(now, 100);
+	await due(now, 100);
 	expect(db.rssFeed.findMany).toHaveBeenCalledWith({
 		where: {
 			AND: [
@@ -409,24 +421,24 @@ test("completion reports whether article or visible metadata changed", async () 
 	const { db, rss } = fixture();
 	expect(
 		await rss.complete("owner", lease, { ...result, notModified: true }),
-	).toBe(false);
+	).toEqual({ status: "applied", changed: false });
 	expect(
 		await rss.complete(
 			"owner",
 			{ ...lease, error: "FETCH_FAILED" },
 			{ ...result, notModified: true },
 		),
-	).toBe(true);
+	).toEqual({ status: "applied", changed: true });
 	db.rssSeen.findMany.mockResolvedValue([
 		{ hash: createHash("sha256").update("one").digest() },
 	]);
 	expect(
 		await rss.complete("owner", lease, { ...result, title: lease.title }),
-	).toBe(false);
+	).toEqual({ status: "applied", changed: false });
 	expect(db.rssState.upsert).not.toHaveBeenCalled();
 	expect(
 		await rss.complete("owner", lease, { ...result, title: "Renamed" }),
-	).toBe(true);
+	).toEqual({ status: "applied", changed: true });
 });
 
 test("saving an already saved URL returns the original row without overwriting its metadata", async () => {
@@ -455,7 +467,10 @@ test("a recovered page transaction records retry telemetry and returns the succe
 	const { db } = fixture();
 	db.$transaction.mockRejectedValueOnce({ code: "P2034" });
 	const observed = vi.fn();
-	const rss = createRssRepository(db as unknown as DatabaseClient, observed);
+	const rss = createRssQueryRepository(
+		db as unknown as DatabaseClient,
+		observed,
+	);
 	expect(await rss.page("owner", 0)).toMatchObject({ unreadCount: 0 });
 	expect(db.$transaction).toHaveBeenCalledTimes(2);
 	expect(observed).toHaveBeenCalledExactlyOnceWith({

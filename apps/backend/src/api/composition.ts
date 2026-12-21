@@ -2,12 +2,16 @@ import type { IStorageService } from "@s-hirano-ist/s-application/content/storag
 import type { EventDispatcher } from "@s-hirano-ist/s-application/events/ports";
 import type { MobileDeps } from "@s-hirano-ist/s-application/mobile/deps";
 import type { ErrorReporter } from "@s-hirano-ist/s-application/observability/reporter";
+import type { RssTimingObserver } from "@s-hirano-ist/s-application/rss/service";
 import type { DatabaseClient } from "@s-hirano-ist/s-infrastructure/database";
 import type { PushConfig } from "@s-hirano-ist/s-infrastructure/notifications/web-push-sender";
 import type { createVectorSearch } from "@s-hirano-ist/s-infrastructure/search/vector-search";
 import { createReadQueries } from "@s-hirano-ist/s-application/content/queries";
 import { createPushDeliveryService } from "@s-hirano-ist/s-application/notifications/push-notification-service";
-import { createRssService } from "@s-hirano-ist/s-application/rss/service";
+import {
+	createRssCommands,
+	createRssQueries,
+} from "@s-hirano-ist/s-application/rss/service";
 import { ArticlesDomainService } from "@s-hirano-ist/s-core/articles/services/articles-domain-service";
 import { CategoryService } from "@s-hirano-ist/s-core/articles/services/category-service";
 import { BooksDomainService } from "@s-hirano-ist/s-core/books/services/books-domain-service";
@@ -35,7 +39,10 @@ import {
 	createWebPushSender,
 } from "@s-hirano-ist/s-infrastructure/notifications/web-push-sender";
 import { fetchFeed } from "@s-hirano-ist/s-infrastructure/rss/fetch-feed";
-import { createRssRepository } from "@s-hirano-ist/s-infrastructure/rss/repository";
+import {
+	createRssCommandRepository,
+	createRssQueryRepository,
+} from "@s-hirano-ist/s-infrastructure/rss/repository";
 import { createSearchIndex } from "@s-hirano-ist/s-infrastructure/search/search-index";
 import { createTransactionalDatabase } from "@s-hirano-ist/s-infrastructure/transaction";
 import { createWidgetRepository } from "@s-hirano-ist/s-infrastructure/widget/repository";
@@ -52,11 +59,8 @@ export type ApiServicesConfig = {
 	flushReports: () => Promise<unknown>;
 	push: PushConfig;
 	reporter: Pick<ErrorReporter, "captureException">;
-	rssRetryComplete?: Parameters<typeof createRssRepository>[1];
-	rssTiming?: (
-		stage: "page" | "claim" | "fetch" | "complete",
-		durationMs: number,
-	) => void;
+	rssRetryComplete?: Parameters<typeof createRssQueryRepository>[1];
+	rssTiming?: RssTimingObserver;
 	searchVectors: ReturnType<typeof createVectorSearch>;
 	storage: { books: IStorageService; images: IStorageService };
 };
@@ -161,10 +165,14 @@ export function createApiServices(config: ApiServicesConfig) {
 				},
 			}),
 		),
+		rssReads: createRssQueries(
+			createRssQueryRepository(config.database, config.rssRetryComplete),
+			config.rssTiming,
+		),
 		mutations: {
 			widget: createWidgetRepository(database),
-			rss: createRssService(
-				createRssRepository(config.database, config.rssRetryComplete),
+			rss: createRssCommands(
+				createRssCommandRepository(config.database, config.rssRetryComplete),
 				fetchFeed,
 				createRssFailureReporter(config.reporter, config.flushReports),
 				config.rssTiming,
