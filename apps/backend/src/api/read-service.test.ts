@@ -10,10 +10,15 @@ import { Readable } from "node:stream";
 import { createReadService } from "s-private-backend/api/read-service";
 import { describe, expect, test, vi } from "vitest";
 function fixture() {
+	const table = () => ({
+		findMany: vi.fn().mockResolvedValue([]),
+		count: vi.fn().mockResolvedValue(0),
+	});
 	const database = {
-		article: { findMany: vi.fn().mockResolvedValue([]) },
-		note: { findMany: vi.fn().mockResolvedValue([]) },
-		book: { findMany: vi.fn().mockResolvedValue([]) },
+		article: table(),
+		note: table(),
+		book: table(),
+		image: table(),
 	};
 	const mobile = {
 		content: { getContent: vi.fn(), lookupContentId: vi.fn() },
@@ -47,6 +52,66 @@ function fixture() {
 	};
 }
 describe("Shared API read service", () => {
+	test.each([
+		["articles", "article"],
+		["notes", "note"],
+		["books", "book"],
+		["images", "image"],
+	] as const)(
+		"%s applies the same owner and status to rows and both counts",
+		async (domain, model) => {
+			const { database, service } = fixture();
+			const table = database[model];
+			table.count.mockResolvedValue(3);
+			const filter = { status: "EXPORTED" } as const;
+			const where = { userId: "owner", ...filter };
+			const page = await service.page(domain, "owner", {
+				...filter,
+				limit: 2,
+				offset: 4,
+			});
+			expect(page).toEqual({ data: [], totalCount: 3, limit: 2, offset: 4 });
+			expect(table.findMany).toHaveBeenCalledWith(
+				expect.objectContaining({
+					where,
+					orderBy: { createdAt: "desc" },
+					skip: 4,
+					take: 2,
+				}),
+			);
+			expect(table.count).toHaveBeenCalledWith({ where });
+			expect(await service.count(domain, "owner", filter)).toEqual({
+				count: page.totalCount,
+			});
+			expect(table.count).toHaveBeenLastCalledWith({ where });
+		},
+	);
+	test("unfiltered pages include the article category and keep the owner constraint", async () => {
+		const { database, service } = fixture();
+		database.article.findMany.mockResolvedValue([
+			{
+				id: "article",
+				title: "Title",
+				url: "https://example.com",
+				quote: null,
+				categoryId: "category",
+				Category: { name: "Tech" },
+				createdAt: new Date(),
+				updatedAt: new Date(),
+				exportedAt: null,
+				status: "UNEXPORTED",
+			},
+		]);
+		database.article.count.mockResolvedValue(1);
+		const page = await service.page("articles", "owner", {
+			limit: 10,
+			offset: 0,
+		});
+		expect(page.data).toMatchObject([{ id: "article", categoryName: "Tech" }]);
+		expect(database.article.count).toHaveBeenCalledWith({
+			where: { userId: "owner" },
+		});
+	});
 	test("returns only owner database fields, never text from the global index", async () => {
 		const { database, searchVectors, service } = fixture();
 		searchVectors.mockResolvedValue({
