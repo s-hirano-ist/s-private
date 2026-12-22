@@ -1,4 +1,5 @@
 import type {
+	ContentStatus,
 	MobileDomain,
 	ReadModelByDomain,
 	SnapshotQuery,
@@ -27,12 +28,22 @@ export type SearchHit = { id: string; snippet: string; title: string } & (
 export type SearchIndex = {
 	search(query: string, limit: number): Promise<SearchCandidate[]>;
 };
+export type ContentFilter = { status?: ContentStatus };
+export type ContentPageQuery = ContentFilter & {
+	limit: number;
+	offset: number;
+};
 export type ContentQueryRepository = {
 	count(
 		domain: MobileDomain,
 		owner: string,
-		status?: ReadModelByDomain["notes"]["status"],
+		filter: ContentFilter,
 	): Promise<number>;
+	page<D extends MobileDomain>(
+		domain: D,
+		owner: string,
+		query: ContentPageQuery,
+	): Promise<{ data: ReadModelByDomain[D][]; totalCount: number }>;
 	resolve(
 		owner: string,
 		candidates: SearchCandidate[],
@@ -66,17 +77,15 @@ export function createReadQueries(deps: ReadQueriesDeps) {
 		page: <D extends MobileDomain>(
 			domain: D,
 			owner: string,
-			query: {
-				limit: number;
-				offset: number;
-				status?: ReadModelByDomain["notes"]["status"];
-			},
-		) => deps.content.listContent(domain, owner, query),
+			query: ContentPageQuery,
+		) => deps.query.page(domain, owner, query),
 		count: async (
 			domain: MobileDomain,
 			owner: string,
-			query: { status?: ReadModelByDomain["notes"]["status"] },
-		) => ({ count: await deps.query.count(domain, owner, query.status) }),
+			filter: ContentFilter,
+		) => ({
+			count: await deps.query.count(domain, owner, filter),
+		}),
 		async lookup<D extends "books" | "notes">(
 			domain: D,
 			owner: string,

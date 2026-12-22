@@ -149,12 +149,11 @@ function integerQuery(minimum: number, maximum: number, defaultValue: number) {
 		.default(defaultValue)
 		.openapi({ type: "integer", minimum, maximum, default: defaultValue });
 }
-export const listQuerySchema = z.object({
-	status: statusSchema.optional(),
+export const countQuerySchema = z.object({ status: statusSchema.optional() });
+export const listQuerySchema = countQuerySchema.extend({
 	offset: integerQuery(0, 10000, 0),
 	limit: integerQuery(1, 100, 30),
 });
-export const countQuerySchema = z.object({ status: statusSchema.optional() });
 export const resourceSchema = z
 	.object({ id: idSchema, type: contentDomainSchema })
 	.openapi("ResourceReference");

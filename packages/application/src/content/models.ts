@@ -14,6 +14,7 @@ export const syncDomainSchema = z.enum([
 ]);
 export const statusSchema = z.enum(["UNEXPORTED", "LAST_UPDATED", "EXPORTED"]);
 const idSchema = z.string().min(1).max(512);
+export type ContentStatus = z.output<typeof statusSchema>;
 export type MobileDomain = z.output<typeof contentDomainSchema>;
 export type SyncDomain = z.output<typeof syncDomainSchema>;
 const contentBase = {
