@@ -1,0 +1,9 @@
+diff --git a/index.js b/index.js
+--- a/index.js
++++ b/index.js
+@@ -1,4 +1,4 @@
+ import path from 'node:path';
+ import fs from 'node:fs';
+ import appPath from 'app-path';
+-import plist from 'plist';
++import * as plist from 'plist';
