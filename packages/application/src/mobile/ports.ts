@@ -49,15 +49,6 @@ export type MobileContentRepository = {
 		id: string,
 	): Promise<ReadModelByDomain[D] | null>;
 	listCategories(userId: string): Promise<ReadModelByDomain["categories"][]>;
-	listContent<D extends MobileDomain>(
-		domain: D,
-		userId: string,
-		query: {
-			limit: number;
-			offset: number;
-			status?: "UNEXPORTED" | "LAST_UPDATED" | "EXPORTED";
-		},
-	): Promise<{ data: ReadModelByDomain[D][]; totalCount: number }>;
 	lookupContentId(
 		domain: MobileDomain,
 		userId: string,

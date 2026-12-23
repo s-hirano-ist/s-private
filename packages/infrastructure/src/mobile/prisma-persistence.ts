@@ -31,57 +31,6 @@ function createRawPersistence(prisma: DatabaseClient): RawPersistence {
 			});
 			return accounts.length === 1 ? (accounts[0]?.userId ?? null) : null;
 		},
-		async listContent(domain, userId, query) {
-			const where = {
-				userId,
-				...(query.status ? { status: query.status } : {}),
-			};
-			const args = {
-				where,
-				orderBy: { createdAt: "desc" as const },
-				skip: query.offset,
-				take: query.limit,
-			};
-			switch (domain) {
-				case "articles": {
-					const [rows, totalCount] = await Promise.all([
-						prisma.article.findMany({
-							...args,
-							include: { Category: { select: { name: true } } },
-						}),
-						prisma.article.count({ where }),
-					]);
-					return {
-						data: rows.map(({ Category, ...article }) =>
-							Object.assign(article, { categoryName: Category.name }),
-						),
-						totalCount,
-					};
-				}
-				case "notes": {
-					const [data, totalCount] = await Promise.all([
-						prisma.note.findMany(args),
-						prisma.note.count({ where }),
-					]);
-					return { data, totalCount };
-				}
-				case "images": {
-					const [data, totalCount] = await Promise.all([
-						prisma.image.findMany(args),
-						prisma.image.count({ where }),
-					]);
-					return { data, totalCount };
-				}
-				case "books": {
-					const [data, totalCount] = await Promise.all([
-						prisma.book.findMany(args),
-						prisma.book.count({ where }),
-					]);
-					return { data, totalCount };
-				}
-			}
-			return unreachable(domain);
-		},
 		async getContent(domain, userId, id) {
 			switch (domain) {
 				case "articles": {
@@ -238,12 +187,7 @@ function createRawPersistence(prisma: DatabaseClient): RawPersistence {
 // Unknown values remain private to the database adapter; consumers receive validated projections.
 type RawPersistence = Omit<
 	MobilePersistence,
-	| "getContent"
-	| "listContent"
-	| "listCategories"
-	| "snapshot"
-	| "changeRecords"
-	| "changes"
+	"getContent" | "listCategories" | "snapshot" | "changeRecords" | "changes"
 > & {
 	changeRecords(
 		...args: Parameters<MobilePersistence["changeRecords"]>
@@ -255,9 +199,6 @@ type RawPersistence = Omit<
 		...args: Parameters<MobilePersistence["getContent"]>
 	): Promise<unknown>;
 	listCategories(userId: string): Promise<unknown>;
-	listContent(
-		...args: Parameters<MobilePersistence["listContent"]>
-	): Promise<{ data: unknown[]; totalCount: number }>;
 	snapshot(
 		...args: Parameters<MobilePersistence["snapshot"]>
 	): Promise<unknown[]>;
@@ -277,13 +218,6 @@ export function createMobilePersistence(
 		async getContent(domain, ...args) {
 			const record = await raw.getContent(domain, ...args);
 			return record === null ? null : parseReadModel(domain, record);
-		},
-		async listContent(domain, ...args) {
-			const result = await raw.listContent(domain, ...args);
-			return {
-				data: result.data.map((record) => parseReadModel(domain, record)),
-				totalCount: result.totalCount,
-			};
 		},
 		async listCategories(userId) {
 			return z

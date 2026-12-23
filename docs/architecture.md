@@ -665,6 +665,14 @@ Commandは所有者条件と操作ごとに必要な状態条件で書き込み�
 RSSでは一覧と同期を読み取り用の契約にまとめ、HTTPの参照ルートとMCPの `list_rss` に渡す。購読・既読化・保存・フィード更新はコマンド用の契約に置き、同期用の変更履歴も更新と同じトランザクションで記録する。Cronは更新対象の選択と更新コマンドを個別に呼ぶ。
 これはrepositoryの責務分離であり、別DBやイベントソーシングを導入したCQRSではない。
 
+### コンテンツ一覧と件数の絞り込み
+
+記事・ノート・画像・書籍の一覧と件数は `ContentQueryRepository` で取得する。共通の絞り込み条件を追加するときは、各層で次の箇所を更新する。
+
+- API Contracts の `countQuerySchema` に入力の検証を追加する。`listQuerySchema` はこのスキーマにページングを追加する。HTTP と MCP は同じスキーマを使う。
+- Application の `ContentFilter` に条件を追加する。`ContentPageQuery` はこれに `limit` と `offset` を加える。
+- Infrastructure の `contentWhere` で条件を Prisma の検索条件に変換する。所有者 ID は認証済みの引数から取得する。ページングは一覧の行取得にだけ適用し、一覧の `totalCount` と単独の件数には同じ集計処理を使う。
+
 ## Dependency Injection Factory Pattern
 
 `apps/backend` が環境変数を検証し、Prisma・storage・監視等の実装を生成する。`apps/backend/src/api/composition.ts` の `createApiServices` へ型付きで渡し、repository、domain service、ユースケース、HTTP handlerを組み立てる。

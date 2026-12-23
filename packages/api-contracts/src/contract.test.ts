@@ -1,5 +1,6 @@
 import { createApiDocument } from "@s-hirano-ist/s-api-contracts/document";
 import {
+	countQuerySchema,
 	listQuerySchema,
 	snapshotRecordSchema,
 	syncChangeSchema,
@@ -164,6 +165,15 @@ test("numeric query bounds and defaults survive OpenAPI generation", () => {
 	expect(listQuerySchema.parse({})).toEqual({ offset: 0, limit: 30 });
 	for (const offset of [-1, 10001, 1.5])
 		expect(listQuerySchema.safeParse({ offset }).success).toBe(false);
+});
+
+test("list and count accept the same optional status filter", () => {
+	expect(countQuerySchema.parse({})).toEqual({});
+	for (const schema of [listQuerySchema, countQuerySchema]) {
+		for (const status of ["UNEXPORTED", "LAST_UPDATED", "EXPORTED"])
+			expect(schema.parse({ status }).status).toBe(status);
+		expect(schema.safeParse({ status: "INVALID" }).success).toBe(false);
+	}
 });
 
 test("creation inputs enforce domain bounds without changing hash input", async () => {

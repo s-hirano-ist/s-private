@@ -93,6 +93,41 @@ function request(
 		...(body === undefined ? {} : { body: JSON.stringify(body) }),
 	});
 }
+async function expectContent(
+	app: ReturnType<typeof appFixture>,
+	domain: "articles" | "notes" | "images" | "books",
+	expected: { id: string }[],
+	query = "",
+	token = "test-owner",
+) {
+	const page = await request(
+		app,
+		`/${domain}${query}`,
+		"GET",
+		undefined,
+		token,
+	);
+	const count = await request(
+		app,
+		`/${domain}/count${query}`,
+		"GET",
+		undefined,
+		token,
+	);
+	expect(page.status).toBe(200);
+	expect(count.status).toBe(200);
+	const data =
+		domain === "articles"
+			? expected.map((record) =>
+					Object.assign({}, record, { categoryName: "integration" }),
+				)
+			: expected;
+	expect(await page.json()).toMatchObject({
+		data,
+		totalCount: expected.length,
+	});
+	expect(await count.json()).toEqual({ count: expected.length });
+}
 async function createText(
 	app: ReturnType<typeof appFixture>,
 	domain: "articles" | "notes",
@@ -308,9 +343,8 @@ describe.skipIf(!enabled)(
 						)
 					).status,
 				).toBe(404);
-				expect(
-					(await request(app, `/${domain}?status=UNEXPORTED`)).status,
-				).toBe(200);
+				await expectContent(app, domain, [{ id: result.resource.id }]);
+				await expectContent(app, domain, [], "", "foreign");
 				const changes = schemas.changesPageSchema.parse(
 					await (
 						await request(
@@ -344,6 +378,12 @@ describe.skipIf(!enabled)(
 				const result = await create(app, domain);
 				const id = result.resource.id;
 				await setStatus(domain, id, status);
+				for (const filter of schemas.statusSchema.options) {
+					const expected = [{ id, status }].filter(
+						(record) => record.status === filter,
+					);
+					await expectContent(app, domain, expected, `?status=${filter}`);
+				}
 				const deletedKeys = await mediaKeys(domain, id);
 				const beforeObjects = await storedObjects();
 				expect(
@@ -377,6 +417,28 @@ describe.skipIf(!enabled)(
 				).toBe(0);
 			},
 		);
+
+		test("pagination keeps the filtered total and lists newest notes first", async () => {
+			const app = appFixture();
+			const older = await createText(app, "notes");
+			const newer = await createText(app, "notes");
+			for (const [offset, data] of [
+				[{ id: newer.resource.id }],
+				[{ id: older.resource.id }],
+				[],
+			].entries()) {
+				const page = await request(
+					app,
+					`/notes?status=UNEXPORTED&limit=1&offset=${offset}`,
+				);
+				expect(await page.json()).toMatchObject({
+					data,
+					totalCount: 2,
+					limit: 1,
+					offset,
+				});
+			}
+		});
 
 		test("expired uploads return 410 through the HTTP boundary", async () => {
 			const app = appFixture();

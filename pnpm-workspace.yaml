@@ -111,7 +111,10 @@ overrides:
   glob@14.0.3: 15.0.7
   minimatch@10.2.6: 11.0.15
   minimatch@11.0.9: 11.0.15
+  mysql2@3.24.4: 3.25.0
+  plist@3.1.1: 5.0.1
   postcss-selector-parser@6.0.10: 7.2.1
+  probe-image-size@7.4.0: 7.5.0
   qs@6.15.1: 6.17.2
   'terser@>=5.46.0 <5.51.3': 5.51.4
   undici@7.29.1: 8.14.1
@@ -165,4 +168,5 @@ patchedDependencies:
   '@stryker-mutator/core@10.1.1': patches/@stryker-mutator__core@10.1.1.patch
   '@stryker-mutator/typescript-checker@10.1.1': patches/@stryker-mutator__typescript-checker@10.1.1.patch
   eslint-plugin-sonarjs@4.2.3: patches/eslint-plugin-sonarjs@4.2.3.patch
+  iterm2-version@5.0.0: patches/iterm2-version@5.0.0.patch
   typedoc-ts7@0.28.20: patches/typedoc@0.28.20.patch

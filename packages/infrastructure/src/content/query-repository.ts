@@ -1,22 +1,76 @@
-import type { ContentQueryRepository } from "@s-hirano-ist/s-application/content/queries";
+import type { MobileDomain } from "@s-hirano-ist/s-application/content/models";
+import type {
+	ContentFilter,
+	ContentPageQuery,
+	ContentQueryRepository,
+} from "@s-hirano-ist/s-application/content/queries";
 import type { DatabaseClient } from "@s-hirano-ist/s-infrastructure/database";
+import { parseReadModel } from "@s-hirano-ist/s-infrastructure/mobile/read-model-decoder";
+
+function contentWhere(owner: string, { status }: ContentFilter) {
+	return { userId: owner, ...(status ? { status } : {}) };
+}
+
 export function createContentQueryRepository(
 	database: DatabaseClient,
 ): ContentQueryRepository {
-	return {
-		async count(domain, owner, status) {
-			const where = { userId: owner, ...(status ? { status } : {}) };
-			switch (domain) {
-				case "articles":
-					return database.article.count({ where });
-				case "notes":
-					return database.note.count({ where });
-				case "images":
-					return database.image.count({ where });
-				case "books":
-					return database.book.count({ where });
+	function count(domain: MobileDomain, where: ReturnType<typeof contentWhere>) {
+		switch (domain) {
+			case "articles":
+				return database.article.count({ where });
+			case "notes":
+				return database.note.count({ where });
+			case "images":
+				return database.image.count({ where });
+			case "books":
+				return database.book.count({ where });
+		}
+		throw new Error("Unsupported content domain");
+	}
+	async function rows(
+		domain: MobileDomain,
+		where: ReturnType<typeof contentWhere>,
+		{ limit, offset }: ContentPageQuery,
+	) {
+		const args = {
+			where,
+			orderBy: { createdAt: "desc" as const },
+			skip: offset,
+			take: limit,
+		};
+		switch (domain) {
+			case "articles": {
+				const articles = await database.article.findMany({
+					...args,
+					include: { Category: { select: { name: true } } },
+				});
+				return articles.map(({ Category, ...article }) =>
+					Object.assign(article, { categoryName: Category.name }),
+				);
 			}
-			throw new Error("Unsupported content domain");
+			case "notes":
+				return database.note.findMany(args);
+			case "images":
+				return database.image.findMany(args);
+			case "books":
+				return database.book.findMany(args);
+		}
+		throw new Error("Unsupported content domain");
+	}
+	return {
+		async page(domain, owner, query) {
+			const where = contentWhere(owner, query);
+			const [records, totalCount] = await Promise.all([
+				rows(domain, where, query),
+				count(domain, where),
+			]);
+			return {
+				data: records.map((record) => parseReadModel(domain, record)),
+				totalCount,
+			};
+		},
+		count(domain, owner, filter) {
+			return count(domain, contentWhere(owner, filter));
 		},
 		async resolve(owner, candidates) {
 			const keys = (type: string) =>
