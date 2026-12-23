@@ -59,15 +59,15 @@ pipelines:
     - build
 
 catalog:
-  '@aws-sdk/client-s3': 3.1193.0
+  '@aws-sdk/client-s3': 3.1195.0
   '@modelcontextprotocol/client': 2.6.0
   '@modelcontextprotocol/hono': 2.0.2
   '@modelcontextprotocol/server': 2.6.0
   '@nodable/entities': 3.1.0
-  '@opennextjs/cloudflare': 1.21.1
+  '@opennextjs/cloudflare': 1.21.2
   '@s-hirano-ist/s-api-client': workspace:*
   '@s-hirano-ist/s-database': workspace:*
-  '@sentry/node': 11.28.0
+  '@sentry/node': 11.29.0
   '@tailwindcss/postcss': 4.3.5
   '@tailwindcss/typography': 0.5.20
   '@types/node': 26.6.12
@@ -80,23 +80,23 @@ catalog:
   fast-xml-parser: 5.12.1
   fast-xml-validator: 1.4.4
   fflate: 0.8.4
-  hono: 5.0.3
+  hono: 5.0.5
   ipaddr.js: 2.5.0
-  js-yaml: 5.6.0
+  js-yaml: 5.6.1
   lefthook: 2.3.3
-  lucide-react: 1.94.0
+  lucide-react: 1.95.0
   next: 16.5.3
   next-intl: 4.17.4
-  oxfmt: 0.83.0
+  oxfmt: 0.84.0
   postcss: 8.5.35
   react: 19.3.1
   react-dom: 19.3.1
   tailwindcss: 4.3.5
   typescript: 7.1.2
-  vite: 8.4.4
+  vite: 8.4.5
   vite-plus: 1.10.0
   vitest: 5.1.2
-  wrangler: 4.175.0
+  wrangler: 4.176.2
   zod: 4.6.7
 
 catalogMode: prefer
@@ -107,20 +107,20 @@ overrides:
   cross-spawn@7.0.6: 7.1.2
   # Prisma 7.10.1 loads its config using Effect 3 APIs.
   effect@3.20.0: 3.22.6
-  glob@13: 15.0.7
-  glob@14.0.3: 15.0.7
-  minimatch@10.2.6: 11.0.15
-  minimatch@11.0.9: 11.0.15
-  mysql2@3.24.4: 3.25.0
-  plist@3.1.1: 5.0.1
+  glob@13: 15.0.9
+  glob@14.0.3: 15.0.9
+  minimatch@10.2.6: 11.0.21
+  minimatch@11.0.9: 11.0.21
+  mysql2@3.24.4: 3.27.0
+  plist@3.1.1: 6.0.1
   postcss-selector-parser@6.0.10: 7.2.1
   probe-image-size@7.4.0: 7.5.0
   qs@6.15.1: 6.17.2
   'terser@>=5.46.0 <5.51.3': 5.51.4
   undici@7.29.1: 8.14.1
-  'ws@>=8.21.0 <8.23.0': 8.23.3
+  'ws@>=8.21.0 <8.23.0': 8.23.4
   # Stay within the versions supported by the parent packages.
-  marked-terminal@7.3.0: 8.0.2
+  marked-terminal@7.3.0: 8.0.3
   # React Scan's browser API does not load React Doctor, which still uses Sentry v10.
   'react-scan@0.5.7>react-doctor': '-'
   # These plugins use syntax-only ESLint rule helpers in this workspace.

@@ -127,7 +127,7 @@
 		"react-dom": "^19.3.1"
 	},
 	"dependencies": {
-		"@base-ui/react": "1.9.0",
+		"@base-ui/react": "1.10.0",
 		"lucide-react": "catalog:",
 		"tailwind-merge": "3.7.3",
 		"tailwind-variants": "4.1.0"
@@ -143,7 +143,7 @@
 		"publint": "0.3.25",
 		"react": "catalog:",
 		"react-dom": "catalog:",
-		"tsdown": "0.23.10",
+		"tsdown": "0.23.11",
 		"typescript": "catalog:",
 		"vite": "catalog:"
 	},
