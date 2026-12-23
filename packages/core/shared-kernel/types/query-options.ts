@@ -27,9 +27,9 @@ import { z } from "zod";
  */
 export const paginationCountSchema = z
 	.number()
-	.int({ message: "mustBeInteger" })
-	.min(0, { message: "mustBeNonNegative" })
-	.max(10000, { message: "exceedsMaximum" });
+	.int({ error: "mustBeInteger" })
+	.min(0, { error: "mustBeNonNegative" })
+	.max(10000, { error: "exceedsMaximum" });
 
 /**
  * Pagination parameters for repository queries.

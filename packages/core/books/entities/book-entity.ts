@@ -58,13 +58,13 @@ import { z } from "zod";
  * @see {@link makeISBN} for factory function
  */
 export const ISBN = z
-	.string({ message: "required" })
-	.min(1, { message: "required" })
+	.string({ error: "required" })
+	.min(1, { error: "required" })
 	.transform((v) => v.replaceAll("-", ""))
 	.pipe(
 		z
 			.string()
-			.regex(/^\d{13}$/u, { message: "invalidFormat" })
+			.regex(/^\d{13}$/u, { error: "invalidFormat" })
 			.brand<"ISBN">(),
 	);
 
@@ -107,9 +107,9 @@ export const makeISBN = (v: string): ISBN => ISBN.parse(v);
  * @see {@link makeBookTitle} for factory function
  */
 export const BookTitle = z
-	.string({ message: "required" })
-	.min(1, { message: "required" })
-	.max(512, { message: "tooLong" })
+	.string({ error: "required" })
+	.min(1, { error: "required" })
+	.max(512, { error: "tooLong" })
 	.brand<"BookTitle">();
 
 /**
@@ -141,7 +141,7 @@ export const makeBookTitle = (v: string): BookTitle => BookTitle.parse(v);
  */
 export const GoogleSubtitle = z
 	.string()
-	.max(512, { message: "tooLong" })
+	.max(512, { error: "tooLong" })
 	.nullable()
 	.brand<"GoogleSubTitle">();
 
@@ -227,8 +227,8 @@ export const makeGoogleDescription = (
  */
 export const GoogleImgSrc = z
 	.string()
-	.max(1024, { message: "tooLong" })
-	.refine(isValidHttpUrl, { message: "invalidFormat" })
+	.max(1024, { error: "tooLong" })
+	.refine(isValidHttpUrl, { error: "invalidFormat" })
 	.nullable()
 	.brand<"GoogleImgSrc">();
 
@@ -256,8 +256,8 @@ export const makeGoogleImgSrc = (v: string | null | undefined): GoogleImgSrc =>
  */
 export const GoogleHref = z
 	.string()
-	.max(1024, { message: "tooLong" })
-	.refine(isValidHttpUrl, { message: "invalidFormat" })
+	.max(1024, { error: "tooLong" })
+	.refine(isValidHttpUrl, { error: "invalidFormat" })
 	.nullable()
 	.brand<"GoogleHref">();
 
@@ -284,10 +284,10 @@ export const makeGoogleHref = (v: string | null | undefined): GoogleHref =>
  * @see {@link makeRating} for factory function
  */
 export const Rating = z
-	.number({ message: "required" })
-	.int({ message: "invalidFormat" })
-	.min(1, { message: "outOfRange" })
-	.max(5, { message: "outOfRange" })
+	.number({ error: "required" })
+	.int({ error: "invalidFormat" })
+	.min(1, { error: "outOfRange" })
+	.max(5, { error: "outOfRange" })
 	.brand<"Rating">();
 
 /**
@@ -315,9 +315,7 @@ export const makeRating = (v: number): Rating => Rating.parse(v);
  * @see {@link makeTags} for factory function
  */
 export const Tags = z
-	.array(
-		z.string().min(1, { message: "required" }).max(64, { message: "tooLong" }),
-	)
+	.array(z.string().min(1, { error: "required" }).max(64, { error: "tooLong" }))
 	.brand<"Tags">();
 
 /**
