@@ -20,7 +20,7 @@ import { z } from "zod";
 export const Path = z
 	.string()
 	.min(1)
-	.max(512, { message: "tooLong" })
+	.max(512, { error: "tooLong" })
 	.brand<"Path">();
 
 /**

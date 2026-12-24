@@ -56,10 +56,10 @@ import { z } from "zod";
  * @see {@link makeCategoryName} for factory function
  */
 export const CategoryName = z
-	.string({ message: "required" })
+	.string({ error: "required" })
 	.trim()
-	.min(1, { message: "required" })
-	.max(16, { message: "tooLong" })
+	.min(1, { error: "required" })
+	.max(16, { error: "tooLong" })
 	.brand<"CategoryName">();
 
 /**
@@ -96,9 +96,9 @@ export const makeCategoryName = (v: string): CategoryName =>
  * @see {@link makeArticleTitle} for factory function
  */
 export const ArticleTitle = z
-	.string({ message: "required" })
-	.min(1, { message: "required" })
-	.max(128, { message: "tooLong" })
+	.string({ error: "required" })
+	.min(1, { error: "required" })
+	.max(128, { error: "tooLong" })
 	.brand<"ArticleTitle">();
 
 /**
@@ -138,7 +138,7 @@ export const makeArticleTitle = (v: string): ArticleTitle =>
  */
 export const Quote = z
 	.string()
-	.max(512, { message: "tooLong" })
+	.max(512, { error: "tooLong" })
 	.nullable()
 	.optional()
 	.brand<"Quote">();
@@ -179,10 +179,10 @@ export const makeQuote = (v: string | null | undefined): Quote =>
  * @see {@link makeUrl} for factory function
  */
 export const Url = z
-	.url({ message: "invalidFormat" })
-	.min(1, { message: "required" })
-	.max(1024, { message: "tooLong" })
-	.refine(isValidHttpUrl, { message: "invalidFormat" })
+	.url({ error: "invalidFormat" })
+	.min(1, { error: "required" })
+	.max(1024, { error: "tooLong" })
+	.refine(isValidHttpUrl, { error: "invalidFormat" })
 	.brand<"Url">();
 
 /**
@@ -215,7 +215,7 @@ export const makeUrl = (v: string): Url => Url.parse(v);
  */
 export const OgTitle = z
 	.string()
-	.max(512, { message: "tooLong" })
+	.max(512, { error: "tooLong" })
 	.nullable()
 	.optional()
 	.brand<"OgTitle">();
@@ -245,7 +245,7 @@ export const makeOgTitle = (v: string | null | undefined): OgTitle =>
  */
 export const OgDescription = z
 	.string()
-	.max(1024, { message: "tooLong" })
+	.max(1024, { error: "tooLong" })
 	.nullable()
 	.optional()
 	.brand<"OgDescription">();
@@ -277,8 +277,8 @@ export const makeOgDescription = (
  */
 export const OgImageUrl = z
 	.string()
-	.max(4096, { message: "tooLong" })
-	.refine(isValidHttpUrl, { message: "invalidFormat" })
+	.max(4096, { error: "tooLong" })
+	.refine(isValidHttpUrl, { error: "invalidFormat" })
 	.nullable()
 	.optional()
 	.brand<"OgImageUrl">();

@@ -51,9 +51,9 @@ import { z } from "zod";
  * @see {@link makeNoteTitle} for factory function
  */
 export const NoteTitle = z
-	.string({ message: "required" })
-	.min(1, { message: "required" })
-	.max(64, { message: "tooLong" })
+	.string({ error: "required" })
+	.min(1, { error: "required" })
+	.max(64, { error: "tooLong" })
 	.brand<"NoteTitle">();
 
 /**
@@ -90,8 +90,8 @@ export const makeNoteTitle = (v: string): NoteTitle => NoteTitle.parse(v);
  * @see {@link makeMarkdown} for factory function
  */
 export const Markdown = z
-	.string({ message: "required" })
-	.min(1, { message: "required" })
+	.string({ error: "required" })
+	.min(1, { error: "required" })
 	.brand<"Markdown">();
 
 /**
