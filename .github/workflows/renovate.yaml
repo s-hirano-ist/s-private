@@ -8,6 +8,8 @@ on:
     # schedule / timezone(Asia/Tokyo) が gate する。月曜 01:00 JST が更新窓に入る。
     # 脆弱性修正は週次の更新窓を待たず、毎日の実行で検出する。
     - cron: "0 16 * * *"
+    # 月曜 05:23 JST に、ロックファイル検証を終えた npm ブランチの PR 作成を試みる。
+    - cron: "23 20 * * 0"
   workflow_dispatch:
     inputs:
       logLevel:

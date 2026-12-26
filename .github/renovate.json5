@@ -72,6 +72,14 @@
 			allowedVersions: "!/^1\\.1\\.[24]$/",
 		},
 		{
+			// pnpm rejected 8.0.4 as a trust downgrade in PR #3250.
+			matchManagers: ["npm"],
+			matchPackageNames: ["marked-terminal"],
+			matchDepNames: ["marked-terminal@7.3.0"],
+			matchFileNames: ["pnpm-workspace.yaml"],
+			allowedVersions: "!/^8\\.0\\.4$/",
+		},
+		{
 			// Runtime, engines and type definitions must stay on the same major.
 			matchPackageNames: ["node", "@types/node"],
 			allowedVersions: "26.x",
@@ -127,6 +135,7 @@
 			matchManagers: ["npm", "nvm"],
 			groupName: "npm dependencies",
 			groupSlug: "npm-dependencies",
+			prCreation: "status-success",
 		},
 		{
 			matchManagers: ["swift", "xcodegen"],
@@ -140,9 +149,11 @@
 		},
 		{
 			// Update mise's pnpm pin together with package.json's packageManager.
+			matchManagers: ["mise"],
 			matchPackageNames: ["pnpm"],
 			groupName: "npm dependencies",
 			groupSlug: "npm-dependencies",
+			prCreation: "status-success",
 		},
 		{
 			// Vite+ embeds Vitest. Update both caps together after checking the new

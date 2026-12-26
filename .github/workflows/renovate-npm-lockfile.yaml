@@ -1,0 +1,27 @@
+name: renovate-npm-lockfile
+
+on:
+  push:
+    branches: [renovate/npm-dependencies]
+
+permissions: {}
+
+jobs:
+  frozen-install:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout files
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: $/.github/actions/setup-pnpm
+        with:
+          install: "false"
+
+      - name: Verify pnpm lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
