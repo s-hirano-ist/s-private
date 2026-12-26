@@ -36,6 +36,9 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 's-hirano-ist/s-templates@6c5432d64a1531bd21fb1b850ab3da9d466fb9a7'
     '.github/workflows/renovate-config-validator.yaml': []
+    '.github/workflows/renovate-npm-lockfile.yaml':
+        - 'actions/checkout@v7.0.1'
+        - 's-hirano-ist/s-templates@6c5432d64a1531bd21fb1b850ab3da9d466fb9a7'
     '.github/workflows/renovate.yaml': []
     '.github/workflows/update-reports.yaml':
         - 'actions/checkout@v7.0.1'
