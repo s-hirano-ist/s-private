@@ -13,8 +13,8 @@
 		"start": "tsx src/dev.ts"
 	},
 	"dependencies": {
-		"@hono/node-server": "2.1.13",
-		"@hono/zod-openapi": "1.6.5",
+		"@hono/node-server": "2.2.0",
+		"@hono/zod-openapi": "1.7.0",
 		"@modelcontextprotocol/hono": "catalog:",
 		"@modelcontextprotocol/server": "catalog:",
 		"@s-hirano-ist/s-api-contracts": "workspace:*",
@@ -24,7 +24,7 @@
 		"@s-hirano-ist/s-infrastructure": "workspace:*",
 		"@s-hirano-ist/s-storage": "workspace:*",
 		"@sentry/node": "11.29.0",
-		"better-auth": "1.7.31",
+		"better-auth": "1.7.32",
 		"hono": "catalog:",
 		"jose": "6.3.1",
 		"pg": "8.23.1",

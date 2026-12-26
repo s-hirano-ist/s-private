@@ -59,7 +59,7 @@ pipelines:
     - build
 
 catalog:
-  '@aws-sdk/client-s3': 3.1195.0
+  '@aws-sdk/client-s3': 3.1197.0
   '@modelcontextprotocol/client': 2.6.0
   '@modelcontextprotocol/hono': 2.0.2
   '@modelcontextprotocol/server': 2.6.0
@@ -77,26 +77,26 @@ catalog:
   '@vitest/browser': 5.1.2
   '@vitest/browser-playwright': 5.1.2
   '@vitest/coverage-v8': 5.1.2
-  fast-xml-parser: 5.12.1
+  fast-xml-parser: 5.12.2
   fast-xml-validator: 1.4.4
   fflate: 0.8.4
   hono: 5.0.5
   ipaddr.js: 2.5.0
   js-yaml: 5.6.1
   lefthook: 2.3.3
-  lucide-react: 1.95.0
+  lucide-react: 1.96.0
   next: 16.5.3
-  next-intl: 4.17.4
+  next-intl: 4.17.5
   oxfmt: 0.84.0
   postcss: 8.5.35
   react: 19.3.1
   react-dom: 19.3.1
   tailwindcss: 4.3.5
   typescript: 7.1.2
-  vite: 8.4.5
+  vite: 8.4.6
   vite-plus: 1.10.0
   vitest: 5.1.2
-  wrangler: 4.176.2
+  wrangler: 4.177.0
   zod: 4.6.7
 
 catalogMode: prefer
@@ -107,12 +107,12 @@ overrides:
   cross-spawn@7.0.6: 7.1.2
   # Prisma 7.10.1 loads its config using Effect 3 APIs.
   effect@3.20.0: 3.22.6
-  glob@13: 15.0.9
-  glob@14.0.3: 15.0.9
-  minimatch@10.2.6: 11.0.21
-  minimatch@11.0.9: 11.0.21
+  glob@13: 15.0.12
+  glob@14.0.3: 15.0.12
+  minimatch@10.2.6: 11.0.23
+  minimatch@11.0.9: 11.0.23
   mysql2@3.24.4: 3.27.0
-  plist@3.1.1: 6.0.1
+  plist@3.1.1: 6.0.2
   postcss-selector-parser@6.0.10: 7.2.1
   probe-image-size@7.4.0: 7.5.0
   qs@6.15.1: 6.17.2

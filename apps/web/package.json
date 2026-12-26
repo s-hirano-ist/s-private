@@ -25,7 +25,7 @@
 		"@tailwindcss/typography": "catalog:",
 		"@vercel/analytics": "2.0.1",
 		"@vercel/related-projects": "catalog:",
-		"better-auth": "1.7.31",
+		"better-auth": "1.7.32",
 		"fflate": "catalog:",
 		"lucide-react": "catalog:",
 		"markdown-to-jsx": "9.12.0",
