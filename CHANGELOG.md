@@ -2,6 +2,68 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.19.1](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.19.0...s-private-v4.19.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** update pnpm patches and migrate Zod validation options ([d19bb39](https://github.com/s-hirano-ist/s-private/commit/d19bb39d7ce676cf1f3f42866ab707dae4debd39))
+* **deps:** update three audited dependencies and adapt iterm2-version to plist 5 ([0994dcc](https://github.com/s-hirano-ist/s-private/commit/0994dcc03ef485c728f43f9efc2f8aa3ca82b119))
+* **renovate:** npm のロックファイルを PR 作成前に検証する ([b6be09c](https://github.com/s-hirano-ist/s-private/commit/b6be09c03ecd70a692892a988ce0a2a666ba62fd))
+* **renovate:** validate npm lockfiles before opening PRs ([e42ab06](https://github.com/s-hirano-ist/s-private/commit/e42ab062ac5f746cc0126cdc926e1364ef42f762))
+* **rss:** report lost refresh leases as skipped ([f759332](https://github.com/s-hirano-ist/s-private/commit/f7593327d3b48f0c5563549fed033480374d31c4))
+
+
+### Documentation
+
+* align local skills and specs with implementation ([4ca6dba](https://github.com/s-hirano-ist/s-private/commit/4ca6dba7baaadb7079c51c7069c9063104dcbd07))
+* **application:** drop obsolete batch factory example ([64f9d97](https://github.com/s-hirano-ist/s-private/commit/64f9d97a2ca6ad8f652d95fe6c4eb4abe5248c17))
+* **application:** pin media lease loss between uploads ([60e475b](https://github.com/s-hirano-ist/s-private/commit/60e475b974885ebb91144c701fafdd822466b63b))
+* close resolved issues when pull requests merge ([9ef3205](https://github.com/s-hirano-ist/s-private/commit/9ef320562821cd81fc3e88c9fcb331d7a3a84dac))
+* **codex:** explain pstack PR monitoring setup ([16bec1c](https://github.com/s-hirano-ist/s-private/commit/16bec1c14bda50ae6cb81e62f40cfb937262029c))
+* collect coverage from shared package source ([55f1f24](https://github.com/s-hirano-ist/s-private/commit/55f1f248859a5365109c614df024d05cfc5f5751))
+* collect coverage from shared package source ([199f589](https://github.com/s-hirano-ist/s-private/commit/199f5892130d5d3ea352be64490679f9778c0245))
+* **content:** verify filters and counts in the standard backend suite ([0859d39](https://github.com/s-hirano-ist/s-private/commit/0859d39be5e039d1e348ed24d5ff5445092208e9))
+* **content:** 一覧と件数の絞り込みと所有者分離を検証 ([8142b73](https://github.com/s-hirano-ist/s-private/commit/8142b73d239c2343d838a2fb438333b5d293b527))
+* **infrastructure:** pin batch status update behavior ([4e8ff5e](https://github.com/s-hirano-ist/s-private/commit/4e8ff5ee60ea4917e45681bd43379099f387ed67))
+* point cache and form guidance to current sources ([d955f1f](https://github.com/s-hirano-ist/s-private/commit/d955f1f339fa457a4cdd796f7ec921d17ab6ae50))
+* reference executable and generated sources ([01fdef2](https://github.com/s-hirano-ist/s-private/commit/01fdef2448005367a2101a08da9e76e435f8fed7))
+* **scripts:** pin reset and revert command behavior ([d9c4d42](https://github.com/s-hirano-ist/s-private/commit/d9c4d4245ec5b9955ce90e0423410ce3aa62ba43))
+* **web:** pin ImageStack lightbox behavior ([75fe777](https://github.com/s-hirano-ist/s-private/commit/75fe77789d92c7705098cd59920e447e5585242c))
+
+
+### Maintenance
+
+* **application:** share leased media variant uploads ([18787ac](https://github.com/s-hirano-ist/s-private/commit/18787ac5e7e3669e96e535690652fd2f00c6534c))
+* **codex:** add pstack to project marketplace ([1d27b80](https://github.com/s-hirano-ist/s-private/commit/1d27b801db8d8745b6d2ccdd788ea6dedec5810c))
+* **codex:** pstack をプロジェクトの Plugins に追加 ([5231de2](https://github.com/s-hirano-ist/s-private/commit/5231de2238410b04e5beeefa8303917fc0dd25c3))
+* **codex:** pstack をプロジェクト作業に必須化 ([6f42fa4](https://github.com/s-hirano-ist/s-private/commit/6f42fa49cf33aa06e9d97ebc61daffbe562df557))
+* **codex:** require the pstack workflow ([e0f0d41](https://github.com/s-hirano-ist/s-private/commit/e0f0d418c3ef0e90f349e26b545567a7aa087ca9))
+* **content:** ContentQueryRepository で一覧と件数の条件を共通化 ([99e7925](https://github.com/s-hirano-ist/s-private/commit/99e7925f4d090f0b352053b34abed84551032f3c))
+* **content:** ContentQueryRepository で一覧と件数の絞り込みを共通化 ([d2f30e1](https://github.com/s-hirano-ist/s-private/commit/d2f30e1b8eedff9d4d42ef1e34b5212b1a0ad2d8))
+* **deps:** update dependency jdx/mise to v2026.12.14 ([ecb1a66](https://github.com/s-hirano-ist/s-private/commit/ecb1a665f52f95722e6126b16b576f4c839c2a94))
+* **deps:** update dependency jdx/mise to v2026.12.15 ([464b845](https://github.com/s-hirano-ist/s-private/commit/464b84571a7436524a9b2720c86d9d970cd36893))
+* **deps:** update dependency jdx/mise to v2026.12.18 ([5721a7c](https://github.com/s-hirano-ist/s-private/commit/5721a7c899b3f25e425ddf5304aa25d499e31774))
+* **deps:** update dependency jdx/mise to v2026.12.18 ([d88e1ca](https://github.com/s-hirano-ist/s-private/commit/d88e1caab8fe7466ed274944e997a07e15b0091e))
+* **deps:** update github actions dependencies ([a77774c](https://github.com/s-hirano-ist/s-private/commit/a77774c1beb462b17cdc6748cea88daf9ae5e8a4))
+* **deps:** update github actions dependencies ([61aebe6](https://github.com/s-hirano-ist/s-private/commit/61aebe651c67fae2fc869ad17134fd2b887e698d))
+* **deps:** update github actions dependencies ([f91eecd](https://github.com/s-hirano-ist/s-private/commit/f91eecddb80c6363aa8f7a3b21cd2968bf19bc3e))
+* **deps:** update npm dependencies ([1fc8795](https://github.com/s-hirano-ist/s-private/commit/1fc87959fc8ba31faabd524bc7764ad1a5ec9ed5))
+* **deps:** update tooling dependencies ([a761856](https://github.com/s-hirano-ist/s-private/commit/a761856947954f96ef03fdb367382288b370e2ca))
+* **infrastructure:** share batch status transitions ([33bc209](https://github.com/s-hirano-ist/s-private/commit/33bc2090d48585e97a1e67f9ba380c3d5881e3f0))
+* **knip:** register the pstack prompt hook ([f53ab03](https://github.com/s-hirano-ist/s-private/commit/f53ab0304f73f724cde81b613cef7ae7b1e72c31))
+* remove redundant agent and media prose ([1634de7](https://github.com/s-hirano-ist/s-private/commit/1634de71ff99e2185c61df740f38e6d658f64314))
+* **rss:** separate query and command dependencies ([3a21e52](https://github.com/s-hirano-ist/s-private/commit/3a21e524b5beb4949167c85b8421fdf414e6aa48))
+* **scripts:** share reset and revert command lifecycle ([5f2c4ed](https://github.com/s-hirano-ist/s-private/commit/5f2c4ed0d95bd4b2f2790b45f39ed1f5493dbfab))
+* **web:** share ImageStack lightbox lifecycle ([0397dc5](https://github.com/s-hirano-ist/s-private/commit/0397dc597805dfbf60fde609b75d2c5bfedb795b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @s-hirano-ist/s-ui bumped to 3.0.9
+
 ## [4.19.0](https://github.com/s-hirano-ist/s-private/compare/s-private-v4.18.4...s-private-v4.19.0) (2026-12-19)
 
 
