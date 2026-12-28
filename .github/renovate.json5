@@ -99,6 +99,16 @@
 			allowedVersions: "7.x",
 		},
 		{
+			matchManagers: ["npm"],
+			matchPackageNames: [
+				"prisma",
+				"@prisma/client",
+				"@prisma/adapter-pg",
+				"@prisma/client-runtime-utils",
+			],
+			allowedVersions: "7.x",
+		},
+		{
 			// Prisma 7.10.1 loads its config using Effect 3 APIs.
 			matchManagers: ["npm"],
 			matchPackageNames: ["effect"],
