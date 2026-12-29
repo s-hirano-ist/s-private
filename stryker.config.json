@@ -9,9 +9,6 @@
 		"configFile": "packages/core/vitest.config.ts"
 	},
 	"checkers": ["typescript"],
-	"typescriptChecker": {
-		"experimentalNativePreview": true
-	},
 	"tsconfigFile": "packages/core/tsconfig.json",
 	"ignorePatterns": ["/.agents/**", "/.claude/**", "/.harness/**"],
 	"mutate": [

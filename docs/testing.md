@@ -204,7 +204,7 @@ GitHub Actionsの `mutation-test.yaml` ワークフローで、PRにて `package
 
 - 設定ファイル: [`stryker.config.json`](../stryker.config.json)
 - テストランナー: `@stryker-mutator/vitest-runner`
-- 型チェッカー: `@stryker-mutator/typescript-checker` のネイティブモード。`patches/` の Stryker パッチは TypeScript 7.1 の設定読み込みと変異ごとの型検査に使用する。上流対応後に `pnpm test:mutation:core` で確認して削除する。
+- 型チェッカー: `@stryker-mutator/typescript-checker` のネイティブモードで TypeScript 7.1 の設定読み込みと変異ごとの型検査を行う。
 
 ## Chaos レジリエンステスト（Playwright CDP）
 

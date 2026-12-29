@@ -85,6 +85,12 @@
 			allowedVersions: "26.x",
 		},
 		{
+			// 1.7.32 hides the database connection timeout used to retry OAuth sign-in.
+			matchManagers: ["npm"],
+			matchPackageNames: ["better-auth"],
+			allowedVersions: "!/^1\\.7\\.32$/",
+		},
+		{
 			// Preserve the major-range contract checked by CI and used by Vercel.
 			matchPackageNames: ["node"],
 			matchDepTypes: ["engines"],
