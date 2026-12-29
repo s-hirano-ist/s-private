@@ -257,6 +257,8 @@ Cronは共通backendだけが担当し、Production用scheduleは `apps/backend/
 
 DB ホスティングは **CockroachDB Cloud Basic**（region `gcp-asia-southeast1`）を使用します。Prisma ORM (`provider = "cockroachdb"`) 経由で接続し、`@prisma/adapter-pg` (node-postgres) で pgwire プロトコルで話します（CockroachDB は PostgreSQL ワイヤ互換）。
 
+Prisma ORM v8 は CockroachDB に対応していないため、Renovate で Prisma 関連パッケージの更新を v7 系に制限しています。公式対応後の移行は GitHub Issue で追跡します。 [Prisma の対応データベース](https://www.prisma.io/docs/orm/supported-databases) · [移行 Issue #3256](https://github.com/s-hirano-ist/s-private/issues/3256)
+
 ### 接続URLの構成
 
 CockroachDB Cloud Basic は接続プーリングが内蔵で、pooled / direct の二重エンドポイントを持ちません。よってアプリ実行も `prisma deploy` も `DATABASE_URL` 1本で足ります:
