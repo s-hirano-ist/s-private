@@ -24,7 +24,7 @@
 		"@s-hirano-ist/s-infrastructure": "workspace:*",
 		"@s-hirano-ist/s-storage": "workspace:*",
 		"@sentry/node": "11.29.0",
-		"better-auth": "1.7.32",
+		"better-auth": "1.7.31",
 		"hono": "catalog:",
 		"jose": "6.3.1",
 		"pg": "8.23.1",

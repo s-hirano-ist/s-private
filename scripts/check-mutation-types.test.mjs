@@ -16,8 +16,8 @@ const { NativeTypescriptCompiler } = await import(
 		join(checkerDirectory, "ts-native/native-typescript-compiler.js"),
 	)
 );
-const { NativeFileSystem } = await import(
-	pathToFileURL(join(checkerDirectory, "ts-native/native-file-system.js"))
+const { TypescriptModule } = await import(
+	pathToFileURL(join(checkerDirectory, "typescript-module.js"))
 );
 
 test("the native mutation checker checks edited files and reverts their diagnostics", async () => {
@@ -30,7 +30,10 @@ test("the native mutation checker checks edited files and reverts their diagnost
 	const compiler = new NativeTypescriptCompiler(
 		log,
 		{ tsconfigFile },
-		new NativeFileSystem(log),
+		new TypescriptModule(
+			"typescript",
+			require.resolve("typescript/package.json"),
+		),
 	);
 	try {
 		await writeFile(fileName, source);
@@ -41,22 +44,19 @@ test("the native mutation checker checks edited files and reverts their diagnost
 				files: ["sample.ts"],
 			}),
 		);
-		assert.deepEqual(await compiler.init(), []);
-		const diagnostics = await compiler.check([
-			{
-				fileName,
-				location: {
-					start: { line: 0, column },
-					end: { line: 0, column: column + 1 },
-				},
-				replacement: '"bad"',
+		assert.equal(await compiler.init(), "");
+		const mutant = {
+			fileName,
+			location: {
+				start: { line: 0, column },
+				end: { line: 0, column: column + 1 },
 			},
-		]);
-		assert.deepEqual(
-			diagnostics.map(({ code }) => code),
-			[2322],
+		};
+		assert.match(
+			compiler.check({ ...mutant, replacement: '"bad"' }),
+			/TS2322/u,
 		);
-		assert.deepEqual(await compiler.check([]), []);
+		assert.equal(compiler.check({ ...mutant, replacement: "2" }), "");
 	} finally {
 		compiler.dispose();
 		await rm(directory, { recursive: true, force: true });
