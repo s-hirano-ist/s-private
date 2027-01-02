@@ -40,9 +40,9 @@ jobs:
           persist-credentials: false
 
       - name: Install XcodeGen
-        uses: jdx/mise-action@v5.7.0
+        uses: jdx/mise-action@v5.9.1
         with:
-          version: 2026.12.18
+          version: 2027.1.2
           install_args: aqua:yonaskolb/XcodeGen
 
       - name: Verify complete test distribution
