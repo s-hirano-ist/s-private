@@ -176,7 +176,7 @@
 			// Vite+ release's Vitest dependency so their coverage blobs can merge.
 			matchManagers: ["npm"],
 			matchPackageNames: ["vite-plus"],
-			allowedVersions: "1.8.0",
+			allowedVersions: "1.12.0",
 		},
 		{
 			matchManagers: ["npm"],
@@ -186,7 +186,7 @@
 				"@vitest/browser-playwright",
 				"@vitest/coverage-v8",
 			],
-			allowedVersions: "5.1.1",
+			allowedVersions: "5.1.2",
 		},
 	],
 }
