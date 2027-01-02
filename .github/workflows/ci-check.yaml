@@ -50,9 +50,9 @@ jobs:
 
       - name: Install native lint tools
         if: ${{ inputs.check == 'supplemental-lint' }}
-        uses: jdx/mise-action@v5.7.0
+        uses: jdx/mise-action@v5.9.1
         with:
-          version: 2026.12.18
+          version: 2027.1.2
           install_args: rumdl gitleaks
 
       - name: Lint CSS, Markdown and secrets
