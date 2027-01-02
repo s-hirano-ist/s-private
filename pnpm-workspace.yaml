@@ -59,7 +59,7 @@ pipelines:
     - build
 
 catalog:
-  '@aws-sdk/client-s3': 3.1197.0
+  '@aws-sdk/client-s3': 3.1200.0
   '@modelcontextprotocol/client': 2.6.0
   '@modelcontextprotocol/hono': 2.0.2
   '@modelcontextprotocol/server': 2.6.0
@@ -67,7 +67,7 @@ catalog:
   '@opennextjs/cloudflare': 1.21.2
   '@s-hirano-ist/s-api-client': workspace:*
   '@s-hirano-ist/s-database': workspace:*
-  '@sentry/node': 11.29.0
+  '@sentry/node': 11.30.0
   '@tailwindcss/postcss': 4.3.5
   '@tailwindcss/typography': 0.5.20
   '@types/node': 26.6.12
@@ -80,14 +80,14 @@ catalog:
   fast-xml-parser: 5.12.2
   fast-xml-validator: 1.4.4
   fflate: 0.8.4
-  hono: 5.0.6
+  hono: 5.0.8
   ipaddr.js: 2.5.0
-  js-yaml: 5.6.1
+  js-yaml: 5.7.0
   lefthook: 2.3.3
-  lucide-react: 1.96.0
+  lucide-react: 1.98.0
   next: 16.5.3
   next-intl: 4.17.5
-  oxfmt: 0.84.0
+  oxfmt: 0.85.0
   postcss: 8.5.35
   react: 19.3.1
   react-dom: 19.3.1
@@ -107,14 +107,14 @@ overrides:
   cross-spawn@7.0.6: 7.1.2
   # Prisma 7.10.1 loads its config using Effect 3 APIs.
   effect@3.20.0: 3.22.6
-  glob@13: 15.0.17
-  glob@14.0.3: 15.0.17
-  minimatch@10.2.6: 11.0.28
-  minimatch@11.0.9: 11.0.28
+  glob@13: 15.0.21
+  glob@14.0.3: 15.0.21
+  minimatch@10.2.6: 11.0.33
+  minimatch@11.0.9: 11.0.33
   mysql2@3.24.4: 3.27.0
-  plist@3.1.1: 6.0.2
+  plist@3.1.1: 6.0.5
   postcss-selector-parser@6.0.10: 7.2.1
-  probe-image-size@7.4.0: 7.5.0
+  probe-image-size@7.4.0: 7.6.0
   qs@6.15.1: 6.17.2
   'terser@>=5.46.0 <5.51.3': 5.51.4
   undici@7.29.1: 8.14.1

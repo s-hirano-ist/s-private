@@ -30,8 +30,8 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@hono/zod-openapi": "1.7.1",
-		"hono": "5.0.6",
+		"@hono/zod-openapi": "1.8.0",
+		"hono": "5.0.8",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
